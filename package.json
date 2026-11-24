@@ -1,0 +1,21 @@
+{
+  "name": "hermione",
+  "private": true,
+  "description": "Open-source issues, boards, sprints, and team pages.",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @hermione/web dev",
+    "build": "pnpm --filter @hermione/web build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @hermione/db generate",
+    "db:push": "pnpm --filter @hermione/db push",
+    "db:seed": "pnpm --filter @hermione/db seed"
+  }
+}
