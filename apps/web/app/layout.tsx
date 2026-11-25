@@ -1,35 +1,49 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Inter } from "next/font/google";
+import { DesktopFrame } from "@/components/desktop-frame";
 import "./globals.css";
 
-const display = Fraunces({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["500", "700"],
-  variable: "--font-display",
+  variable: "--font-inter",
 });
 
-const sans = Outfit({
+const plex = IBM_Plex_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
+  variable: "--font-plex",
 });
+
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-mono",
+});
+
+const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance")||"{}");var r=document.documentElement;r.dataset.theme=s.theme==="dark"?"dark":"light";r.dataset.accent=["violet","teal","orange","blue"].indexOf(s.accent)>=0?s.accent:"blue";r.dataset.font=["plex","system","mono","inter"].indexOf(s.font)>=0?s.font:"inter";}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {
     default: "Hermione",
     template: "%s · Hermione",
   },
-  description: "An independent workspace for issues, boards, sprints, and team pages.",
+  description: "A personal workspace for issues, a sprint board, and the pages that explain the work.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1e4a38",
+  themeColor: "#f4f5f7",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`${inter.variable} ${plex.variable} ${mono.variable}`} data-theme="light" data-accent="blue" data-font="inter" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
+      </head>
+      <body>
+        <DesktopFrame />
+        {children}
+      </body>
     </html>
   );
 }

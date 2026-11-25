@@ -40,7 +40,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
           </p>
           <h1>{issue.summary}</h1>
         </div>
-        {result.source === "fixture" ? (
+        {result.source === "local" ? (
           <Link href={`${base}/issues/${issue.key}/edit`} className="button button-ghost">
             Edit
           </Link>
@@ -64,7 +64,11 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
             </div>
             <div>
               <dt>Status</dt>
-              <dd>{status?.name ?? "Unknown"}</dd>
+              <dd>
+                <span className="status" data-status={status?.key} data-category={status?.category}>
+                  {status?.name ?? "Unknown"}
+                </span>
+              </dd>
             </div>
             <div>
               <dt>Priority</dt>

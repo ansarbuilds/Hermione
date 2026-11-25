@@ -1,0 +1,16 @@
+{
+  "name": "@hermione/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hermione as a Mac and Windows app.",
+  "scripts": {
+    "predev": "node scripts/ensure-resources.mjs",
+    "dev": "tauri dev",
+    "prebuild": "node scripts/ensure-resources.mjs",
+    "build": "tauri build",
+    "icon": "node scripts/icon.mjs && tauri icon icon-source.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}

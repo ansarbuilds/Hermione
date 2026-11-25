@@ -99,7 +99,6 @@ function parseFields(form: FormData, workspace: Workspace, issueId: string | nul
 async function loadEditable(slug: string, action: "issue.create" | "issue.edit") {
   const result = await getWorkspace(slug);
   if (!result) return "Workspace not found.";
-  if (result.source !== "fixture") return "Saving issues to Postgres is not supported yet.";
   const member = currentMember(result.workspace);
   if (!member || !can(member.membership, action)) return "You don't have permission to do that.";
   return { workspace: result.workspace, member };

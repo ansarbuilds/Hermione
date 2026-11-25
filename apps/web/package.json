@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hermione/db": "workspace:*",
     "@hermione/domain": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",

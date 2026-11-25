@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "pnpm --filter @hermione/web dev",
     "build": "pnpm --filter @hermione/web build",
+    "desktop": "pnpm --filter @hermione/desktop dev",
+    "desktop:build": "pnpm --filter @hermione/desktop build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "db:up": "docker compose up -d",

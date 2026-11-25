@@ -8,7 +8,6 @@ import { currentMember, getWorkspace } from "@/lib/workspace";
 export async function moveIssue(slug: string, issueId: string, statusId: string) {
   const result = await getWorkspace(slug);
   if (!result) throw new Error("Workspace not found");
-  if (result.source !== "fixture") throw new Error("Saving moves to Postgres is not supported yet");
 
   const { workspace } = result;
   const member = currentMember(workspace);

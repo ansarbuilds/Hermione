@@ -48,7 +48,7 @@ export default async function HandbookPage({
 
   const base = `/w/${workspace.slug}`;
   const trail = ancestors(workspace.pages, page);
-  const editable = result.source === "fixture";
+  const editable = result.source === "local";
   const versions = editable ? await readPageVersions(workspace.slug, page.id) : [];
   const versionNumber = version ? Number(version) : null;
   const shown =

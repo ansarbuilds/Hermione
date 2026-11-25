@@ -54,7 +54,7 @@ export default async function BoardPage({
         columns={columns}
         basePath={base}
         workspaceSlug={workspace.slug}
-        canSave={source === "fixture"}
+        canSave={source === "local"}
       />
     </section>
   );

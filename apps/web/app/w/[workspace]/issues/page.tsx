@@ -39,7 +39,7 @@ export default async function IssuesPage({
           <p className="eyebrow">{workspace.project.key}</p>
           <h1>Issues</h1>
         </div>
-        {result.source === "fixture" ? (
+        {result.source === "local" ? (
           <Link href={`${base}/issues/new`} className="button">
             New issue
           </Link>

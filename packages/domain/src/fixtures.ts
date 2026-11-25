@@ -389,12 +389,12 @@ export const demoWorkspace: Workspace = {
       authorId: ids.mina,
       updatedAt: "2026-11-24T15:00:00.000Z",
       comments: [],
-      body: `This is the sample workspace. It exists so Hermione has a shape you can walk through while saved edits are still being built.
+      body: `This is a sample workspace you can actually use. Issues, board moves, and pages are saved on this machine.
 
 ## Try this
 
-- Open the board and move a card. The change stays in this browser tab.
-- Open an issue and read the description and comments.
+- Open the board and drag a card. The move is still there after you reload.
+- Create an issue, or open one and edit it.
 - Use the page tree to move from this note to the engineering handbook.
 
 The same sample world is the fixture in the domain package and the seed for Postgres.`,

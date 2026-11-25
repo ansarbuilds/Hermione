@@ -17,7 +17,7 @@ export default async function WorkspaceLayout({
   if (!result) notFound();
 
   return (
-    <AppShell workspace={result.workspace} source={result.source}>
+    <AppShell workspace={result.workspace}>
       {children}
     </AppShell>
   );

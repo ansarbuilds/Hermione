@@ -1,0 +1,18 @@
+[package]
+name = "hermione-desktop"
+version = "0.1.0"
+description = "Hermione desktop app"
+authors = ["Mohamed Ansar"]
+license = "Apache-2.0"
+edition = "2021"
+
+[lib]
+name = "hermione_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde_json = "1"
+tauri = { version = "2", features = [] }

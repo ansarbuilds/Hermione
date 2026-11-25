@@ -19,11 +19,11 @@ export default function HomePage() {
       </header>
       <main>
         <section className="hero">
-          <p className="eyebrow">Project tracking and team knowledge</p>
-          <h1>Issues, boards, and pages.</h1>
+          <p className="eyebrow">Your work, and the notes beside it</p>
+          <h1>A board for the work. Pages for the why.</h1>
           <p className="lede">
-            Hermione is an independent workspace for the work teams already track on a board and
-            explain in a handbook: projects, workflows, sprints, and a page tree beside the issues.
+            Hermione is a personal workspace: issues, a sprint board, a backlog, and a handbook you
+            can edit. The workflows are the familiar ones. The workspace is yours.
           </p>
           <div className="actions">
             <Link className="button" href="/w/hermione/board">
@@ -35,12 +35,16 @@ export default function HomePage() {
           </div>
         </section>
         <section className="preview" aria-label="Sample board">
+          <div className="stage">
           <div className="mini-board">
             {columns.map((column) => (
               <div key={column.status.id} className="mini-column">
                 <header>
-                  <h2>{column.status.name}</h2>
-                  <span>{column.issues.length}</span>
+                  <h2>
+                    <span className="dot" data-status={column.status.key} aria-hidden="true" />
+                    {column.status.name}
+                  </h2>
+                  <span className="count">{column.issues.length}</span>
                 </header>
                 {column.issues.slice(0, 2).map((issue) => (
                   <Link key={issue.id} href={`/w/hermione/issues/${issue.key}`} className="mini-card">
@@ -51,19 +55,20 @@ export default function HomePage() {
               </div>
             ))}
           </div>
+          </div>
         </section>
         <section className="pillars">
           <article>
             <h2>Track</h2>
-            <p>Issues carry a key, a type, a parent, a priority, labels, and a comment thread.</p>
+            <p>Each issue has a key, a type, a priority, and a place to write down what changed.</p>
           </article>
           <article>
             <h2>Arrange</h2>
-            <p>The active sprint sits on a kanban board. Everything else waits on the backlog.</p>
+            <p>The sprint lives on a board you can drag. Everything else waits on the backlog.</p>
           </article>
           <article>
             <h2>Explain</h2>
-            <p>A space holds a page tree, so the reason for the work lives next to the work.</p>
+            <p>Pages sit next to the issues, so the reason for the work stays with the work.</p>
           </article>
         </section>
         <section className="facts">

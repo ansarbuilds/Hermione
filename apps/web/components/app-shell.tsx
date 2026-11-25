@@ -1,20 +1,20 @@
 import Link from "next/link";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
-import type { WorkspaceSource } from "@/lib/workspace";
 import { initials } from "@/lib/format";
+import { currentMember } from "@/lib/workspace";
+import { AppearanceControl } from "./appearance";
 import { WorkspaceNav } from "./workspace-nav";
 
 export function AppShell({
   workspace,
-  source,
   children,
 }: {
   workspace: Workspace;
-  source: WorkspaceSource;
   children: React.ReactNode;
 }) {
   const boardCount = boardColumns(workspace).reduce((sum, column) => sum + column.issues.length, 0);
-  const membership = new Map(workspace.memberships.map((item) => [item.userId, item.projectRole]));
+  const actor = currentMember(workspace);
+  const others = workspace.users.filter((user) => user.id !== actor?.user.id);
 
   return (
     <div className="shell">
@@ -32,7 +32,6 @@ export function AppShell({
           <span className="mono">{workspace.project.key}</span>
           <span>{workspace.project.name}</span>
         </p>
-        {workspace.sprint ? <p className="side-sprint">{workspace.sprint.name}</p> : null}
         <WorkspaceNav
           slug={workspace.slug}
           counts={{
@@ -42,22 +41,39 @@ export function AppShell({
             pages: workspace.pages.length,
           }}
         />
-        <ul className="people">
-          {workspace.users.map((user) => (
-            <li key={user.id} title={`${user.name} · ${membership.get(user.id) ?? "member"}`}>
-              <span className="avatar">{initials(user.name)}</span>
-              <span>{user.name}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="side-foot">{source === "database" ? "Postgres" : "Sample data"}</p>
+        <div className="side-presence">
+          {actor ? (
+            <div className="you">
+              <span className="avatar" aria-hidden="true">
+                {initials(actor.user.name)}
+              </span>
+              <span>
+                <strong>{actor.user.name}</strong>
+                <span>You</span>
+              </span>
+            </div>
+          ) : null}
+          <div className="side-meta">
+            {others.length > 0 ? (
+              <ul className="avatar-row" aria-label="Also in this workspace">
+                {others.map((user) => (
+                  <li key={user.id}>
+                    <span className="avatar" title={user.name}>
+                      <span className="sr-only">{user.name}</span>
+                      {initials(user.name)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span />
+            )}
+            <p className="side-foot">Saved on this machine</p>
+          </div>
+          <AppearanceControl />
+        </div>
       </aside>
       <div className="workspace-main">
-        <p className="banner" role="status">
-          {source === "database"
-            ? "Reading the seeded workspace from Postgres. Card moves stay in this tab until transitions are saved."
-            : "Sample data. Your changes are saved to a file on this machine."}
-        </p>
         <div id="content">{children}</div>
       </div>
     </div>

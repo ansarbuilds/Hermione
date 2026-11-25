@@ -31,18 +31,28 @@ export function IssueTable({
           </tr>
         </thead>
         <tbody>
-          {issues.map((issue) => (
+          {issues.map((issue) => {
+            const status = workspace.workflow.statuses.find((item) => item.id === issue.statusId);
+            return (
             <tr key={issue.id}>
               <td className="mono">
                 <Link href={`${base}/issues/${issue.key}`}>{issue.key}</Link>
               </td>
-              <td>{issue.summary}</td>
+              <td>
+                <Link className="summary-link" href={`${base}/issues/${issue.key}`}>
+                  {issue.summary}
+                </Link>
+              </td>
               <td>
                 <span className="type" data-type={issue.type}>
                   {typeLabel[issue.type]}
                 </span>
               </td>
-              <td>{statusById.get(issue.statusId) ?? "Unknown"}</td>
+              <td>
+                <span className="status" data-status={status?.key} data-category={status?.category}>
+                  {statusById.get(issue.statusId) ?? "Unknown"}
+                </span>
+              </td>
               <td>
                 <span className="priority" data-priority={issue.priority}>
                   {priorityLabel[issue.priority]}
@@ -52,7 +62,8 @@ export function IssueTable({
               <td className="mono">{issue.parentId ? issueById.get(issue.parentId) ?? "–" : "–"}</td>
               <td>{issue.storyPoints ?? "–"}</td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

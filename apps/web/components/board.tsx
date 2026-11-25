@@ -36,6 +36,7 @@ export function Board({
 }) {
   const [state, setState] = useState(columns);
   const [over, setOver] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -82,11 +83,13 @@ export function Board({
           {error}
         </p>
       ) : null}
-      <div className="board">
+      <div className="board" data-dragging={draggingId ? "true" : "false"}>
         {state.map((column) => (
           <section
             key={column.status.id}
             className="column"
+            data-status={column.status.key}
+            data-category={column.status.category}
             data-over={over === column.status.id}
             aria-label={column.status.name}
             onDragOver={(event) => {
@@ -102,22 +105,46 @@ export function Board({
             }}
           >
             <header className="column-head">
-              <h2>{column.status.name}</h2>
+              <h2>
+                <span className="dot" data-status={column.status.key} aria-hidden="true" />
+                {column.status.name}
+              </h2>
               <span className="count">{column.issues.length}</span>
             </header>
-            {column.issues.length === 0 ? <p className="empty">Nothing here</p> : null}
+            {column.issues.length === 0 ? (
+              <p className="empty">
+                <span className="empty-idle">Nothing here</span>
+                <span className="empty-drop">Drop to move here</span>
+              </p>
+            ) : null}
             {column.issues.map((issue) => (
-              <article key={issue.id} className="card" draggable onDragStart={(event) => {
-                event.dataTransfer.setData("text/plain", issue.id);
-                event.dataTransfer.effectAllowed = "move";
-              }}>
+              <article
+                key={issue.id}
+                className={draggingId === issue.id ? "card is-dragging" : "card"}
+                draggable
+                onDragStart={(event) => {
+                  if ((event.target as HTMLElement).closest("select")) {
+                    event.preventDefault();
+                    return;
+                  }
+                  event.dataTransfer.setData("text/plain", issue.id);
+                  event.dataTransfer.effectAllowed = "move";
+                  setDraggingId(issue.id);
+                }}
+                onDragEnd={() => {
+                  setDraggingId(null);
+                  setOver(null);
+                }}
+              >
                 <div className="card-top">
                   <span className="type" data-type={issue.type}>
                     {typeLabel[issue.type]}
                   </span>
                   <span className="mono">{issue.key}</span>
                 </div>
-                <Link href={`${basePath}/issues/${issue.key}`}>{issue.summary}</Link>
+                <Link className="card-title" draggable={false} href={`${basePath}/issues/${issue.key}`}>
+                  {issue.summary}
+                </Link>
                 {issue.labels.length > 0 ? (
                   <ul className="labels">
                     {issue.labels.map((label) => (

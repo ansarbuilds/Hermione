@@ -1,6 +1,6 @@
 # Hermione
 
-Hermione is an independent workspace for project tracking and team knowledge: issues, kanban, a backlog, sprints, and a handbook of pages.
+Hermione is a personal workspace for project tracking and notes: issues, kanban, a backlog, sprints, and a handbook of pages.
 
 The workflows are the familiar ones teams already use. The code is original, written in this repository, and licensed under Apache-2.0. Jira and Confluence are Atlassian trademarks; Hermione is not affiliated with Atlassian. Those names show up here only to point at the category of product behavior we are rebuilding.
 
@@ -9,9 +9,7 @@ The GitHub repository is private while this foundation is in progress: https://g
 ## What you can use today
 
 - A sample workspace at `/w/hermione` with a board, backlog, issue list, issue pages, and a page tree.
-- Create and edit issues and pages, and move cards on the board. Edited pages keep a version history. Changes to the sample workspace are saved to `apps/web/.hermione/workspace.json` on your machine; delete that file to reset. There is no sign-in yet, so changes are made as the workspace owner. (With Postgres connected, changes are not saved yet.)
-- Domain rules for issue keys, the default workflow, and `can()` permissions, with tests.
-- A Postgres schema and a seed that loads the same sample workspace.
+- Create and edit issues and pages, and move cards on the board. Edited pages keep a version history. Everything you change is saved in a file on your machine. Delete that file to reset. In the browser that file is `apps/web/.hermione/workspace.json`. The desktop app uses its own folder instead.
 
 ## Run it
 
@@ -22,18 +20,21 @@ pnpm dev
 
 Open http://localhost:3000.
 
-## Store the sample in Postgres
+## Desktop app
+
+Hermione also runs as its own window on macOS and Windows, the same way a local app does. From this repository:
 
 ```bash
-docker compose up -d
-pnpm db:push
-pnpm db:seed
-cp apps/web/.env.example apps/web/.env.local
+pnpm desktop
 ```
 
-Restart `pnpm dev`. The sidebar switches from “Sample data” to “Postgres”. `pnpm db:seed` wipes the Hermione tables and reloads the sample.
+A packaged app (`.app` and `.dmg` on a Mac, an installer when the same command is run on Windows) is:
 
-The local database password in `docker-compose.yml` is a development default.
+```bash
+pnpm desktop:build
+```
+
+The desktop window keeps your changes in the app's own folder (`~/Library/Application Support/com.ansarbuilds.hermione` on a Mac). `pnpm dev` still uses `apps/web/.hermione`.
 
 ## Map
 
@@ -41,7 +42,7 @@ The local database password in `docker-compose.yml` is a development default.
 | --- | --- |
 | `apps/web` | Next.js interface |
 | `packages/domain` | Types, permissions, sample workspace |
-| `packages/db` | Drizzle schema, loader, seed |
+| `packages/db` | Schema left in the repo. The app does not use it. |
 | `docs/parity.md` | Capability list and what is still open |
 | `docs/roadmap.md` | Build order |
 

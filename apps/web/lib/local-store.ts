@@ -15,7 +15,10 @@ type LocalWorkspace = {
 };
 type LocalStore = Record<string, LocalWorkspace>;
 
-const dir = path.join(process.cwd(), ".hermione");
+// The desktop app sets HERMIONE_HOME to its own data folder. `pnpm dev` keeps using the repo.
+const dir = process.env.HERMIONE_HOME
+  ? path.resolve(process.env.HERMIONE_HOME)
+  : path.join(process.cwd(), ".hermione");
 const storeFile = path.join(dir, "workspace.json");
 // Written by the first version of board saving: { [slug]: { [issueId]: statusId } }.
 const legacyMovesFile = path.join(dir, "board-moves.json");
