@@ -1,12 +1,18 @@
 import "server-only";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Issue } from "@hermione/domain";
+import type { Issue, Page } from "@hermione/domain";
 
 // Changes to the sample workspace, saved as JSON files on this machine.
-// Each saved issue is a full copy that replaces the sample issue with the same id,
-// or is added if no sample issue has that id.
-type LocalWorkspace = { issues: Record<string, Issue> };
+// Each saved issue or page is a full copy that replaces the sample item with the same id,
+// or is added if no sample item has that id.
+export type PageVersion = { title: string; body: string; authorId: string; savedAt: string };
+type LocalWorkspace = {
+  issues?: Record<string, Issue>;
+  pages?: Record<string, Page>;
+  // Earlier versions of each page, oldest first.
+  pageVersions?: Record<string, PageVersion[]>;
+};
 type LocalStore = Record<string, LocalWorkspace>;
 
 const dir = path.join(process.cwd(), ".hermione");
@@ -32,6 +38,7 @@ async function readStore(): Promise<LocalStore> {
 
 export type LocalChanges = {
   issues: Record<string, Issue>;
+  pages: Record<string, Page>;
   legacyMoves: Record<string, string>;
 };
 
@@ -39,16 +46,20 @@ export async function readLocalChanges(slug: string): Promise<LocalChanges> {
   const [store, legacy] = await Promise.all([readStore(), readJson(legacyMovesFile)]);
   const legacyMoves =
     legacy && typeof legacy === "object" ? ((legacy as Record<string, Record<string, string>>)[slug] ?? {}) : {};
-  return { issues: store[slug]?.issues ?? {}, legacyMoves };
+  return { issues: store[slug]?.issues ?? {}, pages: store[slug]?.pages ?? {}, legacyMoves };
+}
+
+export async function readPageVersions(slug: string, pageId: string): Promise<PageVersion[]> {
+  return (await readStore())[slug]?.pageVersions?.[pageId] ?? [];
 }
 
 // Writes run one after another so two quick saves can't overwrite each other.
 let queue: Promise<void> = Promise.resolve();
 
-export function saveIssue(slug: string, issue: Issue): Promise<void> {
+function update(slug: string, change: (workspace: LocalWorkspace) => LocalWorkspace): Promise<void> {
   const run = queue.then(async () => {
     const store = await readStore();
-    store[slug] = { issues: { ...store[slug]?.issues, [issue.id]: issue } };
+    store[slug] = change(store[slug] ?? {});
     await mkdir(dir, { recursive: true });
     const temp = `${storeFile}.tmp`;
     await writeFile(temp, JSON.stringify(store, null, 2));
@@ -56,4 +67,29 @@ export function saveIssue(slug: string, issue: Issue): Promise<void> {
   });
   queue = run.catch(() => {});
   return run;
+}
+
+export function saveIssue(slug: string, issue: Issue): Promise<void> {
+  return update(slug, (workspace) => ({ ...workspace, issues: { ...workspace.issues, [issue.id]: issue } }));
+}
+
+// Saves a page. When `previous` is given, it is kept in the page's history.
+export function savePage(slug: string, page: Page, previous: Page | null): Promise<void> {
+  return update(slug, (workspace) => {
+    const versions = workspace.pageVersions ?? {};
+    const history = versions[page.id] ?? [];
+    return {
+      ...workspace,
+      pages: { ...workspace.pages, [page.id]: page },
+      pageVersions: previous
+        ? {
+            ...versions,
+            [page.id]: [
+              ...history,
+              { title: previous.title, body: previous.body, authorId: previous.authorId, savedAt: previous.updatedAt },
+            ],
+          }
+        : versions,
+    };
+  });
 }

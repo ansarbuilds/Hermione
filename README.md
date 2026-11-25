@@ -9,7 +9,7 @@ The GitHub repository is private while this foundation is in progress: https://g
 ## What you can use today
 
 - A sample workspace at `/w/hermione` with a board, backlog, issue list, issue pages, and a page tree.
-- Create and edit issues, and move cards on the board. Changes to the sample workspace are saved to `apps/web/.hermione/workspace.json` on your machine; delete that file to reset. There is no sign-in yet, so changes are made as the workspace owner. (With Postgres connected, changes are not saved yet.)
+- Create and edit issues and pages, and move cards on the board. Edited pages keep a version history. Changes to the sample workspace are saved to `apps/web/.hermione/workspace.json` on your machine; delete that file to reset. There is no sign-in yet, so changes are made as the workspace owner. (With Postgres connected, changes are not saved yet.)
 - Domain rules for issue keys, the default workflow, and `can()` permissions, with tests.
 - A Postgres schema and a seed that loads the same sample workspace.
 

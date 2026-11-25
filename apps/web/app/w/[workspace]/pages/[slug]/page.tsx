@@ -6,6 +6,7 @@ import { Comments } from "@/components/comments";
 import { Markdown } from "@/components/markdown";
 import { PageTree } from "@/components/page-tree";
 import { formatTimestamp } from "@/lib/format";
+import { readPageVersions } from "@/lib/local-store";
 import { getWorkspace } from "@/lib/workspace";
 
 type Params = { workspace: string; slug: string };
@@ -30,8 +31,15 @@ function ancestors(pages: Page[], page: Page): Page[] {
   return chain;
 }
 
-export default async function HandbookPage({ params }: { params: Promise<Params> }) {
+export default async function HandbookPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<Params>;
+  searchParams: Promise<{ version?: string }>;
+}) {
   const { workspace: slug, slug: pageSlug } = await params;
+  const { version } = await searchParams;
   const result = await getWorkspace(slug);
   if (!result) notFound();
   const { workspace } = result;
@@ -40,7 +48,13 @@ export default async function HandbookPage({ params }: { params: Promise<Params>
 
   const base = `/w/${workspace.slug}`;
   const trail = ancestors(workspace.pages, page);
-  const author = workspace.users.find((user) => user.id === page.authorId);
+  const editable = result.source === "fixture";
+  const versions = editable ? await readPageVersions(workspace.slug, page.id) : [];
+  const versionNumber = version ? Number(version) : null;
+  const shown =
+    versionNumber && Number.isInteger(versionNumber) ? versions[versionNumber - 1] ?? null : null;
+  const pageHref = `${base}/pages/${page.slug}`;
+  const nameOf = (id: string) => workspace.users.find((user) => user.id === id)?.name ?? "Someone";
 
   return (
     <article className="page">
@@ -56,11 +70,54 @@ export default async function HandbookPage({ params }: { params: Promise<Params>
               </span>
             ))}
           </p>
-          <h1>{page.title}</h1>
-          <p className="muted">
-            {author?.name ?? "Someone"} · updated {formatTimestamp(page.updatedAt)}
-          </p>
-          <Markdown source={page.body} />
+          <div className="page-title-row">
+            <h1>{shown ? shown.title : page.title}</h1>
+            {editable && !shown ? (
+              <div className="page-actions">
+                <Link href={`${pageHref}/edit`} className="button button-ghost">
+                  Edit
+                </Link>
+                <Link href={`${base}/pages/new?parent=${page.slug}`} className="button button-ghost">
+                  New subpage
+                </Link>
+              </div>
+            ) : null}
+          </div>
+          {shown ? (
+            <p className="version-note" role="status">
+              You are looking at version {versionNumber} of {versions.length + 1}, saved by {nameOf(shown.authorId)}{" "}
+              {formatTimestamp(shown.savedAt)}. <Link href={pageHref}>Back to the current version</Link>
+            </p>
+          ) : (
+            <p className="muted">
+              {nameOf(page.authorId)} · updated {formatTimestamp(page.updatedAt)}
+            </p>
+          )}
+          <Markdown source={shown ? shown.body : page.body} />
+          {versions.length > 0 ? (
+            <details className="history" open={Boolean(shown)}>
+              <summary>History ({versions.length + 1} versions)</summary>
+              <ol reversed>
+                <li>
+                  {shown ? <Link href={pageHref}>Current</Link> : <strong>Current</strong>} ·{" "}
+                  {nameOf(page.authorId)}, {formatTimestamp(page.updatedAt)}
+                </li>
+                {versions
+                  .map((item, index) => ({ item, number: index + 1 }))
+                  .reverse()
+                  .map(({ item, number }) => (
+                    <li key={number}>
+                      {number === versionNumber ? (
+                        <strong>Version {number}</strong>
+                      ) : (
+                        <Link href={`${pageHref}?version=${number}`}>Version {number}</Link>
+                      )}{" "}
+                      · {nameOf(item.authorId)}, {formatTimestamp(item.savedAt)}
+                    </li>
+                  ))}
+              </ol>
+            </details>
+          ) : null}
           <h2>Comments</h2>
           <Comments comments={page.comments} users={workspace.users} />
         </div>

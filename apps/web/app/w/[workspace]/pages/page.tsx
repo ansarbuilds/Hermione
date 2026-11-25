@@ -25,6 +25,11 @@ export default async function PagesIndex({
           <h1>{workspace.space.name}</h1>
           <p className="lede">{workspace.space.description}</p>
         </div>
+        {result.source === "fixture" ? (
+          <Link href={`${base}/pages/new`} className="button">
+            New page
+          </Link>
+        ) : null}
       </header>
       <div className="page-layout">
         <PageTree pages={workspace.pages} base={base} />

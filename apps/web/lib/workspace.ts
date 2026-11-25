@@ -23,7 +23,7 @@ export const getWorkspace = cache(async (slug: string): Promise<LoadedWorkspace 
   }
 
   if (slug !== demoWorkspace.slug) return null;
-  const { issues: saved, legacyMoves } = await readLocalChanges(slug);
+  const { issues: saved, pages: savedPages, legacyMoves } = await readLocalChanges(slug);
   const statusIds = new Set(demoWorkspace.workflow.statuses.map((status) => status.id));
   const sampleIds = new Set(demoWorkspace.issues.map((issue) => issue.id));
   const issues = [
@@ -34,7 +34,12 @@ export const getWorkspace = cache(async (slug: string): Promise<LoadedWorkspace 
     }),
     ...Object.values(saved).filter((issue) => !sampleIds.has(issue.id)),
   ];
-  return { workspace: { ...demoWorkspace, issues }, source: "fixture" };
+  const samplePageIds = new Set(demoWorkspace.pages.map((page) => page.id));
+  const pages = [
+    ...demoWorkspace.pages.map((page) => savedPages[page.id] ?? page),
+    ...Object.values(savedPages).filter((page) => !samplePageIds.has(page.id)),
+  ];
+  return { workspace: { ...demoWorkspace, issues, pages }, source: "fixture" };
 });
 
 // There is no sign-in yet. Until there is, changes are made as the workspace owner.

@@ -542,3 +542,10 @@ a { color: inherit; }
 .form-actions .button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .form-actions .button:disabled { opacity: 0.6; cursor: progress; }
 .form-error { grid-column: 1 / -1; margin: 0; color: #b42318; }
+
+.page-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.page-actions { display: flex; gap: 0.5rem; }
+.version-note { padding: 0.6rem 0.8rem; border-radius: 8px; background: #f3ead8; }
+.history { margin: 2rem 0 0; }
+.history summary { cursor: pointer; color: var(--ink-soft); }
+.history ol { margin: 0.6rem 0 0; padding-left: 1.4rem; display: grid; gap: 0.3rem; }
