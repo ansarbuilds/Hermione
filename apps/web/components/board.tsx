@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { moveIssue } from "@/app/w/[workspace]/board/actions";
 import type { IssueType, Priority, Status } from "@hermione/domain";
 import { initials, priorityLabel, typeLabel } from "@/lib/format";
 
@@ -22,11 +23,40 @@ export interface BoardColumnModel {
   issues: BoardCard[];
 }
 
-export function Board({ columns, basePath }: { columns: BoardColumnModel[]; basePath: string }) {
+export function Board({
+  columns,
+  basePath,
+  workspaceSlug,
+  canSave,
+}: {
+  columns: BoardColumnModel[];
+  basePath: string;
+  workspaceSlug: string;
+  canSave: boolean;
+}) {
   const [state, setState] = useState(columns);
   const [over, setOver] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   function move(issueId: string, statusId: string) {
+    const before = state;
+    const current = before.flatMap((column) => column.issues).find((issue) => issue.id === issueId);
+    if (!current || current.statusId === statusId) return;
+    place(issueId, statusId);
+    if (!canSave) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        await moveIssue(workspaceSlug, issueId, statusId);
+      } catch {
+        setState(before);
+        setError(`Couldn't save the move for ${current.key}. It has been put back.`);
+      }
+    });
+  }
+
+  function place(issueId: string, statusId: string) {
     setState((current) => {
       let moved: BoardCard | undefined;
       const stripped = current.map((column) => ({
@@ -47,6 +77,11 @@ export function Board({ columns, basePath }: { columns: BoardColumnModel[]; base
 
   return (
     <div className="board-scroll">
+      {error ? (
+        <p className="board-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="board">
         {state.map((column) => (
           <section

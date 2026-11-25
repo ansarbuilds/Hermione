@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { demoWorkspace, type Workspace } from "@hermione/domain";
 import { loadWorkspace } from "@hermione/db";
+import { readBoardMoves } from "./board-store";
 
 export type WorkspaceSource = "database" | "fixture";
 
@@ -22,5 +23,14 @@ export const getWorkspace = cache(async (slug: string): Promise<LoadedWorkspace 
   }
 
   if (slug !== demoWorkspace.slug) return null;
-  return { workspace: demoWorkspace, source: "fixture" };
+  const moves = await readBoardMoves(slug);
+  const statusIds = new Set(demoWorkspace.workflow.statuses.map((status) => status.id));
+  const workspace: Workspace = {
+    ...demoWorkspace,
+    issues: demoWorkspace.issues.map((issue) => {
+      const statusId = moves[issue.id];
+      return statusId && statusIds.has(statusId) ? { ...issue, statusId } : issue;
+    }),
+  };
+  return { workspace, source: "fixture" };
 });

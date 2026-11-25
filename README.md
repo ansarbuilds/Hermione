@@ -9,7 +9,7 @@ The GitHub repository is private while this foundation is in progress: https://g
 ## What you can use today
 
 - A sample workspace at `/w/hermione` with a board, backlog, issue list, issue pages, and a page tree.
-- Moving a card updates that browser tab. It is not saved yet.
+- Moving a card on the sample board is saved to `apps/web/.hermione/board-moves.json` on your machine. Delete that file to reset the board. (With Postgres connected, moves are not saved yet.)
 - Domain rules for issue keys, the default workflow, and `can()` permissions, with tests.
 - A Postgres schema and a seed that loads the same sample workspace.
 

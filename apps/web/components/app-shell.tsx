@@ -56,7 +56,7 @@ export function AppShell({
         <p className="banner" role="status">
           {source === "database"
             ? "Reading the seeded workspace from Postgres. Card moves stay in this tab until transitions are saved."
-            : "Sample data, held in memory. Card moves stay in this tab. Connect Postgres when you want this workspace stored."}
+            : "Sample data. Card moves are saved to a file on this machine."}
         </p>
         <div id="content">{children}</div>
       </div>

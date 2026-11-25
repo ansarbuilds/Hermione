@@ -15,7 +15,7 @@ export default async function BoardPage({
   const { workspace: slug } = await params;
   const result = await getWorkspace(slug);
   if (!result) notFound();
-  const { workspace } = result;
+  const { workspace, source } = result;
   const base = `/w/${workspace.slug}`;
   const users = new Map(workspace.users.map((user) => [user.id, user.name]));
   const columns = boardColumns(workspace).map((column) => ({
@@ -49,7 +49,13 @@ export default async function BoardPage({
           </p>
         ) : null}
       </header>
-      <Board columns={columns} basePath={base} />
+      <Board
+        key={columns.map((column) => column.issues.map((issue) => issue.id).join()).join("|")}
+        columns={columns}
+        basePath={base}
+        workspaceSlug={workspace.slug}
+        canSave={source === "fixture"}
+      />
     </section>
   );
 }
