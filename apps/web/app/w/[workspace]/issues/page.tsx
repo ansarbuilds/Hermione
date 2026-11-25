@@ -39,6 +39,11 @@ export default async function IssuesPage({
           <p className="eyebrow">{workspace.project.key}</p>
           <h1>Issues</h1>
         </div>
+        {result.source === "fixture" ? (
+          <Link href={`${base}/issues/new`} className="button">
+            New issue
+          </Link>
+        ) : null}
       </header>
       <div className="filters" role="navigation" aria-label="Filter by type">
         {filters.map((filter) => {

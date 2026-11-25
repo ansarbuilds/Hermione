@@ -517,3 +517,28 @@ a { color: inherit; }
   color: #b42318;
   font-size: 0.875rem;
 }
+
+.issue-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem 1.25rem;
+  max-width: 56rem;
+}
+.field { display: grid; gap: 0.35rem; }
+.field-wide { grid-column: 1 / -1; }
+.field > span { color: var(--ink-soft); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.field input,
+.field select,
+.field textarea {
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #cfc3ae;
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+}
+.field textarea { resize: vertical; }
+.form-actions { display: flex; gap: 0.6rem; }
+.form-actions .button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+.form-actions .button:disabled { opacity: 0.6; cursor: progress; }
+.form-error { grid-column: 1 / -1; margin: 0; color: #b42318; }

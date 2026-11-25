@@ -1,8 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { demoWorkspace, type Workspace } from "@hermione/domain";
+import { demoWorkspace, type Membership, type User, type Workspace } from "@hermione/domain";
 import { loadWorkspace } from "@hermione/db";
-import { readBoardMoves } from "./board-store";
+import { readLocalChanges } from "./local-store";
 
 export type WorkspaceSource = "database" | "fixture";
 
@@ -23,14 +23,24 @@ export const getWorkspace = cache(async (slug: string): Promise<LoadedWorkspace 
   }
 
   if (slug !== demoWorkspace.slug) return null;
-  const moves = await readBoardMoves(slug);
+  const { issues: saved, legacyMoves } = await readLocalChanges(slug);
   const statusIds = new Set(demoWorkspace.workflow.statuses.map((status) => status.id));
-  const workspace: Workspace = {
-    ...demoWorkspace,
-    issues: demoWorkspace.issues.map((issue) => {
-      const statusId = moves[issue.id];
+  const sampleIds = new Set(demoWorkspace.issues.map((issue) => issue.id));
+  const issues = [
+    ...demoWorkspace.issues.map((issue) => {
+      if (saved[issue.id]) return saved[issue.id];
+      const statusId = legacyMoves[issue.id];
       return statusId && statusIds.has(statusId) ? { ...issue, statusId } : issue;
     }),
-  };
-  return { workspace, source: "fixture" };
+    ...Object.values(saved).filter((issue) => !sampleIds.has(issue.id)),
+  ];
+  return { workspace: { ...demoWorkspace, issues }, source: "fixture" };
 });
+
+// There is no sign-in yet. Until there is, changes are made as the workspace owner.
+export function currentMember(workspace: Workspace): { user: User; membership: Membership } | null {
+  const membership =
+    workspace.memberships.find((item) => item.orgRole === "owner") ?? workspace.memberships[0];
+  const user = membership && workspace.users.find((item) => item.id === membership.userId);
+  return user && membership ? { user, membership } : null;
+}

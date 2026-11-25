@@ -40,6 +40,11 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
           </p>
           <h1>{issue.summary}</h1>
         </div>
+        {result.source === "fixture" ? (
+          <Link href={`${base}/issues/${issue.key}/edit`} className="button button-ghost">
+            Edit
+          </Link>
+        ) : null}
       </header>
       <div className="split">
         <div className="prose">
