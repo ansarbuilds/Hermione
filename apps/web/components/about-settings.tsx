@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { DiagnosticsPanel } from "./diagnostics-panel";
 import { Icon } from "./icons";
 
@@ -18,19 +16,8 @@ const credits: { name: string; what: string; license: string; url: string }[] = 
   { name: "Instrument Serif", what: "Typeface", license: "SIL Open Font License 1.1", url: "https://fonts.google.com/specimen/Instrument+Serif" },
 ];
 
-function runtimeVersion(): string | null {
-  const resources = process.env.HERMIONE_RESOURCES;
-  if (!resources) return null;
-  try {
-    return readFileSync(/* turbopackIgnore: true */ path.join(resources, "llama", "VERSION"), "utf8").trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-export function AboutSettings({ dataDir }: { dataDir: string }) {
-  const version = process.env.HERMIONE_VERSION;
-  const llama = runtimeVersion();
+/** `version` is the app's, `llama` the bundled model runtime's (null when running from source). */
+export function AboutSettings({ dataDir, version, llama }: { dataDir: string; version: string | null; llama: string | null }) {
   return (
     <section className="settings-section" id="about" aria-labelledby="about-title">
       <div className="settings-intro">

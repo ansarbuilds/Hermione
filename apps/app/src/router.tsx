@@ -3,7 +3,8 @@ import { AppShellView } from "@/views/app-shell-view";
 import { NavigationSignal } from "./shims/navigation";
 import Link from "./shims/link";
 import { lazy, Suspense, useSyncExternalStore, type ComponentType } from "react";
-import { cachedWorkspace, lastOpenedWorkspace, listWorkspaces, loadWorkspace, readProfile, readRevision, rememberOpened, subscribeData } from "./data";
+import { cachedWorkspace, lastOpenedWorkspace, listBackups, listWorkspaces, loadWorkspace, readPageVersions, readProfile, readRevision, rememberOpened, subscribeData } from "./data";
+import type { SettingsData } from "@/views/settings-view";
 
 // Pages ported so far. Everything else under a workspace shows a note and a
 // link back; later B8 slices move the rest over.
@@ -21,6 +22,13 @@ const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m
 const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
 const ReleasesView = lazy(() => import("@/views/releases-view").then((m) => ({ default: m.ReleasesView })));
 const InboxView = lazy(() => import("@/views/inbox-view").then((m) => ({ default: m.InboxView })));
+const HomeView = lazy(() => import("@/views/home-view").then((m) => ({ default: m.HomeView })));
+const PagesView = lazy(() => import("@/views/pages-view").then((m) => ({ default: m.PagesView })));
+const WikiPageView = lazy(() => import("@/views/wiki-page-view").then((m) => ({ default: m.WikiPageView })));
+const EditPageView = lazy(() => import("@/views/edit-page-view").then((m) => ({ default: m.EditPageView })));
+const ComparePagesView = lazy(() => import("@/views/compare-pages-view").then((m) => ({ default: m.ComparePagesView })));
+const NewPageView = lazy(() => import("@/views/new-page-view").then((m) => ({ default: m.NewPageView })));
+const SettingsView = lazy(() => import("@/views/settings-view").then((m) => ({ default: m.SettingsView })));
 
 function NotFound() {
   return (
@@ -119,6 +127,12 @@ function simpleRoute(path: string, View: ComponentType<WorkspaceProps>) {
   });
 }
 
+const homeRoute = simpleRoute("/", HomeView);
+const pagesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "pages",
+  component: () => <PagesView workspace={useWorkspace()} canSave />,
+});
 const issuesRoute = simpleRoute("issues", IssuesView);
 const newIssueRoute = simpleRoute("issues/new", NewIssueView);
 const backlogRoute = simpleRoute("backlog", BacklogView);
@@ -154,6 +168,81 @@ const sprintReportRoute = createRoute({
   },
 });
 
+const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : undefined);
+
+/** A wiki page's saved versions, oldest first ([] when the page doesn't exist). */
+async function pageVersions(slug: string, pageSlug: string) {
+  const workspace = cachedWorkspace(slug) ?? (await loadWorkspace(slug));
+  const page = workspace?.pages.find((item) => item.slug === pageSlug);
+  return page ? readPageVersions(slug, page.id) : [];
+}
+
+const newPageRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "pages/new",
+  validateSearch: (search: Record<string, unknown>) => ({ parent: text(search.parent), template: text(search.template) }),
+  component: function NewPage() {
+    const { parent, template } = newPageRoute.useSearch();
+    return <NewPageView workspace={useWorkspace()} parent={parent} templateId={template} />;
+  },
+});
+
+const wikiPageRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "pages/$slug",
+  validateSearch: (search: Record<string, unknown>) => ({ version: text(search.version) }),
+  loader: async ({ params }) => ({ versions: await pageVersions(params.workspace, params.slug) }),
+  component: function WikiPage() {
+    const { slug } = wikiPageRoute.useParams();
+    const { version } = wikiPageRoute.useSearch();
+    const { versions } = wikiPageRoute.useLoaderData();
+    return <WikiPageView workspace={useWorkspace()} pageSlug={slug} version={version} versions={versions} />;
+  },
+});
+
+const editPageRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "pages/$slug/edit",
+  component: function EditPage() {
+    const { slug } = editPageRoute.useParams();
+    return <EditPageView workspace={useWorkspace()} pageSlug={slug} />;
+  },
+});
+
+const comparePagesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "pages/$slug/compare",
+  validateSearch: (search: Record<string, unknown>) => ({ from: text(search.from), to: text(search.to) }),
+  loader: async ({ params }) => ({ versions: await pageVersions(params.workspace, params.slug) }),
+  component: function ComparePages() {
+    const { slug } = comparePagesRoute.useParams();
+    const query = comparePagesRoute.useSearch();
+    const { versions } = comparePagesRoute.useLoaderData();
+    return <ComparePagesView workspace={useWorkspace()} pageSlug={slug} query={query} versions={versions} />;
+  },
+});
+
+const settingsSections = ["you", "plan", "assistant", "project", "workflow", "people", "labels", "fields", "data", "privacy", "about"];
+
+const settingsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "settings",
+  validateSearch: (search: Record<string, unknown>) => ({ section: settingsSections.includes(text(search.section) ?? "") ? text(search.section) : undefined }),
+  loaderDeps: ({ search }) => ({ section: search.section ?? "you" }),
+  loader: async ({ deps }): Promise<SettingsData> => {
+    // Licences and local models still live in the Node app, so those two sections say so.
+    const data: SettingsData = { dataDir: "", desktop: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, plan: null, assistant: null, version: null, llama: null };
+    if (deps.section === "you") data.profile = await readProfile();
+    if (deps.section === "data") data.backups = await listBackups();
+    return data;
+  },
+  component: function Settings() {
+    const { section } = settingsRoute.useSearch();
+    const data = settingsRoute.useLoaderData();
+    return <SettingsView workspace={useWorkspace()} section={section ?? "you"} data={data} />;
+  },
+});
+
 const notYetRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "$",
@@ -163,7 +252,7 @@ const notYetRoute = createRoute({
       <section className="page">
         <div className="empty-state">
           <strong>This page isn't in the new app yet.</strong>
-          <p>The board, backlog, issues, sprints, roadmap, releases and inbox are. The rest moves over in the next steps.</p>
+          <p>Every page inside a project is; the remaining ones move over in the next steps.</p>
           <Link className="button" href={`/w/${workspace.slug}/board`}>
             Go to the board
           </Link>
@@ -174,6 +263,7 @@ const notYetRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute.addChildren([
+    homeRoute,
     boardRoute,
     issuesRoute,
     newIssueRoute,
@@ -185,6 +275,12 @@ const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute.addChildren(
     roadmapRoute,
     releasesRoute,
     inboxRoute,
+    pagesRoute,
+    newPageRoute,
+    wikiPageRoute,
+    editPageRoute,
+    comparePagesRoute,
+    settingsRoute,
     notYetRoute,
   ])]);
 
