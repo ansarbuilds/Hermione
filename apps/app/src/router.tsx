@@ -1,18 +1,26 @@
 import { createRootRoute, createRoute, createRouter, Outlet, redirect, useLoaderData, useSearch } from "@tanstack/react-router";
 import { AppShellView } from "@/views/app-shell-view";
-import { BacklogView } from "@/views/backlog-view";
-import { BoardView } from "@/views/board-view";
-import { EditIssueView } from "@/views/edit-issue-view";
-import { IssueView } from "@/views/issue-view";
-import { IssuesView } from "@/views/issues-view";
-import { NewIssueView } from "@/views/new-issue-view";
 import { NavigationSignal } from "./shims/navigation";
 import Link from "./shims/link";
-import { useSyncExternalStore } from "react";
+import { lazy, Suspense, useSyncExternalStore, type ComponentType } from "react";
 import { cachedWorkspace, lastOpenedWorkspace, listWorkspaces, loadWorkspace, readProfile, readRevision, rememberOpened, subscribeData } from "./data";
 
 // Pages ported so far. Everything else under a workspace shows a note and a
 // link back; later B8 slices move the rest over.
+
+// Each page's code loads when it is first opened; the shell loads up front.
+type WorkspaceProps = { workspace: import("@hermione/domain").Workspace };
+const BoardView = lazy(() => import("@/views/board-view").then((m) => ({ default: m.BoardView })));
+const IssuesView = lazy(() => import("@/views/issues-view").then((m) => ({ default: m.IssuesView })));
+const NewIssueView = lazy(() => import("@/views/new-issue-view").then((m) => ({ default: m.NewIssueView })));
+const IssueView = lazy(() => import("@/views/issue-view").then((m) => ({ default: m.IssueView })));
+const EditIssueView = lazy(() => import("@/views/edit-issue-view").then((m) => ({ default: m.EditIssueView })));
+const BacklogView = lazy(() => import("@/views/backlog-view").then((m) => ({ default: m.BacklogView })));
+const SprintsView = lazy(() => import("@/views/sprints-view").then((m) => ({ default: m.SprintsView })));
+const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m) => ({ default: m.SprintReportView })));
+const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
+const ReleasesView = lazy(() => import("@/views/releases-view").then((m) => ({ default: m.ReleasesView })));
+const InboxView = lazy(() => import("@/views/inbox-view").then((m) => ({ default: m.InboxView })));
 
 function NotFound() {
   return (
@@ -83,7 +91,9 @@ const workspaceRoute = createRoute({
     const workspace = useWorkspace();
     return (
       <AppShellView {...data} workspace={workspace} version={null}>
-        <Outlet />
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </AppShellView>
     );
   },
@@ -100,17 +110,22 @@ const boardRoute = createRoute({
   },
 });
 
-const issuesRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
-  path: "issues",
-  component: () => <IssuesView workspace={useWorkspace()} />,
-});
+/** A page that only needs the workspace. */
+function simpleRoute(path: string, View: ComponentType<WorkspaceProps>) {
+  return createRoute({
+    getParentRoute: () => workspaceRoute,
+    path,
+    component: () => <View workspace={useWorkspace()} />,
+  });
+}
 
-const newIssueRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
-  path: "issues/new",
-  component: () => <NewIssueView workspace={useWorkspace()} />,
-});
+const issuesRoute = simpleRoute("issues", IssuesView);
+const newIssueRoute = simpleRoute("issues/new", NewIssueView);
+const backlogRoute = simpleRoute("backlog", BacklogView);
+const sprintsRoute = simpleRoute("sprints", SprintsView);
+const roadmapRoute = simpleRoute("roadmap", RoadmapView);
+const releasesRoute = simpleRoute("releases", ReleasesView);
+const inboxRoute = simpleRoute("inbox", InboxView);
 
 const issueRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -130,10 +145,13 @@ const editIssueRoute = createRoute({
   },
 });
 
-const backlogRoute = createRoute({
+const sprintReportRoute = createRoute({
   getParentRoute: () => workspaceRoute,
-  path: "backlog",
-  component: () => <BacklogView workspace={useWorkspace()} />,
+  path: "sprints/$id",
+  component: function SprintReport() {
+    const { id } = sprintReportRoute.useParams();
+    return <SprintReportView workspace={useWorkspace()} sprintId={id} />;
+  },
 });
 
 const notYetRoute = createRoute({
@@ -145,7 +163,7 @@ const notYetRoute = createRoute({
       <section className="page">
         <div className="empty-state">
           <strong>This page isn't in the new app yet.</strong>
-          <p>The board, backlog and issues are. The rest of Hermione moves over in the next steps.</p>
+          <p>The board, backlog, issues, sprints, roadmap, releases and inbox are. The rest moves over in the next steps.</p>
           <Link className="button" href={`/w/${workspace.slug}/board`}>
             Go to the board
           </Link>
@@ -155,7 +173,20 @@ const notYetRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute.addChildren([boardRoute, issuesRoute, newIssueRoute, issueRoute, editIssueRoute, backlogRoute, notYetRoute])]);
+const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute.addChildren([
+    boardRoute,
+    issuesRoute,
+    newIssueRoute,
+    issueRoute,
+    editIssueRoute,
+    backlogRoute,
+    sprintsRoute,
+    sprintReportRoute,
+    roadmapRoute,
+    releasesRoute,
+    inboxRoute,
+    notYetRoute,
+  ])]);
 
 export const router = createRouter({ routeTree, defaultPreload: false, defaultErrorComponent: PageError, defaultNotFoundComponent: NotFound });
 

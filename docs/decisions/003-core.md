@@ -100,5 +100,7 @@ Pages read the workspace from a small cache in `apps/app/src/data.ts` that
 new issue, say) always sees the change.
 
 Ported so far: the shell (sidebar, palette, shortcuts, undo), the board, the
-backlog, the issue list, and viewing, creating and editing an issue.
+backlog, the issue list, viewing, creating and editing an issue, sprints and
+sprint reports, the roadmap, releases and the inbox. Each page's code loads
+when it is first opened.
 Other routes show a short "not here yet" note.
