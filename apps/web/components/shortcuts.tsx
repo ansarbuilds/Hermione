@@ -11,6 +11,7 @@ const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = 
     title: "Anywhere",
     keys: [
       { combo: ["⌘", "K"], label: "Search and commands" },
+      { combo: ["⌘", "J"], label: "Ask Hermione to do something" },
       { combo: ["/"], label: "Search" },
       { combo: ["C"], label: "Create an issue" },
       { combo: ["["], label: "Collapse or expand the sidebar" },

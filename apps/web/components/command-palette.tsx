@@ -13,7 +13,7 @@ export type PaletteItem =
   | { kind: "page"; id: string; label: string; href: string; text: string; icon?: string | null }
   | { kind: "action"; id: string; label: string; icon: IconName; run: ActionId; href?: string; hint?: string };
 
-type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status";
+type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant";
 
 type Recent = { id: string; at: number };
 
@@ -107,6 +107,7 @@ export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]
 
   const actions: PaletteItem[] = useMemo(
     () => [
+      { kind: "action", id: "act-assistant", label: "Ask Hermione to do something", icon: "sparkles", run: "assistant", hint: "⌘J" },
       { kind: "action", id: "act-issue", label: "Create an issue", icon: "plus", run: "href", href: `/w/${slug}/issues/new`, hint: "C" },
       { kind: "action", id: "act-page", label: "Create a page", icon: "pages", run: "href", href: `/w/${slug}/pages/new` },
       ...(currentIssue
@@ -129,7 +130,7 @@ export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]
       const byId = new Map(items.map((item) => [item.id, item]));
       const recents = recent.map((entry) => byId.get(entry.id)).filter((item): item is PaletteItem => Boolean(item));
       const navs = items.filter((item) => item.kind === "nav");
-      return [...recents, ...actions.slice(0, currentIssue ? 2 + statuses.length : 2), ...navs].map((item) => ({ item, score: 1, snippet: null }));
+      return [...recents, ...actions.slice(0, currentIssue ? 3 + statuses.length : 3), ...navs].map((item) => ({ item, score: 1, snippet: null }));
     }
     return all
       .map((item) => score(item, q))
@@ -166,6 +167,9 @@ export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]
         break;
       case "shortcuts":
         window.dispatchEvent(new Event("hermione:shortcuts"));
+        break;
+      case "assistant":
+        window.dispatchEvent(new Event("hermione:assistant"));
         break;
       case "status": {
         if (!currentIssue) break;

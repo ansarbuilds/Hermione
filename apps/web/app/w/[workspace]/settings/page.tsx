@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { demoWorkspace, labelColor } from "@hermione/domain";
 import { Icon } from "@/components/icons";
 import { YouSettings, DataSettings, FieldSettings, LabelSettings, PeopleSettings, ProjectSettings, WorkflowSettings } from "@/components/settings";
-import { dataDir, listBackups, readProfile } from "@/lib/local-store";
+import { dataDir, listBackups, readAssistantConfig, readProfile } from "@/lib/local-store";
+import { AssistantSettings } from "@/components/assistant-settings";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -33,11 +34,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ works
         </div>
       </header>
       <nav className="settings-nav" aria-label="Settings sections">
-        {[["you", "You"], ["project", "Project"], ["workflow", "Workflow"], ["people", "People"], ["labels", "Labels"], ["fields", "Custom fields"], ["data", "Your data"]].map(([id, label]) => (
+        {[["you", "You"], ["assistant", "Assistant"], ["project", "Project"], ["workflow", "Workflow"], ["people", "People"], ["labels", "Labels"], ["fields", "Custom fields"], ["data", "Your data"]].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="chip">{label}</a>
         ))}
       </nav>
       <YouSettings profile={await readProfile()} />
+      <AssistantSettings initial={await readAssistantConfig()} />
       <ProjectSettings slug={workspace.slug} name={workspace.project.name} description={workspace.project.description} projectKey={workspace.project.key} />
       <WorkflowSettings
         slug={workspace.slug}

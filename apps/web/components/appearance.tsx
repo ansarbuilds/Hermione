@@ -36,10 +36,11 @@ type Theme = "system" | "light" | "dark";
 type Font = (typeof fonts)[number]["id"];
 type Density = (typeof densities)[number]["id"];
 
-type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string };
+type TextSize = "small" | "normal" | "large" | "larger";
+type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize };
 
 const storageKey = "hermione-appearance-v2";
-const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff" };
+const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff", text: "normal" };
 
 function readAppearance(): Appearance {
   try {
@@ -50,6 +51,7 @@ function readAppearance(): Appearance {
       font: fonts.some((item) => item.id === saved.font) ? saved.font! : fallback.font,
       density: saved.density === "compact" ? "compact" : "comfortable",
       custom: /^#[0-9a-f]{6}$/i.test(saved.custom ?? "") ? saved.custom! : fallback.custom,
+      text: saved.text === "small" || saved.text === "large" || saved.text === "larger" ? saved.text : "normal",
     };
   } catch {
     return fallback;
@@ -76,6 +78,7 @@ export function applyAppearance(next: Appearance) {
   root.dataset.accent = next.accent;
   root.dataset.font = next.font;
   root.dataset.density = next.density;
+  root.dataset.text = next.text;
   if (next.accent === "custom") {
     const c = next.custom;
     root.style.setProperty("--accent", dark ? mix(c, "#ffffff", 0.15) : c);
@@ -93,6 +96,13 @@ export function applyAppearance(next: Appearance) {
   } catch {
     // Storage can be unavailable in private mode; the change still applies.
   }
+}
+
+/** Change part of the appearance from anywhere (the assistant uses this). */
+export function updateAppearance(patch: Partial<Appearance>) {
+  const next = { ...readAppearance(), ...patch };
+  applyAppearance(next);
+  window.dispatchEvent(new Event("hermione:appearance"));
 }
 
 export function AppearanceControl() {
@@ -116,7 +126,10 @@ export function AppearanceControl() {
       applyAppearance(next);
     };
     window.addEventListener("hermione:toggle-theme", onToggle);
+    const onExternal = () => setAppearance(readAppearance());
+    window.addEventListener("hermione:appearance", onExternal);
     return () => {
+      window.removeEventListener("hermione:appearance", onExternal);
       media.removeEventListener("change", onChange);
       window.removeEventListener("hermione:toggle-theme", onToggle);
     };
@@ -164,6 +177,16 @@ export function AppearanceControl() {
           {fonts.map((font) => (
             <button key={font.id} type="button" aria-pressed={appearance.font === font.id} onClick={() => update({ font: font.id })}>
               {font.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="appearance-group">
+        <span id="appearance-text">Text size</span>
+        <div className="appearance-choices" role="group" aria-labelledby="appearance-text">
+          {(["small", "normal", "large", "larger"] as const).map((size) => (
+            <button key={size} type="button" aria-pressed={appearance.text === size} onClick={() => update({ text: size })} title={size}>
+              <span style={{ fontSize: { small: 11, normal: 13, large: 15, larger: 17 }[size] }}>A</span>
             </button>
           ))}
         </div>

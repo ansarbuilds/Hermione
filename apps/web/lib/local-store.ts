@@ -24,6 +24,16 @@ type StoreV2 = {
   lastOpened: string | null;
   /** Who uses this copy of Hermione; set on first run. */
   profile?: Profile | null;
+  /** Where the assistant's model lives, if anywhere. */
+  assistant?: AssistantConfig;
+};
+
+export type AssistantConfig = {
+  /** "builtin" uses only the command engine; "local" also asks a model server. */
+  provider: "builtin" | "local";
+  /** An OpenAI-compatible server, e.g. llama.cpp's llama-server or Ollama. */
+  baseUrl: string;
+  model: string;
 };
 
 export type Profile = {
@@ -428,4 +438,16 @@ export async function copyDataTo(folder: string): Promise<void> {
     // The destination is a folder the person chose, so keep the bundler from tracing it.
     if (await stat(/* turbopackIgnore: true */ from).catch(() => null)) await cp(/* turbopackIgnore: true */ from, /* turbopackIgnore: true */ to, { recursive: true });
   }
+}
+
+export const defaultAssistant: AssistantConfig = { provider: "builtin", baseUrl: "http://127.0.0.1:8080", model: "hermione" };
+
+export async function readAssistantConfig(): Promise<AssistantConfig> {
+  return { ...defaultAssistant, ...((await readStore()).assistant ?? {}) };
+}
+
+export function saveAssistantConfig(config: AssistantConfig): Promise<void> {
+  return write((store) => {
+    store.assistant = config;
+  });
 }

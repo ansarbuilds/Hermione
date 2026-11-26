@@ -12,7 +12,8 @@ import { Toaster } from "./toaster";
 import { Shortcuts } from "./shortcuts";
 import { SidebarToggle } from "./sidebar-toggle";
 import { unreadCount } from "@/lib/inbox";
-import { listWorkspaces, readRevision } from "@/lib/local-store";
+import { listWorkspaces, readProfile, readRevision } from "@/lib/local-store";
+import { Assistant } from "./assistant";
 import { RevisionWatcher } from "./revision-watcher";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { WorkspaceNav } from "./workspace-nav";
@@ -177,6 +178,7 @@ export async function AppShell({
       />
       <Shortcuts slug={workspace.slug} />
       <Toaster />
+      <Assistant slug={workspace.slug} firstName={actor?.user.name.split(" ")[0] ?? "there"} role={(await readProfile())?.role ?? ""} />
       <RevisionWatcher revision={await readRevision()} />
     </div>
   );
