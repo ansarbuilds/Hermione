@@ -1,7 +1,7 @@
 import { demoWorkspace, normalizeWorkspace, type Issue, type Page, type Workspace } from "@hermione/domain";
 import { fromRecord, isRecord, toRecord, type WorkspaceRecord } from "./records";
 import { applyDraft, type Change, type ResultOf } from "./changes";
-import { context, CoreError } from "./context";
+import { context, CoreError, seededContext, type Seed } from "./context";
 import { currentMember } from "./member";
 import type { Store } from "./store";
 import { makePatch, restore, type UndoEntry } from "./undo-patch";
@@ -514,24 +514,25 @@ export function createLibrary(store: Store) {
   }
 
   /** Apply one change from the core as the workspace's owner. Resolves with the change's result. */
-  async function commit<C extends Change>(slug: string, change: C): Promise<ResultOf<C["type"]>> {
+  /** Apply a change and save it. `seed` repeats the time and ids it was already shown with (live.ts). */
+  async function commit<C extends Change>(slug: string, change: C, seed?: Seed): Promise<ResultOf<C["type"]>> {
     let out: { result: unknown } | undefined;
     await mutateWorkspace(slug, (draft) => {
       const actor = currentMember(draft);
       if (!actor) throw new CoreError("You don't have permission to do that.", "not_allowed");
-      out = applyDraft(draft, change, context(actor.user.id));
+      out = applyDraft(draft, change, seed ? seededContext(actor.user.id, seed) : context(actor.user.id));
     });
     return out!.result as ResultOf<C["type"]>;
   }
 
   /** Several changes saved together: one save, one undo step. All or nothing. */
-  async function commitAll(slug: string, changes: Change[]): Promise<unknown[]> {
+  async function commitAll(slug: string, changes: Change[], seed?: Seed): Promise<unknown[]> {
     const results: unknown[] = [];
     if (!changes.length) return results;
     await mutateWorkspace(slug, (draft) => {
       const actor = currentMember(draft);
       if (!actor) throw new CoreError("You don't have permission to do that.", "not_allowed");
-      const ctx = context(actor.user.id);
+      const ctx = seed ? seededContext(actor.user.id, seed) : context(actor.user.id);
       for (const change of changes) results.push(applyDraft(draft, change, ctx).result);
     });
     return results;

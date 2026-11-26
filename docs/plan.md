@@ -101,7 +101,7 @@ everywhere. Users notice speed: every click applies instantly.
 | B6 ✅ | Rust storage crate (`crates/hermione-store`): atomic writes, fsync, daily backups, attachments, single-writer lock; undo history is a document the shared core writes | Safe saving without Node | L |
 | B7 ✅ | Typed Rust ↔ TypeScript bindings for commands (tauri-specta; `cargo test export_bindings`, checked in CI) | No string-typed calls | S |
 | B8 ✅ | Move pages to a Vite single-page app with TanStack Router; keep every component and style (`apps/app`: every page, first-run welcome and new project; fonts bundled. The desktop app runs it with `pnpm --filter @hermione/desktop dev:spa` / `build:spa`, on the Rust store with no Node; the shipped build keeps Node until B12. Still Node-only there: plan, assistant, quick capture, export, attachments, reminders) | Static app that runs on phones | L |
-| B9 | Optimistic updates everywhere, with rollback and an error toast | The "Linear feel" | M |
+| B9 ✅ | Optimistic updates everywhere, with rollback and an error toast (`packages/core/src/live.ts`: every change in `apps/app` shows at once and saves behind it; a failed save undoes only that change and says so. A change keeps its time and ids when saved. The Next.js version still waits for the server) | The "Linear feel" | M |
 | B10 | Assistant executor on the core; model and web calls through Rust | No server needed | M |
 | B11 | Quick capture, reminders, export, CSV import and attachments on the new core | Keep every feature working | M |
 | B12 | Remove the bundled Node (make the `spa` build the default); measure size and start time (the `spa` build is 12.6 MB) | Smaller, faster app | S |

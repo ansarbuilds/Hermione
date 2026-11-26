@@ -11,3 +11,4 @@ export * from "./store";
 export * from "./undo-patch";
 export * from "./member";
 export * from "./library";
+export * from "./live";

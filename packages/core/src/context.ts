@@ -7,6 +7,29 @@ export function context(actorId: string, at: Date = new Date(), id: () => string
   return { actorId, now: at.toISOString(), id };
 }
 
+/**
+ * The time and new ids one change was given. Applying a change twice with the
+ * same seed gives the same result: once on screen right away, once when it is
+ * saved (see live.ts). Ids are drawn in order; a seed with too few makes more.
+ */
+export type Seed = { now: string; ids: string[] };
+
+export function newSeed(at: Date = new Date()): Seed {
+  return { now: at.toISOString(), ids: [] };
+}
+
+export function seededContext(actorId: string, seed: Seed): Ctx {
+  let next = 0;
+  return {
+    actorId,
+    now: seed.now,
+    id: () => {
+      seed.ids[next] ??= globalThis.crypto.randomUUID();
+      return seed.ids[next++]!;
+    },
+  };
+}
+
 export type ErrorCode = "not_found" | "not_allowed" | "invalid";
 
 /** A change was refused. `message` is written for the person using the app. */

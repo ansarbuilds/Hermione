@@ -1,7 +1,6 @@
-import { createLibrary, defaultAssistant, MemoryStore, type Store } from "@hermione/core";
+import { createLibrary, createLive, defaultAssistant, MemoryStore, type Store } from "@hermione/core";
 import { BrowserStore } from "@hermione/core/browser";
 import { TauriStore } from "@hermione/core/tauri";
-import type { Workspace } from "@hermione/domain";
 
 // The same library apps/web uses on Node (packages/core/src/library.ts), here
 // on the Rust store inside the desktop app, or on IndexedDB in a browser tab.
@@ -58,38 +57,17 @@ export async function copyDataTo(_folder: string): Promise<void> {
   throw new Error("Moving the data folder isn't in the new app yet.");
 }
 
-// ---------------------------------------------------------------- refresh
+// ---------------------------------------------------------------- live data
 
-// Pages read the workspace from this cache. A change reloads it before
-// commit() returns, so the next screen (say, a redirect to a new issue) never
-// sees the old data. Listeners re-render, the way router.refresh() re-renders
-// server pages in Next.js.
-const listeners = new Set<() => void>();
-const workspaces = new Map<string, Workspace>();
-
-function notify() {
-  for (const listener of listeners) listener();
-}
+// Pages read workspaces from here (packages/core/src/live.ts): what is saved,
+// plus changes still saving, so a change shows the moment it is made. When a
+// save fails the change rolls back and its error reaches the caller's toast.
+// Listeners re-render, the way router.refresh() re-renders server pages.
+export const live = createLive(library);
 
 /** Read a workspace from the store into the cache. */
-export async function loadWorkspace(slug: string): Promise<Workspace | null> {
-  const workspace = await readWorkspace(slug);
-  if (workspace) workspaces.set(slug, workspace);
-  else workspaces.delete(slug);
-  return workspace;
-}
-
-export function cachedWorkspace(slug: string): Workspace | null {
-  return workspaces.get(slug) ?? null;
-}
-
+export const loadWorkspace = live.load;
+export const cachedWorkspace = live.get;
 /** Reload every cached workspace, then let pages re-render. */
-export async function refreshData() {
-  await Promise.all([...workspaces.keys()].map(loadWorkspace));
-  notify();
-}
-
-export function subscribeData(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
+export const refreshData = live.refresh;
+export const subscribeData = live.subscribe;
