@@ -133,5 +133,5 @@ Apple's small-business commission is 15%. Details in the
 | Key format and offline check | `apps/web/lib/license.ts` (tests in `tests/license.test.ts`) |
 | Activate / remove | `apps/web/app/plan-actions.ts`, Settings → Plan (`components/plan-settings.tsx`) |
 | Model download and runtime | `apps/web/lib/models.ts` |
-| Web search and page reading | `apps/web/lib/assistant/web.ts` |
+| Web search and page reading | `packages/core/src/assistant/web.ts` |
 | Issuing keys | `scripts/license.mjs` |

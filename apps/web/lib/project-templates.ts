@@ -1,4 +1,4 @@
-import type { ToolCall } from "./assistant/tools";
+import type { ToolCall } from "@hermione/core/assistant";
 
 /** Starting points for a new project. "blank" has only the welcome page. */
 export const templates = {

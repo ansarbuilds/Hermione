@@ -16,6 +16,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
+mod net_commands;
 mod store_commands;
 
 const PORTS: std::ops::Range<u16> = 47321..47340;

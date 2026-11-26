@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ask, confirmSteps, type AssistantAnswer } from "@/app/assistant-actions";
 import { undoLast } from "@/app/w/[workspace]/settings/actions";
-import type { ToolCall } from "@/lib/assistant/tools";
+import type { ToolCall } from "@hermione/core/assistant";
 import { updateAppearance } from "./appearance";
 import { Icon } from "./icons";
 import { Markdown } from "./markdown";

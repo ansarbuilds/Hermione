@@ -89,6 +89,9 @@ pub fn commands() -> Commands<tauri::Wry> {
         store_read_blob,
         store_write_blob,
         store_remove_blob,
+        crate::net_commands::net_model,
+        crate::net_commands::net_search,
+        crate::net_commands::net_page,
     ]
 }
 

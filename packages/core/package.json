@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/stores/browser.ts",
-    "./tauri": "./src/stores/tauri.ts"
+    "./tauri": "./src/stores/tauri.ts",
+    "./assistant": "./src/assistant/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

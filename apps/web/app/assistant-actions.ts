@@ -2,11 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/attempt";
-import { interpret } from "@/lib/assistant/engine";
-import { contextFor, execute, type Execution } from "@/lib/assistant/execute";
-import { askModel, pingModel, type ChatTurn } from "@/lib/assistant/model";
-import type { ToolCall } from "@/lib/assistant/tools";
-import { defaultWeb } from "@/lib/assistant/web";
+import { askModel, contextFor, defaultWeb, execute, interpret, pingModel, type ChatTurn, type Execution, type ToolCall } from "@hermione/core/assistant";
+import { assistantIO, assistantNet } from "@/lib/assistant";
 import { readAssistantConfig, readWorkspace, saveAssistantConfig, type AssistantConfig } from "@/lib/local-store";
 import { cancelDownload, catalog, ensureServer, modelsView, pauseDownload, removeModel, startDownload, stopServer } from "@/lib/models";
 import { currentMember } from "@/lib/workspace";
@@ -50,7 +47,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
       try {
         const me = currentMember(workspace);
         const baseUrl = config.provider === "hermione" ? await ensureServer(config.hermioneModel) : config.baseUrl;
-        const answer = await askModel(config, contextFor(workspace, me?.user.id ?? null, currentKey), history, text, baseUrl);
+        const answer = await askModel(assistantNet, config, contextFor(workspace, me?.user.id ?? null, currentKey), history, text, baseUrl);
         calls = answer.calls;
         modelReply = answer.reply;
         sources = answer.sources;
@@ -73,7 +70,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
     if (!calls || calls.length === 0) {
       return { steps: [], ui: [], changes: 0, needsConfirm: [], source, sources, searches, reply: modelReply || (/^(hi|hello|hey|help|\?)/i.test(text.trim()) ? help : `I didn't catch that.\n\n${help}`) };
     }
-    const result = await execute(slug, calls);
+    const result = await execute(assistantIO, slug, calls);
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
     const lines = result.steps.map((item) => (item.ok ? item.text : `⚠️ ${item.text}`));
     return { ...result, source, sources, searches, reply: [modelReply, ...lines].filter(Boolean).join("\n\n") };
@@ -83,7 +80,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
 /** Run steps the person confirmed (completing a sprint, archiving). */
 export async function confirmSteps(slug: string, calls: ToolCall[]) {
   return attempt(async (): Promise<AssistantAnswer> => {
-    const result = await execute(slug, calls, true);
+    const result = await execute(assistantIO, slug, calls, true);
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
     return { ...result, source: "builtin", reply: result.steps.map((item) => (item.ok ? item.text : `⚠️ ${item.text}`)).join("\n\n") };
   });
@@ -110,7 +107,7 @@ export async function setAssistantConfig(config: AssistantConfig) {
 }
 
 export async function testAssistant(config: AssistantConfig) {
-  return attempt(async () => pingModel(config));
+  return attempt(async () => pingModel(assistantNet, config));
 }
 
 export async function hermioneModels(refresh = false) {
@@ -147,6 +144,6 @@ export async function startHermioneModel(id: string) {
   return attempt(async () => {
     await requireAi();
     const url = await ensureServer(id);
-    return pingModel({ provider: "local", baseUrl: url, model: "hermione" }, url);
+    return pingModel(assistantNet, { provider: "local", baseUrl: url, model: "hermione" }, url);
   });
 }

@@ -1,4 +1,5 @@
 import { checkBlobId, checkName, type Store } from "../store";
+import type { AssistantNet } from "../assistant/net";
 import { commands as generated } from "./tauri-bindings";
 
 // The desktop and mobile apps keep data on the Rust side
@@ -42,3 +43,28 @@ export class TauriStore implements Store {
     await this.commands.storeRemoveBlob(checkBlobId(id));
   }
 }
+
+// ---------------------------------------------------------------- network
+
+/** Rust answers a failed command with a plain sentence; make it an Error like fetch's. */
+async function viaRust<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    throw error instanceof Error ? error : new Error(String(error));
+  }
+}
+
+/**
+ * The assistant's network inside the desktop and mobile apps: model, search
+ * and page requests go through Rust (apps/desktop/src-tauri/src/net_commands.rs),
+ * which checks each one, so the webview needs no network access of its own.
+ */
+export const tauriNet: AssistantNet = {
+  model: (baseUrl, path, body, timeoutMs) => viaRust(generated.netModel(baseUrl, path, body, timeoutMs)),
+  search: (config, query) => viaRust(generated.netSearch({ engine: config.engine, searxngUrl: config.searxngUrl, braveKey: config.braveKey }, query)),
+  page: (url) => viaRust(generated.netPage(url)),
+};
+
+/** True inside the Tauri app (desktop or mobile). */
+export const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

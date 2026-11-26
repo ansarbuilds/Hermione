@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { dateIn, interpret } from "../lib/assistant/engine";
+import { dateIn, interpret } from "@hermione/core/assistant";
 
 const ctx = { currentKey: "HER-3", statuses: ["To do", "In progress", "In review", "Done"] };
 const run = (text: string) => interpret(text, ctx);

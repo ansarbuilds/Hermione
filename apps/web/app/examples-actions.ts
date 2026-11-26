@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/attempt";
-import { execute } from "@/lib/assistant/execute";
-import type { ToolCall } from "@/lib/assistant/tools";
+import { execute } from "@hermione/core/assistant";
+import { assistantIO } from "@/lib/assistant";
+import type { ToolCall } from "@hermione/core/assistant";
 import { formatIssueKey } from "@hermione/domain";
 import { readWorkspace, squashUndo } from "@/lib/local-store";
 
@@ -54,7 +55,7 @@ export async function addExamples(slug: string, kind: "issues" | "epic" | "pages
         },
       ];
     }
-    const result = await execute(slug, calls);
+    const result = await execute(assistantIO, slug, calls);
     await squashUndo(slug, result.changes);
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
     const failed = result.steps.find((step) => !step.ok);

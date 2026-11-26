@@ -12,3 +12,4 @@ export * from "./undo-patch";
 export * from "./member";
 export * from "./library";
 export * from "./live";
+export * from "./sprint-stats";

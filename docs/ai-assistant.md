@@ -11,10 +11,10 @@ Press **⌘J** (or the sparkle button) anywhere in a project.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Tool catalog | `apps/web/lib/assistant/tools.ts` | 17 actions the assistant may take, as JSON-schema tools: issues, comments, sprints, pages, archive, search, summaries, navigation, theme, colour, density, text size, sidebar |
-| Built-in engine | `apps/web/lib/assistant/engine.ts` | Understands everyday requests offline with no model: dates, people, priorities, points, labels, several requests in one sentence. Answers instantly |
-| Executor | `apps/web/lib/assistant/execute.ts` | Runs tool calls with the same permission checks and history as clicking. Every answer has Undo; completing a sprint and archiving ask first |
-| Model slot | `apps/web/lib/assistant/model.ts` | Anything the engine can't place goes to **your model** through any OpenAI-compatible server on this machine (llama.cpp, Ollama, LM Studio, vLLM). Set it in **Settings → Assistant** |
+| Tool catalog | `packages/core/src/assistant/tools.ts` | 17 actions the assistant may take, as JSON-schema tools: issues, comments, sprints, pages, archive, search, summaries, navigation, theme, colour, density, text size, sidebar |
+| Built-in engine | `packages/core/src/assistant/engine.ts` | Understands everyday requests offline with no model: dates, people, priorities, points, labels, several requests in one sentence. Answers instantly |
+| Executor | `packages/core/src/assistant/execute.ts` | Runs tool calls with the same permission checks and history as clicking. Every answer has Undo; completing a sprint and archiving ask first |
+| Model slot | `packages/core/src/assistant/model.ts` | Anything the engine can't place goes to **your model** through any OpenAI-compatible server on this machine (llama.cpp, Ollama, LM Studio, vLLM). Set it in **Settings → Assistant** |
 | Training kit | `ml/` | Generates training data from the tool catalog, fine-tunes on RunPod, evaluates, exports a GGUF the app can run |
 
 The built-in engine keeps working whether or not a model is connected, so the

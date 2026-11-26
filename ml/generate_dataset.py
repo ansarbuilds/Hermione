@@ -81,7 +81,7 @@ def context(ws, current=None):
     return "\n".join(lines)
 
 
-# Exactly what the app sends (apps/web/lib/assistant/prompt.ts, via `pnpm ai:schema`).
+# Exactly what the app sends (packages/core/src/assistant/prompt.ts, via `pnpm ai:schema`).
 SYSTEM = CATALOG["system"]["offline"] + "\n" + CATALOG["system"]["rules"] + "\n\n"
 
 

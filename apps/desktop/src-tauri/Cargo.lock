@@ -1571,6 +1571,8 @@ name = "hermione-desktop"
 version = "0.2.0"
 dependencies = [
  "hermione-store",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "specta",

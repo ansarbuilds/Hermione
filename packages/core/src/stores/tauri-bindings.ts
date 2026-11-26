@@ -20,4 +20,26 @@ export const commands = {
 	storeReadBlob: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<number[] | null>("store_read_blob", { id }, options),
 	storeWriteBlob: (id: string, data: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("store_write_blob", { id, data }, options),
 	storeRemoveBlob: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("store_remove_blob", { id }, options),
+	/**
+	 *  GET /v1/models, or POST /v1/chat/completions with a JSON body, on an
+	 *  OpenAI-compatible server (llama.cpp, Ollama, LM Studio, vLLM). Returns the body.
+	 */
+	netModel: (baseUrl: string, path: string, body: string | null, timeoutMs: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("net_model", { baseUrl, path, body, timeoutMs }, options),
+	/**  Search with Brave or the person's SearXNG. Returns the engine's JSON. */
+	netSearch: (config: SearchConfig, query: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("net_search", { config, query }, options),
+	/**  One public https page (following up to five redirects, each checked), cut to 2 MB. */
+	netPage: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<WebPage>("net_page", { url }, options),
+};
+
+/* Types */
+/**  The web settings from Settings → Assistant (the same shape as `WebConfig`). */
+export type SearchConfig = {
+	engine: string,
+	searxngUrl: string,
+	braveKey: string,
+};
+
+export type WebPage = {
+	contentType: string,
+	text: string,
 };

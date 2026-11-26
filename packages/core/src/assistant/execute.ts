@@ -1,12 +1,20 @@
-import "server-only";
-import type { Change, IssueFields } from "@hermione/core";
 import { boardColumns, can, compareRank, formatIssueKey, type Issue, type Workspace } from "@hermione/domain";
-import { commit, commitAll } from "@/lib/commit";
-import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
-import { readWorkspace } from "@/lib/local-store";
-import { sprintStats } from "@/lib/sprint";
-import { currentMember } from "@/lib/workspace";
+import type { Change, ResultOf } from "../changes";
+import type { IssueFields } from "../issues";
+import { formatDay, priorityLabel, typeLabel } from "../format";
+import { currentMember } from "../member";
+import { sprintStats } from "../sprint-stats";
 import { toolByName, type ToolCall } from "./tools";
+
+/**
+ * Where the executor reads and saves. apps/web passes its server-side library
+ * and commit; the single-page app passes its live data (changes show at once).
+ */
+export type AssistantIO = {
+  read(slug: string): Promise<Workspace | null>;
+  commit<C extends Change>(slug: string, change: C): Promise<ResultOf<C["type"]>>;
+  commitAll(slug: string, changes: Change[]): Promise<unknown[]>;
+};
 
 export type StepResult = { tool: string; ok: boolean; text: string };
 export type Execution = { steps: StepResult[]; ui: ToolCall[]; changes: number; needsConfirm: ToolCall[] };
@@ -82,7 +90,7 @@ function issueLine(workspace: Workspace, issue: Issue): string {
 }
 
 /** Run tool calls against a workspace. UI calls are handed back for the window to apply. */
-export async function execute(slug: string, calls: ToolCall[], confirmed = false): Promise<Execution> {
+export async function execute(io: AssistantIO, slug: string, calls: ToolCall[], confirmed = false): Promise<Execution> {
   const result: Execution = { steps: [], ui: [], changes: 0, needsConfirm: [] };
   for (const call of calls) {
     const spec = toolByName.get(call.tool);
@@ -99,7 +107,7 @@ export async function execute(slug: string, calls: ToolCall[], confirmed = false
       continue;
     }
     try {
-      const text = await step(slug, call);
+      const text = await step(io, slug, call);
       result.steps.push({ tool: call.tool, ok: true, text });
       if (spec.kind === "write") result.changes += 1;
     } catch (error) {
@@ -109,8 +117,8 @@ export async function execute(slug: string, calls: ToolCall[], confirmed = false
   return result;
 }
 
-async function step(slug: string, call: ToolCall): Promise<string> {
-  const workspace = await readWorkspace(slug);
+async function step(io: AssistantIO, slug: string, call: ToolCall): Promise<string> {
+  const workspace = await io.read(slug);
   if (!workspace) throw new Error("This project no longer exists.");
   const me = currentMember(workspace);
   if (!me) throw new Error("Set up your profile first.");
@@ -168,7 +176,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
       if (!summary) throw new Error("What should the issue say?");
       const parent = a.parent ? findIssue(workspace, String(a.parent)) : null;
       const sprint = sprintId(workspace, a.sprint);
-      const { key } = await commit(slug, {
+      const { key } = await io.commit(slug, {
         type: "issue.create",
         via: "with the assistant",
         fields: {
@@ -210,7 +218,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
         if (add.length || remove.size) fields.labels = [...issue.labels.filter((label) => !remove.has(label.toLowerCase())), ...add];
         return { type: "issue.update", issueIds: [issue.id], fields };
       });
-      await commitAll(slug, changes);
+      await io.commitAll(slug, changes);
       return `Updated ${keys.map((key) => `**${findIssue(workspace, key).key}**`).join(", ")}.`;
     }
 
@@ -218,7 +226,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
       const issue = findIssue(workspace, String(a.key ?? ""));
       const text = String(a.text ?? "").trim();
       if (!text) throw new Error("What should the comment say?");
-      await commit(slug, { type: "comment.add", target: "issue", targetId: issue.id, body: text });
+      await io.commit(slug, { type: "comment.add", target: "issue", targetId: issue.id, body: text });
       return `Commented on **${issue.key}**.`;
     }
 
@@ -229,7 +237,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
       const weeks = Number.isInteger(a.weeks) ? Math.max(1, Math.min(6, a.weeks as number)) : 2;
       const end = new Date(start.getTime() + (weeks * 7 - 1) * 86400000);
       const name = typeof a.name === "string" && a.name.trim() ? a.name.trim().slice(0, 80) : `Sprint ${sprints.length + 1}`;
-      await commit(slug, { type: "sprint.create", name, goal: typeof a.goal === "string" ? a.goal : "", startsOn: start.toISOString().slice(0, 10), endsOn: end.toISOString().slice(0, 10) });
+      await io.commit(slug, { type: "sprint.create", name, goal: typeof a.goal === "string" ? a.goal : "", startsOn: start.toISOString().slice(0, 10), endsOn: end.toISOString().slice(0, 10) });
       return `Planned **${name}**, ${formatDay(start.toISOString())} – ${formatDay(end.toISOString())}.`;
     }
 
@@ -239,10 +247,10 @@ async function step(slug: string, call: ToolCall): Promise<string> {
         target = sprintId(workspace, a.sprint ?? "next");
       } catch {
         if ((a.sprint ?? "next") !== "next") throw new Error("That sprint doesn't exist.");
-        await step(slug, { tool: "create_sprint", args: {} });
-        target = sprintId((await readWorkspace(slug))!, "next");
+        await step(io, slug, { tool: "create_sprint", args: {} });
+        target = sprintId((await io.read(slug))!, "next");
       }
-      const fresh = (await readWorkspace(slug))!;
+      const fresh = (await io.read(slug))!;
       const sprint = (fresh.sprints ?? []).find((item) => item.id === target)!;
       const open = new Set((fresh.sprints ?? []).filter((item) => item.state !== "closed").map((item) => item.id));
       const done = new Set(fresh.workflow.statuses.filter((item) => item.category === "done").map((item) => item.id));
@@ -264,7 +272,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
         }
       }
       if (!picked.length) return `Nothing in the backlog fits ${sprint.name}.`;
-      await commit(slug, { type: "sprint.plan", issueIds: picked.map((issue) => issue.id), sprintId: sprint.id });
+      await io.commit(slug, { type: "sprint.plan", issueIds: picked.map((issue) => issue.id), sprintId: sprint.id });
       const points = picked.reduce((sum, issue) => sum + (issue.storyPoints ?? 0), 0);
       return `Planned ${picked.length} issues (${points} pts) into **${sprint.name}**: ${picked.map((issue) => issue.key).join(", ")}.`;
     }
@@ -273,7 +281,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
       if (workspace.sprint) throw new Error(`${workspace.sprint.name} is still running. Complete it first.`);
       const next = (workspace.sprints ?? []).filter((item) => item.state === "future").sort((x, y) => x.startsOn.localeCompare(y.startsOn))[0];
       if (!next) throw new Error("There's no planned sprint to start.");
-      await commit(slug, { type: "sprint.start", sprintId: next.id });
+      await io.commit(slug, { type: "sprint.start", sprintId: next.id });
       return `Started **${next.name}**.`;
     }
 
@@ -281,14 +289,14 @@ async function step(slug: string, call: ToolCall): Promise<string> {
       const active = workspace.sprint;
       if (!active) throw new Error("No sprint is running.");
       const future = (workspace.sprints ?? []).filter((item) => item.state === "future").sort((x, y) => x.startsOn.localeCompare(y.startsOn))[0];
-      await commit(slug, { type: "sprint.complete", sprintId: active.id, destination: a.unfinished === "next" ? (future?.id ?? "new") : "backlog" });
+      await io.commit(slug, { type: "sprint.complete", sprintId: active.id, destination: a.unfinished === "next" ? (future?.id ?? "new") : "backlog" });
       return `Completed **${active.name}**. Unfinished work went to ${a.unfinished === "next" ? "the next sprint" : "the backlog"}.`;
     }
 
     case "create_page": {
       const title = String(a.title ?? "").trim().slice(0, 200) || "Untitled";
       const parent = typeof a.parent === "string" ? workspace.pages.find((page) => page.title.toLowerCase() === a.parent!.toString().toLowerCase()) : undefined;
-      const created = await commit(slug, {
+      const created = await io.commit(slug, {
         type: "page.create",
         title,
         body: typeof a.body === "string" ? a.body : "## Summary\n\n\n## Details\n\n",
@@ -300,7 +308,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
 
     case "archive_issues": {
       const issues = list(a.keys).map((key) => findIssue(workspace, key));
-      await commit(slug, { type: "issue.archive", issueIds: issues.map((issue) => issue.id), archived: true });
+      await io.commit(slug, { type: "issue.archive", issueIds: issues.map((issue) => issue.id), archived: true });
       return `Archived ${issues.map((issue) => `**${issue.key}**`).join(", ")}.`;
     }
   }

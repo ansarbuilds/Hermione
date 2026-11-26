@@ -8,7 +8,8 @@ import { can, defaultSoftwareStatuses, type Action, type CustomFieldType, type S
 import { attempt } from "@/lib/attempt";
 import { commit } from "@/lib/commit";
 import { parseCsv } from "@/lib/csv";
-import { execute } from "@/lib/assistant/execute";
+import { execute } from "@hermione/core/assistant";
+import { assistantIO } from "@/lib/assistant";
 import { clearUndo, createWorkspace, deleteWorkspace, readProfile, resetSample, stepHistory } from "@/lib/local-store";
 import { isTemplate, templateCalls } from "@/lib/project-templates";
 import { currentMember, getWorkspace } from "@/lib/workspace";
@@ -137,7 +138,7 @@ export async function createProject(input: { name: string; key: string; you: str
     };
     await createWorkspace(workspace);
     if (isTemplate(input.template) && input.template !== "blank") {
-      const result = await execute(slug, templateCalls(input.template, key));
+      const result = await execute(assistantIO, slug, templateCalls(input.template, key));
       // The template is part of creating the project, not something to undo.
       await clearUndo(slug);
       if (result.changes === 0) throw new Error("The project was made, but the example items couldn't be added.");

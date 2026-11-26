@@ -27,6 +27,10 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
 hermione-store = { path = "../../../crates/hermione-store" }
+# The assistant's model and web calls (src/net_commands.rs). The same versions
+# the updater already uses, so nothing new is built.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Typed Rust <-> TypeScript commands. Still in release-candidate, so pinned exactly.
 specta = "=2.0.0-rc.28"
 specta-typescript = "0.0.15"

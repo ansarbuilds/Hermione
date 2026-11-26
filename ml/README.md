@@ -9,7 +9,7 @@ sell. Qwen2.5-3B is research-only.
 
 | File | What it does |
 | --- | --- |
-| `tools.json` | The assistant's tools. Refresh with `pnpm ai:schema` after changing `apps/web/lib/assistant/tools.ts` |
+| `tools.json` | The assistant's tools. Refresh with `pnpm ai:schema` after changing `packages/core/src/assistant/tools.ts` |
 | `generate_dataset.py` | Writes synthetic requests and the tool calls that answer them (stdlib only) |
 | `train.py` | LoRA / QLoRA fine-tune with Unsloth + TRL on a GPU (RunPod) |
 | `train_mlx.py` | The same on an Apple Silicon Mac with MLX-LM ([guide](../docs/training-on-a-mac.md)) |
