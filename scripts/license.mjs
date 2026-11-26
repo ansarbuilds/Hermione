@@ -4,6 +4,7 @@
 //   node scripts/license.mjs keygen                 # once: makes the signing key
 //   node scripts/license.mjs issue --name "Ada Lovelace" --email ada@example.com --months 1
 //   node scripts/license.mjs issue --name "Ada" --email ada@example.com --years 1
+//   node scripts/license.mjs issue --owner --name "Your Name"   # your own lifetime key
 //   node scripts/license.mjs verify HERMIONE-...
 //
 // The private key lives in ~/.hermione-license/private.pem (or HERMIONE_LICENSE_KEY_FILE).
@@ -46,21 +47,22 @@ if (command === "keygen") {
   console.log(`Public key:  ${publicRaw(privateKey)}`);
   console.log("Put the public key in licensePublicKeys in apps/web/lib/license.ts.");
 } else if (command === "issue") {
+  const owner = rest.includes("--owner");
   const name = flag("name");
-  const email = flag("email");
-  if (!name || !email) {
+  const email = flag("email", owner ? "" : undefined);
+  if (!name || email === undefined) {
     console.error('Usage: issue --name "Full Name" --email person@example.com [--months 1 | --years 1 | --days 30] [--plan pro]');
     process.exit(1);
   }
   const expires = new Date();
-  const years = Number(flag("years", 0));
+  const years = Number(flag("years", owner ? 75 : 0));
   const months = Number(flag("months", years ? 0 : 1));
   const days = Number(flag("days", 0));
   expires.setUTCFullYear(expires.getUTCFullYear() + years);
   expires.setUTCMonth(expires.getUTCMonth() + months);
   // A few extra days so a renewal that arrives late never interrupts anyone.
   expires.setUTCDate(expires.getUTCDate() + days + 3);
-  const payload = { v: 1, id: randomUUID(), plan: flag("plan", "pro"), name, email, issued: new Date().toISOString(), expires: expires.toISOString() };
+  const payload = { v: 1, id: randomUUID(), plan: flag("plan", "pro"), name, email, issued: new Date().toISOString(), expires: expires.toISOString(), ...(owner ? { kind: "owner" } : {}) };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const signature = sign(null, Buffer.from(body), loadKey()).toString("base64url");
   console.log(`HERMIONE-${body}.${signature}`);

@@ -67,24 +67,35 @@ export function PlanSettings({ status }: { status: PlanStatus }) {
 
         {pro ? (
           <div className="tier-licence" role="status">
-            <p>
-              Licensed to <strong>{status.name}</strong> ({status.email}).{" "}
-              {status.state === "grace" ? (
-                <span className="tier-warn">It ended on {dateText(status.expires)}; Pro keeps working for a few more days. Paste your renewal key below.</span>
-              ) : (
-                <span className="muted">Renews or ends {dateText(status.expires)}.</span>
-              )}
-            </p>
-            <button
-              type="button"
-              className="button button-sm button-ghost"
-              disabled={pending}
-              onClick={() => {
-                if (window.confirm("Remove the licence from this Mac? Your work stays; Pro features switch off until you add a key again.")) void run(() => removeLicense(), "Licence removed.");
-              }}
-            >
-              Remove licence
-            </button>
+            {status.kind === "developer" ? (
+              <p>
+                <strong>Developer build.</strong> <span className="muted">Running from source unlocks every Pro feature. Set HERMIONE_FREE=1 to see the free plan.</span>
+              </p>
+            ) : (
+              <p>
+                Licensed to <strong>{status.name}</strong>
+                {status.email ? ` (${status.email})` : ""}.{" "}
+                {status.kind === "owner" ? (
+                  <span className="muted">Owner licence: every feature, no renewals.</span>
+                ) : status.state === "grace" ? (
+                  <span className="tier-warn">It ended on {dateText(status.expires)}; Pro keeps working for a few more days. Paste your renewal key below.</span>
+                ) : (
+                  <span className="muted">Renews or ends {dateText(status.expires)}.</span>
+                )}
+              </p>
+            )}
+            {status.kind === "developer" ? null : (
+              <button
+                type="button"
+                className="button button-sm button-ghost"
+                disabled={pending}
+                onClick={() => {
+                  if (window.confirm("Remove the licence from this Mac? Your work stays; Pro features switch off until you add a key again.")) void run(() => removeLicense(), "Licence removed.");
+                }}
+              >
+                Remove licence
+              </button>
+            )}
           </div>
         ) : status.state === "expired" ? (
           <p className="tier-warn">Your Pro licence has ended. Everything you made is still here.</p>

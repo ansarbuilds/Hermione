@@ -1,0 +1,317 @@
+# The build plan
+
+Everything left to make Hermione a product people pay for, in the order to
+build it: 133 items in 8 phases, plus 8 ongoing quality items. Each item says what
+it is, why it matters, and a rough size:
+
+- **S**: a day or less
+- **M**: a few days
+- **L**: one to three weeks
+
+The *why* behind the big choices is in [next-steps.md](next-steps.md) (plain
+words) and [research/2026-11-roadmap-research.md](research/2026-11-roadmap-research.md)
+(sources). This file is the checklist. Tick items as they land and keep
+[parity.md](parity.md) in step.
+
+**For now:** payments and licences are parked. Running from source (`pnpm dev`)
+unlocks every Pro feature automatically, and the owner has a lifetime key for
+the installed app (`~/.hermione-license/owner-key.txt`, pasted into
+**Settings → Plan**). The store, checkout and automatic key emails come back in
+Phase H.
+
+## Decisions already made
+
+These shape everything below. Change them deliberately, not by drift.
+
+1. **The app's logic stays in TypeScript; storage, sync and the AI model run in
+   Rust.** Every screen and rule (moving a card, planning a sprint) runs inside
+   the app window as TypeScript, the same code on Mac, iPad, iPhone, Windows and
+   Android. Rust (inside Tauri) does what needs the machine: saving files
+   safely, backups, sync, encryption, running the model. *Why not all Rust?*
+   It would mean writing the app twice. *Why not keep Node?* iPhones can't run
+   it.
+2. **Next.js gives way to a plain single-page app (Vite + TanStack Router).**
+   Next.js needs a server for pages like `/w/hermione/issues/HER-5`; a phone has
+   no server. The React components and CSS move over unchanged. Only the page
+   "wiring" (where data comes from) changes.
+3. **Sync uses Automerge with an encrypted relay** that can't read your data,
+   plus direct Wi-Fi sync between nearby devices (Iroh). Loro is the backup
+   choice.
+4. **One Pro plan** at CA$10/month or CA$100/year. It can be split into AI and
+   AI + Web tiers later.
+5. **Models are Apache-2.0 bases:** Qwen3.5 2B for Hermione AI, Qwen3 4B for a
+   stronger option. You train them on RunPod; the app downloads and runs them.
+6. **iPad before iPhone, Mac first throughout.** Windows and Android follow the
+   same code.
+
+## Timeline at a glance
+
+| Phase | What | Version | Rough time |
+| --- | --- | --- | --- |
+| A | Ready to sell on the Mac | 0.3 | 2–3 weeks |
+| B | The new core (no Node, instant UI) | 0.4 | 4–6 weeks |
+| C | Everyday power features | 0.5 | 6–8 weeks, in slices |
+| D | Hermione AI 1.0 (your trained model) | 0.5–0.6 | runs alongside C |
+| E | Sync between devices | 0.7 | 6–8 weeks |
+| F | iPad and iPhone | 1.0 | 8–10 weeks |
+| G | Windows and Android | 1.x | 4–6 weeks |
+| H | Launch and business | alongside F | ongoing |
+
+Phases A and D can overlap with others. B must finish before E and F start,
+because sync and mobile are built on the new core. Building C before B would
+mean writing those features twice, so only small C items that don't touch data
+storage go before B.
+
+## Phase A — Ready to sell on the Mac (v0.3)
+
+Make the current Mac app something a stranger can install, trust and use
+without Terminal.
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| A1 | ✅ Owner and developer Pro unlock | Build and use Pro features without payments | S |
+| A2 | Bundle `llama-server` inside the app | Hermione AI must work without `brew install` | M |
+| A3 | Model manifest (name, size, SHA-256, minimum app version) fetched from releases | Ship new models without a new app build | S |
+| A4 | Resumable model downloads with pause, cancel and a free-disk check | 1–2 GB downloads fail on hotel Wi-Fi | M |
+| A5 | Show the model's memory use; refuse models too big for the Mac | An 8 GB Air shouldn't freeze | S |
+| A6 | Apple Developer ID signing and notarization in CI | Removes the "can't be opened" warning (needs your account) | M |
+| A7 | Automatic updates (Tauri updater, signed) | People never update by hand | M |
+| A8 | "What's new" sheet after an update | Users see what they're paying for | S |
+| A9 | Settings split into pages with a left list | Settings is now too long to scroll | M |
+| A10 | Every empty screen gets a one-click example | Blank screens lose new users | M |
+| A11 | Three-tip tour after the welcome wizard (⌘K, ⌘J, drag) | Most people never find the assistant | S |
+| A12 | About window: version, credits, open-source licences (Node, llama.cpp, Qwen) | Licences require the notices | S |
+| A13 | Privacy screen: exactly what leaves the Mac and when | The selling point, made visible | S |
+| A14 | Local log file and "Copy diagnostics" in Help | Support without telemetry | S |
+| A15 | Richer sample projects (software team, personal, marketing launch) | Show more than one use case | M |
+| A16 | Performance pass with a 5,000-issue workspace; virtualised long lists | Big projects must stay smooth | M |
+
+## Phase B — The new core (v0.4)
+
+Rebuild the plumbing so everything after it is faster to build and runs
+everywhere. Users notice speed: every click applies instantly.
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| B1 | Architecture decision record (`docs/adr/0001-core.md`) | Write down decisions 1–2 above with trade-offs | S |
+| B2 | `packages/core`: every change (move card, edit field, plan sprint…) as a pure TypeScript function with tests | One set of rules for every platform | L |
+| B3 | Typed change records (who, what, when, before/after) | One source for history, undo, notifications and sync | M |
+| B4 | Data format v3: records keyed by id, fractional ranks for order; automatic upgrade from v2 | Required for sync without conflicts | M |
+| B5 | `Store` interface with memory, browser-dev and Tauri adapters | The app stops caring where data lives | M |
+| B6 | Rust storage crate: atomic writes, fsync, daily backups, undo, attachments, single-writer lock | Safe saving without Node | L |
+| B7 | Typed Rust ↔ TypeScript bindings for commands (tauri-specta) | No string-typed calls | S |
+| B8 | Move pages to a Vite single-page app with TanStack Router; keep every component and style | Static app that runs on phones | L |
+| B9 | Optimistic updates everywhere, with rollback and an error toast | The "Linear feel" | M |
+| B10 | Assistant executor on the core; model and web calls through Rust | No server needed | M |
+| B11 | Quick capture, reminders, export, CSV import and attachments on the new core | Keep every feature working | M |
+| B12 | Remove the bundled Node; measure size and start time | Smaller, faster app | S |
+| B13 | Upgrade test: every old `workspace.json` and backup opens unchanged | Nobody loses data | S |
+| B14 | Port e2e tests (browser-dev adapter plus a Tauri smoke test) | Keep the safety net | M |
+| B15 | Browser version keeps working for development (`pnpm dev`) | Fast iteration, demos | S |
+
+## Phase C — Everyday power features (v0.5)
+
+What people compare against Linear, Jira and Things. Shipped in slices of 4–6
+items.
+
+### Capture and triage
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C1 | Triage inbox: new items land here; accept, assign, snooze or decline with one key | Keeps the backlog clean | M |
+| C2 | Natural-language quick add everywhere: "Fix login tomorrow p1 @sam #web 3pts" | Fastest way to capture | M |
+| C3 | Menu bar mini window: today's work and quick add | Hermione without switching apps | M |
+| C4 | Paste screenshots and drop files into descriptions and comments | Bugs are mostly screenshots | S |
+| C5 | Duplicate warning while typing a new issue ("Similar: HER-12") | Fewer duplicates | S |
+| C6 | Recurring issues ("every Monday: update dependencies") | Common request | M |
+| C7 | Issue templates (bug, feature, chore) with default fields | Consistent reports | S |
+
+### Views and finding things
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C8 | Filter language: `status:open assignee:me due<7d label:web` with a visual builder | Power users, and the assistant can write it | L |
+| C9 | Saved views on board and backlog, not just the list | Everyone has their own board | M |
+| C10 | Group by assignee, status, epic or label in the list | Scan work faster | M |
+| C11 | Calendar view by due date | Deadlines at a glance | M |
+| C12 | Dependencies on the roadmap: blocked-by arrows, warnings | Plan realistically | L |
+| C13 | Workload view: points per person per sprint | Spot overload | M |
+| C14 | "My day": pick today's issues, a focused list | The Things-style daily habit | M |
+| C15 | Spotlight indexing: find issues from macOS search | Native feel | M |
+| C16 | Recent items and search filters in ⌘K | Faster jumping | S |
+| C17 | Every action and setting searchable in ⌘K | Keyboard-first | S |
+
+### Working on issues
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C18 | Rich-text editor (WYSIWYG, Markdown underneath) for pages and descriptions | Non-technical users | L |
+| C19 | Right-click menus on cards, rows and pages | Expected on the Mac | M |
+| C20 | Board multi-select (shift/⌘-click) with bulk move and edit | Fewer repeated drags | M |
+| C21 | Reorder sub-issues; turn a checklist line into an issue | Breaking work down | S |
+| C22 | Start/stop timer for time tracking | Freelancers bill by it | S |
+| C23 | Reactions and votes on issues and comments | Light feedback | S |
+| C24 | Trash: deleted issues and pages kept 30 days | Mistakes are recoverable | M |
+| C25 | Undo history panel: the last 30 changes, jump back to any | Confidence to experiment | M |
+
+### Workflow and automation
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C26 | Allowed transitions and required fields per status | Teams with process | M |
+| C27 | Automation rules: "when moved to Done, close sub-issues", "when created with label bug, set priority High" | Removes chores | L |
+| C28 | Goals: link epics to quarterly goals with progress | Why the work matters | M |
+| C29 | Portfolio home across all projects | People run several projects | M |
+| C30 | Project icons, colours, archive and restore | Tidy sidebar | S |
+
+### Pages
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C31 | Live issue lists inside pages (`/issues status:open label:web`) | Plans that stay current | M |
+| C32 | Backlinks: "linked from" on pages and issues | A real knowledge base | S |
+| C33 | Mermaid diagrams in Markdown | Architecture docs | S |
+| C34 | Custom page templates and a template gallery | Faster writing | S |
+| C35 | Page labels and private pages | Organisation and privacy | M |
+| C36 | Export a page to PDF or Markdown | Share outside Hermione | S |
+
+### Import, export and integrations
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C37 | Import from Jira, Linear, Trello, GitHub Issues (CSV/JSON) | People switch only if moving is easy | L |
+| C38 | Export everything to a Markdown folder (Obsidian-friendly) | No lock-in, a trust signal | M |
+| C39 | GitHub link (your own token, stored in the Keychain): show commits and PRs by issue key, close on merge | Developers expect it | L |
+| C40 | Reports: cycle time, lead time, cumulative flow, created vs resolved | Team leads buy for reports | L |
+
+### Polish
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| C41 | Navigation chords (G then B for board…) and a shortcut editor | Keyboard-first | M |
+| C42 | High-contrast theme; glass only on the frame, solid under text | Readability (research) | S |
+| C43 | Daily digest notification (opt-in) | Gentle habit | S |
+| C44 | French translation (Canada) and i18n groundwork | Your home market | L |
+
+## Phase D — Hermione AI 1.0
+
+You train on RunPod once the base is ready; this phase makes the model worth
+paying for.
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| D1 | Harder training data: vague references ("the Safari one"), corrections, follow-ups, relative dates | Real requests are messy | M |
+| D2 | Multi-turn web training data (search → read → answer with sources) | The AI + Web model | M |
+| D3 | Evaluation in CI with a pass mark; compare base vs trained | No silent regressions | M |
+| D4 | RunPod one-command script: create data, train 2B and 4B, eval, export, upload | Your training day is one command | M |
+| D5 | Ship model 1: Hermione AI 2B (you train; app downloads via A3) | The headline Pro feature | S |
+| D6 | Assistant shows its plan for multi-step work: Apply / Edit / Cancel | Trust (research) | M |
+| D7 | Fields set by AI get a sparkle; hover shows why | Transparency | S |
+| D8 | Streamed replies | Feels faster | S |
+| D9 | Drafting: retro, release notes, status update from real data | Saves hours a sprint | M |
+| D10 | "Catch me up": summary of a long issue thread or the week | Daily use | S |
+| D11 | Semantic search with a small on-device embedding model | Find things without exact words | M |
+| D12 | Auto-triage suggestions (labels, assignee, priority) on new issues | Works with C1 | M |
+| D13 | Voice input with whisper.cpp: hold ⌥ and talk | Hands-free capture | M |
+| D14 | Opt-in local learning log (kept vs undone) to improve the next model | Gets better with use, privately | S |
+| D15 | Apple's on-device model as a free fallback on macOS 26+ | Free users get a taste of AI | M |
+| D16 | Model manager: several models, pick by memory, delete | Flexibility | S |
+| D17 | AI action log and limits (max changes per request, confirm above N) | Safety | S |
+| D18 | Optional hosted search relay (no setup for AI + Web) | Convenience worth paying for | M |
+
+## Phase E — Sync between devices (v0.7)
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| E1 | Sync design and threat model (`docs/adr/0002-sync.md`) | Get security right first | S |
+| E2 | Automerge document per project and per page in the Rust core | Merging without conflicts | L |
+| E3 | Encrypted change format: per-vault key, Ed25519 device signatures | The relay can't read anything | L |
+| E4 | Relay server (small Rust service), plus a Docker image for self-hosting | Pro service; self-hostable for trust | L |
+| E5 | Pair a device by QR code; 12-word recovery phrase; keys in the Keychain | Easy and private | M |
+| E6 | Devices list with revoke | Lost laptop | S |
+| E7 | Wi-Fi sync between nearby devices (Iroh) | Works without internet | M |
+| E8 | Sync status icon: synced, syncing, offline (n waiting), error | Calm, honest status | S |
+| E9 | Side-by-side conflict view for pages | Never silently lose writing | M |
+| E10 | Encrypted attachment sync, downloaded on demand | Phones have little space | M |
+| E11 | History compaction and snapshots | Keeps files small over years | M |
+| E12 | Convergence tests (random edits on 3 simulated devices must match) | Sync bugs are the worst bugs | M |
+| E13 | Move an existing workspace into sync (first device imports) | Smooth upgrade | S |
+
+## Phase F — iPad and iPhone (v1.0)
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| F1 | Tauri iOS project on the shared core; builds in CI | One codebase | M |
+| F2 | iPad layout: sidebar, keyboard shortcuts, pointer, menu bar, multiple windows | iPad first (research) | L |
+| F3 | iPhone layout: Today, Inbox, Board, Search, and a big ＋ | Phone-sized Hermione | L |
+| F4 | Touch board: long-press drag, swipe to change status, "Move to…" sheet | Natural on glass | M |
+| F5 | Share extension: anything shared lands in Triage | Capture from any app | M |
+| F6 | Widgets: due today, sprint progress | Glanceable | M |
+| F7 | Siri and Shortcuts (App Intents): "Add a bug to Hermione" | iOS-native | M |
+| F8 | Local notifications for due work | Parity with the Mac | S |
+| F9 | Hermione AI on device (MLX Swift or llama.cpp), downloaded in the background | Pro on the phone | L |
+| F10 | In-app purchase subscription (StoreKit), recognising web subscribers | Apple requires it in Canada | M |
+| F11 | App Store prep: privacy labels, review notes on model downloads ("Download model", never "install") | Avoid rejection | S |
+| F12 | TestFlight beta | Real-world testing | S |
+
+## Phase G — Windows and Android
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| G1 | Windows code signing and installer | No SmartScreen warning | M |
+| G2 | Windows polish: Ctrl shortcuts, title bar, file paths, model runtime | Feels native | M |
+| G3 | Android build on the shared core | The rest of the phones | L |
+| G4 | Google Play billing and widgets | Selling on Android | M |
+| G5 | Linux AppImage or Flatpak (community-supported) | Open-source audience | S |
+
+## Phase H — Launch and business
+
+Parked until you say go; listed so nothing is forgotten.
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| H1 | Website: landing page, pricing, download, docs, changelog | Where people find it | M |
+| H2 | Store (Polar or Paddle) and checkout link in the app | Taking money | S |
+| H3 | Webhook that signs and emails licence keys after payment | No manual work per sale | M |
+| H4 | Key refresh and a simple account page (cancel, receipts) | Self-service | M |
+| H5 | Founder pricing for the first subscribers; 40% education discount | Early momentum | S |
+| H6 | Privacy policy and terms | Required to sell | S |
+| H7 | Trademark for name and logo (CIPO) | Protects "Hermione Pro" from forks | S |
+| H8 | In-app "Send feedback" (email with diagnostics attached, user approves) | Support channel | S |
+| H9 | Public roadmap and changelog | Shows momentum | S |
+| H10 | Launch: Product Hunt, Hacker News, Reddit, a demo video | Getting users | M |
+
+## Quality, all the time
+
+| # | Item | Why | Size |
+| --- | --- | --- | --- |
+| Q1 | Accessibility check every release: axe scans plus a VoiceOver walk-through | WCAG 2.2, and it's right | S each |
+| Q2 | Screenshot comparison tests for key screens | Catch visual breakage | M |
+| Q3 | Core test coverage above 90% | The core is the product | ongoing |
+| Q4 | Security review: content security policy, Tauri command allowlist, file paths, web fetches | Local apps still get attacked | M |
+| Q5 | Backup restore drill in CI | Backups that don't restore are useless | S |
+| Q6 | Performance budgets in CI (start time, board drag, 5k-issue list) | Speed is a feature | M |
+| Q7 | Reduced motion, reduced transparency and larger text respected everywhere | Accessibility settings | S |
+| Q8 | Dependency updates and licence checks monthly | Safe supply chain | S |
+
+## The first stretch of work
+
+The order to start in:
+
+1. **A2–A5:** bundle the model runtime and make downloads robust, so Hermione AI
+   is ready the day your trained model is.
+2. **A9–A13 and A16:** settings pages, empty states, tour, About, Privacy,
+   performance.
+3. **B1–B15:** the new core.
+4. Then C in slices, D whenever a trained model is ready, then E and F.
+
+## What needs you
+
+| When | What |
+| --- | --- |
+| Any time | Back up `~/.hermione-license/` (signing key and your owner key) |
+| Phase A | Apple Developer account (US$99/year) for signing (A6) |
+| Phase D | RunPod training runs; publish the model files |
+| Phase E | Somewhere to run the relay (about US$5/month to start) |
+| Phase F | App Store Connect setup, TestFlight testers |
+| Phase H | Store account, accountant, trademark filing |

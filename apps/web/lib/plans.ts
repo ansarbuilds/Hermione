@@ -68,5 +68,7 @@ export type PlanStatus = {
   expires?: string;
   /** Last characters of the key, for recognising it. */
   hint?: string;
+  /** "owner": the maintainer's lifetime key. "developer": running from source with `pnpm dev`. */
+  kind?: "subscription" | "owner" | "developer";
   checkoutUrl: string;
 };

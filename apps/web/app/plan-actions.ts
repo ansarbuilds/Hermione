@@ -4,16 +4,20 @@ import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/attempt";
 import { checkLicense } from "@/lib/license";
 import { readLicense, saveLicense } from "@/lib/local-store";
-import { defaultCheckoutUrl, type Feature, type PlanStatus } from "@/lib/plans";
+import { defaultCheckoutUrl, planFeatures, type Feature, type PlanStatus } from "@/lib/plans";
 
 const checkoutUrl = () => process.env.HERMIONE_CHECKOUT_URL || defaultCheckoutUrl;
 
 export async function planStatus(): Promise<PlanStatus> {
   const key = await readLicense();
   const free: PlanStatus = { plan: "free", state: "free", features: [], checkoutUrl: checkoutUrl() };
-  if (!key) return free;
+  // Running from source unlocks everything, so Pro features can be built and
+  // tested without a key. HERMIONE_FREE=1 shows the free plan instead.
+  const developer: PlanStatus = { plan: "pro", state: "active", features: planFeatures.pro, kind: "developer", name: "Developer build", checkoutUrl: checkoutUrl() };
+  const fallback = process.env.NODE_ENV === "development" && process.env.HERMIONE_FREE !== "1" ? developer : free;
+  if (!key) return fallback;
   const check = checkLicense(key);
-  if (!check.ok) return free;
+  if (!check.ok || check.state === "expired") return fallback.kind === "developer" ? developer : check.ok ? { ...free, state: "expired" } : free;
   return {
     plan: check.payload.plan,
     state: check.state,
@@ -22,6 +26,7 @@ export async function planStatus(): Promise<PlanStatus> {
     email: check.payload.email,
     expires: check.payload.expires,
     hint: key.slice(-6),
+    kind: check.payload.kind ?? "subscription",
     checkoutUrl: checkoutUrl(),
   };
 }

@@ -78,6 +78,14 @@ while she sorts it out, and her projects are untouched either way.
    must register for GST/HST. The store charges customers the tax; ask an
    accountant how your sales *to the store* are treated.
 
+### Your own access
+
+Running from source (`pnpm dev`) turns on every Pro feature automatically
+(set `HERMIONE_FREE=1` to see the free plan). For the installed app, paste the
+lifetime owner key from `~/.hermione-license/owner-key.txt` into
+**Settings → Plan**. Make another with
+`node scripts/license.mjs issue --owner --name "Your Name"`.
+
 ### Issuing keys
 
 Until the store sends keys automatically, issue them by hand when an order

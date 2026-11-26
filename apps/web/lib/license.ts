@@ -27,6 +27,8 @@ export type LicensePayload = {
   expires: string;
   /** Extra features on top of the plan's. */
   features?: Feature[];
+  /** "owner" keys are the maintainer's own: everything, no end date to worry about. */
+  kind?: "subscription" | "owner";
 };
 
 export type LicenseCheck =
