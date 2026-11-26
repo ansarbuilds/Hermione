@@ -223,7 +223,7 @@ paying for.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| E1 | Sync design and threat model (`docs/adr/0002-sync.md`) | Get security right first | S |
+| E1 ✅ | Sync design and threat model ([`docs/decisions/004-sync.md`](decisions/004-sync.md)): Automerge documents in Rust with `workspace.json` as a projection, a repair step for merges, sealed and signed envelopes, keys and pairing, the relay's API, and what each attacker can and can't do. Three open questions for the owner at the end | Get security right first | S |
 | E2 | Automerge document per project and per page in the Rust core | Merging without conflicts | L |
 | E3 | Encrypted change format: per-vault key, Ed25519 device signatures | The relay can't read anything | L |
 | E4 | Relay server (small Rust service), plus a Docker image for self-hosting | Pro service; self-hostable for trust | L |
