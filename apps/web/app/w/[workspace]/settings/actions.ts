@@ -18,7 +18,7 @@ import {
 import { event } from "@/lib/activity";
 import { attempt } from "@/lib/attempt";
 import { parseCsv } from "@/lib/csv";
-import { createWorkspace, deleteWorkspace, mutateWorkspace, resetSample, stepHistory } from "@/lib/local-store";
+import { createWorkspace, deleteWorkspace, mutateWorkspace, readProfile, resetSample, stepHistory } from "@/lib/local-store";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
 async function actor(slug: string, action: Action) {
@@ -322,7 +322,8 @@ export async function createProject(input: { name: string; key: string; you: str
     if (!name) throw new Error("Name the project.");
     if (!/^[A-Z][A-Z0-9]{1,9}$/.test(key)) throw new Error("A key is 2–10 capital letters or digits, starting with a letter (like WEB).");
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || key.toLowerCase();
-    const youName = input.you.trim().slice(0, 60) || "You";
+    const profile = await readProfile();
+    const youName = input.you.trim().slice(0, 60) || profile?.name || "You";
     const youId = randomUUID();
     const now = new Date().toISOString();
     const workspace: Workspace = {
@@ -335,7 +336,7 @@ export async function createProject(input: { name: string; key: string; you: str
         name: "Software default",
         statuses: defaultSoftwareStatuses.map((status) => ({ id: randomUUID(), key: status.key, name: status.name, category: status.category, position: status.position })),
       },
-      users: [{ id: youId, name: youName, handle: youName.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20) || "me", email: "" }],
+      users: [{ id: youId, name: youName, handle: profile?.handle || youName.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20) || "me", email: "" }],
       memberships: [{ userId: youId, orgRole: "owner", projectRole: "admin" }],
       sprint: null,
       sprints: [],

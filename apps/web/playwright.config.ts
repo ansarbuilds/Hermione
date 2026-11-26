@@ -4,6 +4,16 @@ import { defineConfig } from "@playwright/test";
 // never touch the workspace you use. Locally it drives installed Chrome; CI
 // sets E2E_BROWSER=chromium after `playwright install chromium`.
 const port = 3100;
+const seed = JSON.stringify({
+  version: 2,
+  revision: 0,
+  workspaces: {},
+  pageVersions: {},
+  order: [],
+  removed: [],
+  lastOpened: null,
+  profile: { name: "Mina Calder", handle: "mina", role: "Tester", focus: [], setupAt: "2026-01-01T00:00:00.000Z" },
+});
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,7 +31,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `rm -rf .e2e-data && HERMIONE_HOME=.e2e-data pnpm exec next dev --port ${port}`,
+    // Fresh data with a profile already set, so tests start past the welcome screen.
+    command: `rm -rf .e2e-data && mkdir .e2e-data && echo '${seed}' > .e2e-data/workspace.json && HERMIONE_HOME=.e2e-data pnpm exec next dev --port ${port}`,
     url: `http://localhost:${port}/w/hermione/board`,
     reuseExistingServer: false,
     timeout: 120_000,

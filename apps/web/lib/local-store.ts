@@ -22,6 +22,16 @@ type StoreV2 = {
   /** Sample slugs the person removed, so they don't come back on the next read. */
   removed: string[];
   lastOpened: string | null;
+  /** Who uses this copy of Hermione; set on first run. */
+  profile?: Profile | null;
+};
+
+export type Profile = {
+  name: string;
+  handle: string;
+  role: string;
+  focus: string[];
+  setupAt: string;
 };
 
 type LegacyWorkspace = {
@@ -97,12 +107,33 @@ async function readStore(): Promise<StoreV2> {
   return migrate(parsed as Record<string, LegacyWorkspace>);
 }
 
+/** The owner of every workspace is the person using the app: show their name and handle. */
+function asYou(workspace: Workspace, profile: Profile | null | undefined): Workspace {
+  if (!profile) return workspace;
+  const owner = workspace.memberships.find((membership) => membership.orgRole === "owner")?.userId;
+  if (!owner) return workspace;
+  return {
+    ...workspace,
+    users: workspace.users.map((user) => (user.id === owner ? { ...user, name: profile.name, handle: profile.handle } : user)),
+  };
+}
+
 /** A workspace as stored, or the built-in sample when it was never changed. */
 function workspaceIn(store: StoreV2, slug: string): Workspace | null {
   const saved = store.workspaces[slug];
-  if (saved) return normalizeWorkspace(saved);
-  if (slug === demoWorkspace.slug && !store.removed.includes(slug)) return normalizeWorkspace(demoWorkspace);
+  if (saved) return asYou(normalizeWorkspace(saved), store.profile);
+  if (slug === demoWorkspace.slug && !store.removed.includes(slug)) return asYou(normalizeWorkspace(demoWorkspace), store.profile);
   return null;
+}
+
+export async function readProfile(): Promise<Profile | null> {
+  return (await readStore()).profile ?? null;
+}
+
+export function saveProfile(profile: Profile): Promise<void> {
+  return write((store) => {
+    store.profile = profile;
+  });
 }
 
 export async function readWorkspace(slug: string): Promise<Workspace | null> {

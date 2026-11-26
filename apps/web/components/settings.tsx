@@ -18,6 +18,7 @@ import {
   updateProject,
 } from "@/app/w/[workspace]/settings/actions";
 import { moveDataFolder, restoreBackup, useDefaultDataFolder } from "@/app/desktop-actions";
+import { saveYou } from "@/app/profile-actions";
 import { Avatar } from "./avatar";
 import { Icon } from "./icons";
 import { Select } from "./select";
@@ -40,6 +41,32 @@ function Section({ id, title, description, children }: { id: string; title: stri
       </div>
       <div className="settings-body">{children}</div>
     </section>
+  );
+}
+
+export function YouSettings({ profile }: { profile: { name: string; handle: string; role: string; focus: string[] } | null }) {
+  const { run } = useAction();
+  const [value, setValue] = useState({ name: profile?.name ?? "", handle: profile?.handle ?? "", role: profile?.role ?? "" });
+  return (
+    <Section id="you" title="You" description="Your name and nickname appear on everything you create, in every project. They never leave this machine.">
+      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); void run(() => saveYou({ ...value, focus: profile?.focus ?? [] }), "Profile saved."); }}>
+        <label className="field">
+          <span>Your name</span>
+          <input value={value.name} onChange={(event) => setValue({ ...value, name: event.target.value })} />
+        </label>
+        <label className="field">
+          <span>Nickname (@)</span>
+          <input value={value.handle} onChange={(event) => setValue({ ...value, handle: event.target.value.toLowerCase() })} />
+        </label>
+        <label className="field field-wide">
+          <span>What you do</span>
+          <input value={value.role} placeholder="e.g. Product designer" onChange={(event) => setValue({ ...value, role: event.target.value })} />
+        </label>
+        <div className="form-actions field-wide">
+          <button type="submit" className="button button-sm">Save</button>
+        </div>
+      </form>
+    </Section>
   );
 }
 
@@ -124,8 +151,14 @@ export function PeopleSettings({ slug, people, meId }: { slug: string; people: {
         {people.map((person) => (
           <li key={person.id}>
             <Avatar name={person.name} size={28} label="" />
+            {person.id === meId ? (
+              <strong className="you-name">{person.name} <span className="muted">@{person.handle} · change under You</span></strong>
+            ) : (
+            <>
             <input className="inline-field small wide" defaultValue={person.name} aria-label={`Name of ${person.name}`} onBlur={(event) => event.target.value.trim() !== person.name && run(() => savePerson(slug, { id: person.id, name: event.target.value, handle: person.handle, email: person.email }), "Saved.")} />
             <input className="inline-field small" defaultValue={person.handle} aria-label={`Handle of ${person.name}`} onBlur={(event) => event.target.value.trim() !== person.handle && run(() => savePerson(slug, { id: person.id, name: person.name, handle: event.target.value, email: person.email }), "Handle saved.")} />
+            </>
+            )}
             <span className="muted">{person.id === meId ? "You · " : ""}{person.role} · {person.assigned} assigned</span>
             {person.id !== meId ? (
               confirm === person.id ? (
