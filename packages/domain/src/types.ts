@@ -169,7 +169,8 @@ export interface Issue {
   parentId: string | null;
   sprintId: string | null;
   storyPoints: number | null;
-  rank: number;
+  /** A fractional rank (see rank.ts); compare with compareRank. */
+  rank: string;
   dueOn: string | null;
   labels: string[];
   comments: Comment[];

@@ -1,4 +1,4 @@
-import { formatIssueKey, type CustomFieldType, type Issue, type StatusCategory, type Workspace } from "@hermione/domain";
+import { formatIssueKey, lastRank, rankBetween, type CustomFieldType, type Issue, type StatusCategory, type Workspace } from "@hermione/domain";
 import { event } from "./activity";
 import { CoreError, type Ctx, invalid } from "./context";
 import { findIssue } from "./issues";
@@ -161,7 +161,7 @@ export type ImportRow = Record<string, string>;
 export function importIssues(workspace: Workspace, rows: ImportRow[], ctx: Ctx): number {
   const statuses = [...workspace.workflow.statuses].sort((a, b) => a.position - b.position);
   let number = Math.max(0, ...workspace.issues.map((issue) => issue.number));
-  let rank = Math.max(0, ...workspace.issues.map((issue) => issue.rank));
+  let rank = lastRank(workspace.issues.map((issue) => issue.rank));
   let created = 0;
   for (const row of rows) {
     const get = (name: string) => (row[name] ?? "").trim();
@@ -171,7 +171,7 @@ export function importIssues(workspace: Workspace, rows: ImportRow[], ctx: Ctx):
     const assignee = who ? workspace.users.find((user) => user.handle === who || user.name.toLowerCase() === who || user.email.toLowerCase() === who) : undefined;
     const points = Number(get("points"));
     number += 1;
-    rank += 10;
+    rank = rankBetween(rank, null);
     const issue: Issue = {
       id: ctx.id(),
       number,

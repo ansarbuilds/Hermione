@@ -43,8 +43,20 @@ store, then the single-page app, then the bundled Node goes.
 - **Cost:** a big refactor with no visible feature. We keep it safe with the
   existing e2e tests and an upgrade test for every old data file.
 
-## Data format v3 (next step)
+## Data format v3 (done)
 
-Records keyed by id instead of arrays, and fractional ranks (strings that sort
-between any two neighbours) so two devices can reorder without clashing. v2
-files upgrade automatically, and the old file is kept as a backup.
+Records keyed by id instead of arrays (`packages/core/src/records.ts`), and
+fractional ranks (`packages/domain/src/rank.ts`: strings that sort between any
+two neighbours) so two devices can reorder without clashing. Moving a card now
+changes only that card's rank. The app still works with arrays in memory; the
+conversion happens where data is saved and loaded. v1 and v2 files upgrade on
+first read, and the old file is kept in `backups/workspace-v2-<date>.json` the
+first time v3 is saved.
+
+## Store interface (done)
+
+`packages/core/src/store.ts` defines a `Store`: named text documents plus
+binary attachments. Adapters: `FileStore` (Node, `apps/web/lib/file-store.ts`,
+writes a temp file, fsyncs, then renames), `MemoryStore` (tests),
+`BrowserStore` (IndexedDB) and `TauriStore` (forwards to Rust commands that
+B6 adds). `apps/web/lib/local-store.ts` only talks to a `Store`.

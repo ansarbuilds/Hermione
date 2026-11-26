@@ -31,7 +31,7 @@ export async function diagnostics() {
       `Node: ${process.version}`,
       `Data folder: ${scrub(dataDir)} (free: ${freeGb})`,
       `Store: version ${store.version}, revision ${store.revision}`,
-      `Projects: ${workspaces.length} · issues ${workspaces.reduce((n, w) => n + w.issues.length, 0)} · pages ${workspaces.reduce((n, w) => n + w.pages.length, 0)} · sprints ${workspaces.reduce((n, w) => n + (w.sprints?.length ?? 0), 0)}`,
+      `Projects: ${workspaces.length} · issues ${workspaces.reduce((n, w) => n + Object.keys(w.issues).length, 0)} · pages ${workspaces.reduce((n, w) => n + Object.keys(w.pages).length, 0)} · sprints ${workspaces.reduce((n, w) => n + Object.keys(w.sprints).length, 0)}`,
       `Plan: ${plan.plan} (${plan.kind ?? "none"}, ${plan.state})`,
       `Assistant: ${assistant.provider}${assistant.provider === "hermione" ? ` · model ${assistant.hermioneModel ?? "default"}` : ""} · web ${assistant.web?.enabled ? assistant.web.engine : "off"}`,
       `Model runtime: ${runtime ? runtime.source : "not found"}`,

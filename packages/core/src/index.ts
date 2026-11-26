@@ -6,3 +6,5 @@ export * from "./changes";
 export * from "./sprints";
 export * from "./pages";
 export * from "./project";
+export * from "./records";
+export * from "./store";

@@ -1,7 +1,9 @@
-import { formatIssueKey, type Attachment, type Comment, type Issue, type IssueType, type LinkType, type Priority, type Workspace } from "@hermione/domain";
+import { compareRank, firstRank, formatIssueKey, lastRank, rankBetween, topRank, type Attachment, type Comment, type Issue, type IssueType, type LinkType, type Priority, type Workspace } from "@hermione/domain";
 import { event, withChanges } from "./activity";
 import { CoreError, type Ctx, invalid } from "./context";
 import { issueTypes, parseDuration, priorities } from "./format";
+
+const byRank = (a: Issue, b: Issue) => compareRank(a.rank, b.rank) || (a.id < b.id ? -1 : 1);
 
 export type EditableField =
   | "summary"
@@ -131,26 +133,12 @@ export function parseField(field: EditableField, raw: string): Partial<IssueFiel
   }
 }
 
-/**
- * A rank that puts `issueId` before `beforeId` among `peers` (or last).
- * Re-spaces the peers when ranks get too close.
- */
-export function rankAmong(workspace: Workspace, peers: Issue[], issueId: string, beforeId: string | null): number {
-  const column = peers.filter((issue) => issue.id !== issueId).sort((a, b) => a.rank - b.rank);
+/** A rank that puts `issueId` before `beforeId` among `peers` (or last). Only this issue's rank changes. */
+export function rankAmong(_workspace: Workspace, peers: Issue[], issueId: string, beforeId: string | null): string {
+  const column = peers.filter((issue) => issue.id !== issueId).sort(byRank);
   const index = beforeId ? column.findIndex((issue) => issue.id === beforeId) : -1;
   const at = index < 0 ? column.length : index;
-  const prev = column[at - 1]?.rank;
-  const next = column[at]?.rank;
-  if (prev !== undefined && next !== undefined && next - prev < 1e-6) {
-    const ordered = [...column.slice(0, at).map((issue) => issue.id), issueId, ...column.slice(at).map((issue) => issue.id)];
-    const ranks = new Map(ordered.map((id, i) => [id, (i + 1) * 10]));
-    for (const issue of workspace.issues) if (ranks.has(issue.id)) issue.rank = ranks.get(issue.id)!;
-    return ranks.get(issueId)!;
-  }
-  if (prev === undefined && next === undefined) return 10;
-  if (prev === undefined) return next! - 10;
-  if (next === undefined) return prev + 10;
-  return (prev + next) / 2;
+  return rankBetween(column[at - 1]?.rank, column[at]?.rank);
 }
 
 /** Peers on the board: same status and sprint, not archived. */
@@ -192,7 +180,7 @@ export function createIssue(workspace: Workspace, input: CreateIssue, ctx: Ctx):
     parentId: fields.parentId ?? null,
     sprintId,
     storyPoints: fields.storyPoints ?? null,
-    rank: 0,
+    rank: firstRank,
     dueOn: fields.dueOn ?? null,
     labels: fields.labels ?? [],
     comments: [],
@@ -208,8 +196,8 @@ export function createIssue(workspace: Workspace, input: CreateIssue, ctx: Ctx):
     placement === "board"
       ? rankAmong(workspace, columnPeers(workspace, statusId, sprintId), issue.id, null)
       : placement === "top"
-        ? Math.min(0, ...workspace.issues.map((item) => item.rank)) - 10
-        : Math.max(0, ...workspace.issues.map((item) => item.rank)) + 10;
+        ? rankBetween(null, topRank(workspace.issues.map((item) => item.rank)))
+        : rankBetween(lastRank(workspace.issues.map((item) => item.rank)), null);
   workspace.issues.push(issue);
   return issue;
 }
@@ -231,7 +219,6 @@ export function moveIssue(workspace: Workspace, issueId: string, statusId: strin
   const [index] = findIssue(workspace, issueId);
   if (!workspace.workflow.statuses.some((status) => status.id === statusId)) invalid("Pick a status.");
   const rank = rankAmong(workspace, columnPeers(workspace, statusId, workspace.sprint?.id ?? null), issueId, beforeId);
-  // Read after ranking: re-spacing a crowded column may have changed this issue too.
   const before = workspace.issues[index]!;
   workspace.issues[index] = withChanges(workspace, before, { ...before, statusId, rank }, ctx);
   return workspace.issues[index]!;
@@ -239,16 +226,23 @@ export function moveIssue(workspace: Workspace, issueId: string, statusId: strin
 
 /** Put `issueId` before `beforeId` within an ordered list of ids (the backlog as shown). */
 export function rankIssue(workspace: Workspace, issueId: string, beforeId: string | null, scope: string[]) {
-  const order = scope.filter((id) => id !== issueId);
-  const at = beforeId ? order.indexOf(beforeId) : -1;
-  order.splice(at < 0 ? order.length : at, 0, issueId);
-  const inScope = new Set(order);
-  const ranks = workspace.issues.filter((issue) => inScope.has(issue.id)).map((issue) => issue.rank).sort((a, b) => a - b);
-  const base = ranks[0] ?? 10;
   const byId = new Map(workspace.issues.map((issue) => [issue.id, issue]));
+  const mover = byId.get(issueId);
+  if (!mover) throw new CoreError("That issue no longer exists.", "not_found");
+  const order = scope.filter((id) => id !== issueId && byId.has(id));
+  const at = beforeId ? order.indexOf(beforeId) : -1;
+  const slot = at < 0 ? order.length : at;
+  const shown = order.map((id) => byId.get(id)!);
+  // The list as shown is in rank order (the usual case): only the moved issue changes.
+  if (shown.every((issue, i) => i === 0 || compareRank(shown[i - 1]!.rank, issue.rank) <= 0)) {
+    mover.rank = rankBetween(shown[slot - 1]?.rank, shown[slot]?.rank);
+    return;
+  }
+  // Otherwise hand the scope's ranks out again in the order shown.
+  order.splice(slot, 0, issueId);
+  const ranks = order.map((id) => byId.get(id)!.rank).sort(compareRank);
   order.forEach((id, i) => {
-    const issue = byId.get(id);
-    if (issue) issue.rank = base + i * 10;
+    byId.get(id)!.rank = ranks[i]!;
   });
 }
 

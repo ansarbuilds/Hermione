@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { moveIssue, quickCreateIssue, setWipLimit } from "@/app/w/[workspace]/board/actions";
-import type { IssueType, Priority, Status } from "@hermione/domain";
+import { compareRank, rankBetween, type IssueType, type Priority, type Status } from "@hermione/domain";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
@@ -19,7 +19,7 @@ export interface BoardCard {
   priority: Priority;
   storyPoints: number | null;
   statusId: string;
-  rank: number;
+  rank: string;
   assigneeId: string | null;
   assigneeName: string | null;
   labels: string[];
@@ -80,7 +80,7 @@ export function Board({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [settledId, setSettledId] = useState<string | null>(null);
   const [burstId, setBurstId] = useState<string | null>(null);
-  const [grab, setGrab] = useState<{ id: string; statusId: string; rank: number; beforeId: string | null } | null>(null);
+  const [grab, setGrab] = useState<{ id: string; statusId: string; rank: string; beforeId: string | null } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -130,18 +130,13 @@ export function Board({
   }
 
   function ordered(statusId: string, list = cards) {
-    return list.filter((card) => card.statusId === statusId).sort((a, b) => a.rank - b.rank);
+    return list.filter((card) => card.statusId === statusId).sort((a, b) => compareRank(a.rank, b.rank));
   }
 
   function rankFor(list: BoardCard[], id: string, statusId: string, beforeId: string | null) {
     const column = ordered(statusId, list).filter((card) => card.id !== id);
     const at = beforeId ? Math.max(0, column.findIndex((card) => card.id === beforeId)) : column.length;
-    const prev = column[at - 1]?.rank;
-    const next = column[at]?.rank;
-    if (prev === undefined && next === undefined) return 10;
-    if (prev === undefined) return next! - 10;
-    if (next === undefined) return prev + 10;
-    return (prev + next) / 2;
+    return rankBetween(column[at - 1]?.rank, column[at]?.rank);
   }
 
   function commit(id: string, statusId: string, beforeId: string | null, origin: { statusId: string; beforeId: string | null }, quiet = false) {

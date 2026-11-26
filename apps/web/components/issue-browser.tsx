@@ -5,7 +5,7 @@ import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, ViewTransition } from "react";
-import type { IssueType, Priority } from "@hermione/domain";
+import { compareRank, type IssueType, type Priority } from "@hermione/domain";
 import { bulkUpdate, deleteIssues, deleteView, rankIssue, saveView, setArchived, type EditableField } from "@/app/w/[workspace]/issues/work-actions";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
@@ -32,7 +32,7 @@ export interface IssueRow {
   dueOn: string | null;
   done: boolean;
   archived: boolean;
-  rank: number;
+  rank: string;
   sprintName: string | null;
   updatedAt: string;
 }
@@ -65,7 +65,7 @@ function compare(a: IssueRow, b: IssueRow, sort: Sort): number {
     case "updated":
       return b.updatedAt.localeCompare(a.updatedAt);
     default:
-      return a.rank - b.rank;
+      return compareRank(a.rank, b.rank);
   }
 }
 

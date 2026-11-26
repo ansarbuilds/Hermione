@@ -1,6 +1,6 @@
 import "server-only";
 import type { Change, IssueFields } from "@hermione/core";
-import { boardColumns, can, formatIssueKey, type Issue, type Workspace } from "@hermione/domain";
+import { boardColumns, can, compareRank, formatIssueKey, type Issue, type Workspace } from "@hermione/domain";
 import { commit, commitAll } from "@/lib/commit";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { readWorkspace } from "@/lib/local-store";
@@ -253,7 +253,7 @@ async function step(slug: string, call: ToolCall): Promise<string> {
         const budget = Number.isInteger(a.points) ? (a.points as number) : 20;
         const candidates = fresh.issues
           .filter((issue) => !issue.archived && !done.has(issue.statusId) && (!issue.sprintId || !open.has(issue.sprintId)) && issue.type !== "epic")
-          .sort((x, y) => priorities.indexOf(x.priority) - priorities.indexOf(y.priority) || x.rank - y.rank);
+          .sort((x, y) => priorities.indexOf(x.priority) - priorities.indexOf(y.priority) || compareRank(x.rank, y.rank));
         picked = [];
         let total = 0;
         for (const issue of candidates) {

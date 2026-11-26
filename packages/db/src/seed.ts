@@ -1,4 +1,4 @@
-import { demoWorkspace, defaultTransitions, type Issue, type Page } from "@hermione/domain";
+import { compareRank, demoWorkspace, defaultTransitions, type Issue, type Page } from "@hermione/domain";
 import { sql } from "drizzle-orm";
 import { createDatabase } from "./client";
 import { databaseUrl } from "./config";
@@ -40,7 +40,7 @@ function depthOf(id: string, parentOf: Map<string, string | null>, seen = new Se
 function issuesInParentOrder(list: Issue[]): Issue[] {
   const parentOf = new Map(list.map((issue) => [issue.id, issue.parentId]));
   return [...list].sort(
-    (a, b) => depthOf(a.id, parentOf) - depthOf(b.id, parentOf) || a.rank - b.rank,
+    (a, b) => depthOf(a.id, parentOf) - depthOf(b.id, parentOf) || compareRank(a.rank, b.rank),
   );
 }
 

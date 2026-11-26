@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { demoWorkspace, normalizeWorkspace, type Workspace } from "@hermione/domain";
+import { compareRank } from "@hermione/domain";
 import { apply, context, CoreError, type Applied, type Ctx } from "./index";
 
 const ws = (): Workspace => normalizeWorkspace(structuredClone(demoWorkspace));
@@ -38,7 +39,7 @@ test("a board create lands in the active sprint at the bottom of its column", ()
   const issue = out.workspace.issues.find((i) => i.id === out.result.id)!;
   assert.equal(issue.sprintId, w.sprint?.id ?? null);
   const column = out.workspace.issues.filter((i) => i.statusId === todo && i.sprintId === issue.sprintId && !i.archived);
-  assert.equal(Math.max(...column.map((i) => i.rank)), issue.rank);
+  assert.equal([...column.map((i) => i.rank)].sort().at(-1), issue.rank);
 });
 
 test("viewers can't edit, but can comment", () => {
@@ -85,7 +86,7 @@ test("moving a card between two others ranks it between them", () => {
   const w = ws();
   const done = status(w, "done");
   const sprint = w.sprint?.id ?? null;
-  const column = w.issues.filter((i) => i.statusId === done && i.sprintId === sprint && !i.archived).sort((a, b) => a.rank - b.rank);
+  const column = w.issues.filter((i) => i.statusId === done && i.sprintId === sprint && !i.archived).sort((a, b) => compareRank(a.rank, b.rank));
   const mover = w.issues.find((i) => i.statusId !== done && i.sprintId === sprint && !i.archived)!;
   assert.ok(column.length >= 2, "fixture has two done cards in the sprint");
   const out = apply(w, { type: "issue.move", issueId: mover.id, statusId: done, beforeId: column[1]!.id }, ctx());
@@ -98,7 +99,7 @@ test("ranking follows the order shown", () => {
   const w = ws();
   const scope = w.issues.slice(0, 4).map((i) => i.id);
   const out = apply(w, { type: "issue.rank", issueId: scope[3]!, beforeId: scope[0]!, scope }, ctx());
-  const order = [...out.workspace.issues].filter((i) => scope.includes(i.id)).sort((a, b) => a.rank - b.rank).map((i) => i.id);
+  const order = [...out.workspace.issues].filter((i) => scope.includes(i.id)).sort((a, b) => compareRank(a.rank, b.rank)).map((i) => i.id);
   assert.deepEqual(order, [scope[3], scope[0], scope[1], scope[2]]);
 });
 

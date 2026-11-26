@@ -1,21 +1,26 @@
 import "server-only";
-import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, stat } from "node:fs/promises";
 import path from "node:path";
+import { fromRecord, isRecord, toRecord, type Store, type WorkspaceRecord } from "@hermione/core";
 import { demoWorkspace, normalizeWorkspace, type Issue, type Page, type Workspace } from "@hermione/domain";
+import { FileStore } from "./file-store";
 import { makePatch, restore, type UndoEntry } from "./undo-patch";
 
-// Everything Hermione saves lives in one JSON file on this machine.
+// Everything Hermione saves lives in one document, "workspace", in a Store
+// (a folder on this machine: workspace.json).
 //
-// Version 2 keeps each workspace whole. Version 1 kept only the issues and
-// pages that differed from the built-in sample; it is migrated on first read.
+// Version 3 keeps every list keyed by id (packages/core/src/records.ts), so
+// changes from two devices can merge. Version 2 kept arrays, and version 1
+// kept only what differed from the built-in sample; both upgrade on first
+// read, and the old file is kept in backups/ the first time v3 is saved.
 
 export type PageVersion = { title: string; body: string; authorId: string; savedAt: string };
 
-type StoreV2 = {
-  version: 2;
+export type StoreV3 = {
+  version: 3;
   /** Goes up by one on every save; lets an open window notice someone else's change. */
   revision: number;
-  workspaces: Record<string, Workspace>;
+  workspaces: Record<string, WorkspaceRecord>;
   /** Earlier versions of each page, oldest first. */
   pageVersions: Record<string, Record<string, PageVersion[]>>;
   /** Slugs in sidebar order. */
@@ -72,35 +77,33 @@ type LegacyWorkspace = {
 export const dataDir = process.env.HERMIONE_HOME
   ? path.resolve(process.env.HERMIONE_HOME)
   : path.join(process.cwd(), ".hermione");
-const storeFile = path.join(dataDir, "workspace.json");
-const legacyMovesFile = path.join(dataDir, "board-moves.json");
-const backupDir = path.join(dataDir, "backups");
-const undoFile = path.join(dataDir, "undo.json");
+const store: Store = new FileStore(dataDir);
+const storeDoc = "workspace";
+const undoDoc = "undo";
 const undoDepth = 30;
+const backupName = /^workspace-\d{4}-\d{2}-\d{2}$/;
 
 type UndoStore = Record<string, { undo: UndoEntry[]; redo: UndoEntry[] }>;
-export const attachmentDir = path.join(dataDir, "attachments");
 const keepBackups = 14;
 
-async function readJson(file: string): Promise<unknown> {
+async function readJson(name: string): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(file, "utf8"));
+    const text = await store.read(name);
+    return text === null ? null : JSON.parse(text);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      console.error(`Could not read ${file}; ignoring it.`, error);
-    }
+    console.error(`Could not read ${name}; ignoring it.`, error);
     return null;
   }
 }
 
-function emptyStore(): StoreV2 {
-  return { version: 2, revision: 0, workspaces: {}, pageVersions: {}, order: [], removed: [], lastOpened: null };
+function emptyStore(): StoreV3 {
+  return { version: 3, revision: 0, workspaces: {}, pageVersions: {}, order: [], removed: [], lastOpened: null };
 }
 
 /** Turn a version 1 file (changes on top of the sample) into whole workspaces. */
-async function migrate(legacy: Record<string, LegacyWorkspace>): Promise<StoreV2> {
-  const store = emptyStore();
-  const moves = (await readJson(legacyMovesFile)) as Record<string, Record<string, string>> | null;
+async function migrate(legacy: Record<string, LegacyWorkspace>): Promise<StoreV3> {
+  const data = emptyStore();
+  const moves = (await readJson("board-moves")) as Record<string, Record<string, string>> | null;
   const slug = demoWorkspace.slug;
   const saved = legacy[slug] ?? {};
   const statusIds = new Set(demoWorkspace.workflow.statuses.map((status) => status.id));
@@ -119,19 +122,36 @@ async function migrate(legacy: Record<string, LegacyWorkspace>): Promise<StoreV2
     ...Object.values(saved.pages ?? {}).filter((page) => !samplePageIds.has(page.id)),
   ];
   if (saved.issues || saved.pages || moves?.[slug]) {
-    store.workspaces[slug] = normalizeWorkspace({ ...demoWorkspace, issues, pages });
-    store.order = [slug];
+    data.workspaces[slug] = toRecord({ ...demoWorkspace, issues, pages });
+    data.order = [slug];
   }
-  if (saved.pageVersions) store.pageVersions[slug] = saved.pageVersions;
-  return store;
+  if (saved.pageVersions) data.pageVersions[slug] = saved.pageVersions;
+  return data;
 }
 
-async function readStore(): Promise<StoreV2> {
-  const parsed = (await readJson(storeFile)) as Record<string, unknown> | null;
-  if (!parsed || typeof parsed !== "object") return emptyStore();
-  if (parsed.version === 2) {
-    return { ...emptyStore(), ...(parsed as Partial<StoreV2>) } as StoreV2;
+/** A v2 or v3 file's contents as v3. Throws when it isn't a Hermione file. */
+function upgrade(parsed: Record<string, unknown>): StoreV3 {
+  if ((parsed.version !== 2 && parsed.version !== 3) || !parsed.workspaces || typeof parsed.workspaces !== "object") {
+    throw new Error("That file isn't a Hermione export.");
   }
+  const workspaces: Record<string, WorkspaceRecord> = {};
+  for (const [slug, saved] of Object.entries(parsed.workspaces as Record<string, unknown>)) {
+    workspaces[slug] = isRecord(saved) ? saved : toRecord(saved as Workspace);
+  }
+  return { ...emptyStore(), ...(parsed as Partial<StoreV3>), version: 3, workspaces };
+}
+
+/** The version of the file on disk when it was last read; an older one is backed up before the first v3 save. */
+let fileVersion: number | null = null;
+
+async function readStore(): Promise<StoreV3> {
+  const parsed = (await readJson(storeDoc)) as Record<string, unknown> | null;
+  if (!parsed || typeof parsed !== "object") {
+    fileVersion = null;
+    return emptyStore();
+  }
+  fileVersion = typeof parsed.version === "number" ? parsed.version : 1;
+  if (parsed.version === 2 || parsed.version === 3) return upgrade(parsed);
   return migrate(parsed as Record<string, LegacyWorkspace>);
 }
 
@@ -147,9 +167,9 @@ function asYou(workspace: Workspace, profile: Profile | null | undefined): Works
 }
 
 /** A workspace as stored, or the built-in sample when it was never changed. */
-function workspaceIn(store: StoreV2, slug: string): Workspace | null {
+function workspaceIn(store: StoreV3, slug: string): Workspace | null {
   const saved = store.workspaces[slug];
-  if (saved) return asYou(normalizeWorkspace(saved), store.profile);
+  if (saved) return asYou(fromRecord(saved), store.profile);
   if (slug === demoWorkspace.slug && !store.removed.includes(slug)) return asYou(normalizeWorkspace(demoWorkspace), store.profile);
   return null;
 }
@@ -194,12 +214,13 @@ export async function readPageVersions(slug: string, pageId: string): Promise<Pa
   return (await readStore()).pageVersions[slug]?.[pageId] ?? [];
 }
 
-export async function exportStore(): Promise<StoreV2> {
-  const store = await readStore();
+/** The whole file, with the built-in sample filled in when it was never changed. */
+export async function exportStore(): Promise<StoreV3> {
+  const data = await readStore();
   for (const item of await listWorkspaces()) {
-    if (!store.workspaces[item.slug]) store.workspaces[item.slug] = workspaceIn(store, item.slug)!;
+    if (!data.workspaces[item.slug]) data.workspaces[item.slug] = toRecord(workspaceIn(data, item.slug)!);
   }
-  return store;
+  return data;
 }
 
 // ------------------------------------------------------------------ writes
@@ -207,38 +228,36 @@ export async function exportStore(): Promise<StoreV2> {
 // Writes run one after another so two quick saves can't overwrite each other.
 let queue: Promise<unknown> = Promise.resolve();
 
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Keep one copy of the file per day, the last two weeks of them. */
 async function backupToday() {
-  try {
-    await stat(storeFile);
-  } catch {
-    return;
-  }
-  const day = new Date().toISOString().slice(0, 10);
-  const target = path.join(backupDir, `workspace-${day}.json`);
-  try {
-    await stat(target);
-    return;
-  } catch {
-    // No backup yet today.
-  }
-  await mkdir(backupDir, { recursive: true });
-  await copyFile(storeFile, target);
-  const files = (await readdir(backupDir)).filter((name) => name.startsWith("workspace-")).sort();
-  for (const old of files.slice(0, Math.max(0, files.length - keepBackups))) {
-    await rm(path.join(backupDir, old), { force: true });
-  }
+  const name = `backups/workspace-${today()}`;
+  if ((await store.size(name)) !== null) return;
+  const current = await store.read(storeDoc);
+  if (current === null) return;
+  await store.write(name, current);
+  const days = (await store.list("backups/workspace-")).filter((item) => backupName.test(item.slice("backups/".length)));
+  for (const old of days.slice(0, Math.max(0, days.length - keepBackups))) await store.remove(old);
 }
 
-function write<T>(change: (store: StoreV2) => T): Promise<T> {
+/** Save the file. The first save after reading an older version keeps that version in backups/. */
+async function save(data: StoreV3) {
+  if (fileVersion !== null && fileVersion < 3) {
+    const old = await store.read(storeDoc);
+    if (old !== null) await store.write(`backups/workspace-v${fileVersion}-${today()}`, old);
+  }
+  await store.write(storeDoc, JSON.stringify(data, null, 2));
+  fileVersion = 3;
+}
+
+function write<T>(change: (store: StoreV3) => T): Promise<T> {
   const run = queue.then(async () => {
-    const store = await readStore();
-    const result = change(store);
-    store.revision += 1;
-    await mkdir(dataDir, { recursive: true });
+    const data = await readStore();
+    const result = change(data);
+    data.revision += 1;
     await backupToday();
-    const temp = `${storeFile}.tmp`;
-    await writeFile(temp, JSON.stringify(store, null, 2));
-    await rename(temp, storeFile);
+    await save(data);
     return result;
   });
   queue = run.catch(() => {});
@@ -246,12 +265,11 @@ function write<T>(change: (store: StoreV2) => T): Promise<T> {
 }
 
 async function readUndo(): Promise<UndoStore> {
-  return ((await readJson(undoFile)) as UndoStore | null) ?? {};
+  return ((await readJson(undoDoc)) as UndoStore | null) ?? {};
 }
 
 async function writeUndo(stacks: UndoStore) {
-  await mkdir(dataDir, { recursive: true });
-  await writeFile(undoFile, JSON.stringify(stacks));
+  await store.write(undoDoc, JSON.stringify(stacks));
 }
 
 /** Remember how to get back to `before`. A new change clears redo. */
@@ -308,16 +326,14 @@ export function stepHistory(slug: string, direction: "undo" | "redo"): Promise<b
     const entry = stacks[slug];
     const from = direction === "undo" ? entry?.undo : entry?.redo;
     if (!entry || !from?.length) return false;
-    const store = await readStore();
-    const current = workspaceIn(store, slug);
+    const data = await readStore();
+    const current = workspaceIn(data, slug);
     if (!current) return false;
     const target = normalizeWorkspace(restore(current, from.pop()!));
     (direction === "undo" ? entry.redo : entry.undo).push(makePatch(current, target));
-    store.workspaces[slug] = target;
-    store.revision += 1;
-    const temp = `${storeFile}.tmp`;
-    await writeFile(temp, JSON.stringify(store, null, 2));
-    await rename(temp, storeFile);
+    data.workspaces[slug] = toRecord(target);
+    data.revision += 1;
+    await save(data);
     await writeUndo(stacks);
     return true;
   });
@@ -335,7 +351,7 @@ export function mutateWorkspace(slug: string, change: (workspace: Workspace) => 
     if (!current) throw new Error(`Workspace ${slug} not found`);
     const draft = structuredClone(current);
     const next = normalizeWorkspace(change(draft) ?? draft);
-    store.workspaces[slug] = next;
+    store.workspaces[slug] = toRecord(next);
     if (!store.order.includes(slug)) store.order.push(slug);
     return { next, before: current };
   }).then(async ({ next, before }) => {
@@ -362,7 +378,7 @@ export function savePage(slug: string, page: Page, previous: Page | null): Promi
     const index = current.pages.findIndex((item) => item.id === page.id);
     if (index >= 0) current.pages[index] = page;
     else current.pages.push(page);
-    store.workspaces[slug] = current;
+    store.workspaces[slug] = toRecord(current);
     if (!store.order.includes(slug)) store.order.push(slug);
     if (previous) {
       const versions = (store.pageVersions[slug] ??= {});
@@ -391,7 +407,7 @@ export function appendPageVersion(slug: string, pageId: string, version: PageVer
 export function createWorkspace(workspace: Workspace): Promise<void> {
   return write((store) => {
     if (workspaceIn(store, workspace.slug)) throw new Error("A workspace with that address already exists.");
-    store.workspaces[workspace.slug] = normalizeWorkspace(workspace);
+    store.workspaces[workspace.slug] = toRecord(workspace);
     store.order.push(workspace.slug);
     store.removed = store.removed.filter((slug) => slug !== workspace.slug);
     store.lastOpened = workspace.slug;
@@ -426,42 +442,36 @@ export function rememberOpened(slug: string): Promise<void> {
 
 export function importStore(next: unknown): Promise<void> {
   return write((store) => {
-    const parsed = next as Partial<StoreV2>;
-    if (parsed?.version !== 2 || typeof parsed.workspaces !== "object") throw new Error("That file isn't a Hermione export.");
-    store.workspaces = Object.fromEntries(
-      Object.entries(parsed.workspaces ?? {}).map(([slug, workspace]) => [slug, normalizeWorkspace(workspace)]),
-    );
+    if (!next || typeof next !== "object") throw new Error("That file isn't a Hermione export.");
+    const parsed = upgrade(next as Record<string, unknown>);
+    store.workspaces = Object.fromEntries(Object.entries(parsed.workspaces).map(([slug, record]) => [slug, toRecord(fromRecord(record))]));
     store.pageVersions = parsed.pageVersions ?? {};
-    store.order = parsed.order ?? Object.keys(store.workspaces);
+    store.order = (next as Partial<StoreV3>).order ?? Object.keys(store.workspaces);
     store.removed = parsed.removed ?? [];
   });
 }
 
-export async function saveAttachmentFile(id: string, data: Uint8Array): Promise<void> {
-  await mkdir(attachmentDir, { recursive: true });
-  await writeFile(path.join(attachmentDir, id), data);
+export function saveAttachmentFile(id: string, data: Uint8Array): Promise<void> {
+  return store.writeBlob(id, data);
 }
 
-export async function readAttachmentFile(id: string): Promise<Buffer | null> {
+export async function readAttachmentFile(id: string): Promise<Uint8Array | null> {
   if (!/^[a-zA-Z0-9-]+$/.test(id)) return null;
-  try {
-    return await readFile(path.join(attachmentDir, id));
-  } catch {
-    return null;
-  }
+  return store.readBlob(id);
 }
 
 export async function deleteAttachmentFile(id: string): Promise<void> {
   if (!/^[a-zA-Z0-9-]+$/.test(id)) return;
-  await rm(path.join(attachmentDir, id), { force: true });
+  await store.removeBlob(id);
 }
 
+/** Daily backups, newest first, as file names (workspace-2026-11-26.json). */
 export async function listBackups(): Promise<{ name: string; size: number }[]> {
-  const names = (await readdir(backupDir).catch(() => [] as string[])).filter((name) => /^workspace-\d{4}-\d{2}-\d{2}\.json$/.test(name));
+  const names = (await store.list("backups/workspace-")).filter((name) => backupName.test(name.slice("backups/".length)));
   const out = [];
-  for (const name of names.sort().reverse()) {
-    const info = await stat(path.join(backupDir, name)).catch(() => null);
-    if (info) out.push({ name, size: info.size });
+  for (const name of names.reverse()) {
+    const size = await store.size(name);
+    if (size !== null) out.push({ name: `${name.slice("backups/".length)}.json`, size });
   }
   return out;
 }
@@ -470,17 +480,13 @@ export async function listBackups(): Promise<{ name: string; size: number }[]> {
 export function restoreBackupFile(name: string): Promise<void> {
   if (!/^workspace-\d{4}-\d{2}-\d{2}\.json$/.test(name)) return Promise.reject(new Error("That isn't a backup file."));
   const run = queue.then(async () => {
-    const source = path.join(backupDir, name);
-    const parsed = (await readJson(source)) as Partial<StoreV2> | null;
-    if (!parsed) throw new Error("That backup couldn't be read.");
-    try {
-      await copyFile(storeFile, path.join(backupDir, `before-restore-${Date.now()}.json`));
-    } catch {
-      // Nothing to keep yet.
-    }
-    const temp = `${storeFile}.tmp`;
-    await writeFile(temp, JSON.stringify(parsed, null, 2));
-    await rename(temp, storeFile);
+    const text = await store.read(`backups/${name.slice(0, -".json".length)}`);
+    if (text === null) throw new Error("That backup couldn't be read.");
+    const data = upgrade(JSON.parse(text) as Record<string, unknown>);
+    const current = await store.read(storeDoc);
+    if (current !== null) await store.write(`backups/before-restore-${Date.now()}`, current);
+    fileVersion = 3;
+    await store.write(storeDoc, JSON.stringify(data, null, 2));
   });
   queue = run.catch(() => {});
   return run;
@@ -489,10 +495,10 @@ export function restoreBackupFile(name: string): Promise<void> {
 /** Copy the workspace, history, backups and attachments into `folder` (for moving the data elsewhere). */
 export async function copyDataTo(folder: string): Promise<void> {
   const pairs: [string, string][] = [
-    [storeFile, path.join(folder, "workspace.json")],
-    [undoFile, path.join(folder, "undo.json")],
-    [backupDir, path.join(folder, "backups")],
-    [attachmentDir, path.join(folder, "attachments")],
+    [path.join(dataDir, "workspace.json"), path.join(/* turbopackIgnore: true */ folder, "workspace.json")],
+    [path.join(dataDir, "undo.json"), path.join(/* turbopackIgnore: true */ folder, "undo.json")],
+    [path.join(dataDir, "backups"), path.join(/* turbopackIgnore: true */ folder, "backups")],
+    [path.join(dataDir, "attachments"), path.join(/* turbopackIgnore: true */ folder, "attachments")],
   ];
   for (const [from, to] of pairs) {
     // The destination is a folder the person chose, so keep the bundler from tracing it.

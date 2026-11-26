@@ -135,7 +135,8 @@ export const issues = pgTable(
     parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "set null" }),
     sprintId: uuid("sprint_id").references(() => sprints.id, { onDelete: "set null" }),
     storyPoints: integer("story_points"),
-    rank: integer("rank").notNull(),
+    /** A fractional rank (packages/domain/src/rank.ts); compare byte-wise (COLLATE "C"). */
+    rank: text("rank").notNull(),
     dueOn: date("due_on"),
     ...timestamps(),
   },

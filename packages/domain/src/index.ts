@@ -7,3 +7,4 @@ export * from "./markdown";
 export * from "./fixtures";
 export * from "./normalize";
 export * from "./history";
+export * from "./rank";

@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { demoWorkspace, normalizeWorkspace } from "@hermione/domain";
+import { fromRecord, isRecord, MemoryStore, toRecord } from "./index";
+import { TauriStore } from "./stores/tauri";
+
+test("a workspace survives the trip to a v3 record and back", () => {
+  const workspace = normalizeWorkspace(structuredClone(demoWorkspace));
+  const record = toRecord(workspace);
+  assert.ok(isRecord(record));
+  assert.ok(!isRecord(workspace));
+  const issue = workspace.issues[0]!;
+  assert.deepEqual(record.issues[issue.id], issue);
+  assert.equal(record.memberships[workspace.memberships[0]!.userId]!.orgRole, workspace.memberships[0]!.orgRole);
+  const back = fromRecord(JSON.parse(JSON.stringify(record)));
+  assert.deepEqual(back, workspace);
+});
+
+test("records from two devices merge by id", () => {
+  const workspace = normalizeWorkspace(structuredClone(demoWorkspace));
+  const a = toRecord(workspace);
+  const b = toRecord(workspace);
+  a.issues.one = { ...workspace.issues[0]!, id: "one", number: 900, key: "HER-900" };
+  b.issues.two = { ...workspace.issues[0]!, id: "two", number: 901, key: "HER-901" };
+  const merged = fromRecord({ ...a, issues: { ...a.issues, ...b.issues } });
+  assert.ok(merged.issues.some((issue) => issue.id === "one"));
+  assert.ok(merged.issues.some((issue) => issue.id === "two"));
+});
+
+test("the memory store keeps documents and blobs, and refuses odd names", async () => {
+  const store = new MemoryStore();
+  assert.equal(await store.read("workspace"), null);
+  await store.write("workspace", "{}");
+  await store.write("backups/workspace-2026-11-26", "{}");
+  assert.equal(await store.read("workspace"), "{}");
+  assert.deepEqual(await store.list("backups/"), ["backups/workspace-2026-11-26"]);
+  await store.writeBlob("file-1", new Uint8Array([1, 2, 3]));
+  assert.deepEqual([...(await store.readBlob("file-1"))!], [1, 2, 3]);
+  await assert.rejects(store.read("../secrets"), /valid document name/);
+  await assert.rejects(store.readBlob("../x"), /valid attachment id/);
+});
+
+test("the Tauri store forwards calls to the Rust commands", async () => {
+  const calls: [string, unknown][] = [];
+  const store = new TauriStore(async <T,>(command: string, args?: Record<string, unknown>) => {
+    calls.push([command, args]);
+    return (command === "store_read_blob" ? [7, 8] : null) as T;
+  });
+  await store.write("workspace", "{}");
+  assert.deepEqual([...(await store.readBlob("a"))!], [7, 8]);
+  assert.deepEqual(calls, [
+    ["store_write", { name: "workspace", text: "{}" }],
+    ["store_read_blob", { id: "a" }],
+  ]);
+});

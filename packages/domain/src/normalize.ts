@@ -1,3 +1,4 @@
+import { upgradeRanks } from "./rank";
 import type { Issue, Page, Sprint, Workspace } from "./types";
 
 const labelPalette = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6"];
@@ -40,7 +41,7 @@ export function normalizeWorkspace(workspace: Workspace): Workspace {
     ...workspace,
     sprints,
     sprint: active,
-    issues: workspace.issues.map(normalizeIssue),
+    issues: upgradeRanks(workspace.issues).map(normalizeIssue),
     pages: workspace.pages.map(normalizePage),
     releases: workspace.releases ?? [],
     labels: workspace.labels ?? [],

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { backlogIssues, can } from "@hermione/domain";
+import { backlogIssues, can, compareRank } from "@hermione/domain";
 import { BurndownChart, VelocityChart } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { SprintPlanner } from "@/components/sprint-planner";
@@ -72,7 +72,7 @@ export default async function SprintsPage({ params }: { params: Promise<{ worksp
           endsOn: sprint.endsOn,
           issues: workspace.issues
             .filter((issue) => issue.sprintId === sprint.id && !issue.archived)
-            .sort((a, b) => a.rank - b.rank)
+            .sort((a, b) => compareRank(a.rank, b.rank))
             .map((issue) => planIssue(workspace, issue)),
         }))}
       />

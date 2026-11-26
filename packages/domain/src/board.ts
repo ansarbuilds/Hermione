@@ -1,3 +1,4 @@
+import { compareRank } from "./rank";
 import type { Issue, Page, Status, Workspace } from "./types";
 
 export interface BoardColumn {
@@ -14,7 +15,7 @@ export function boardColumns(workspace: Workspace): BoardColumn[] {
   const statuses = [...workspace.workflow.statuses].sort((a, b) => a.position - b.position);
   const sprintId = workspace.sprint?.id;
   const issues = sprintId
-    ? workspace.issues.filter((issue) => issue.sprintId === sprintId && !issue.archived).sort((a, b) => a.rank - b.rank)
+    ? workspace.issues.filter((issue) => issue.sprintId === sprintId && !issue.archived).sort((a, b) => compareRank(a.rank, b.rank))
     : [];
 
   return statuses.map((status) => ({
@@ -32,7 +33,7 @@ export function backlogIssues(workspace: Workspace): Issue[] {
   );
   return workspace.issues
     .filter((issue) => !issue.archived && (issue.sprintId === null || !open.has(issue.sprintId)))
-    .sort((a, b) => a.rank - b.rank);
+    .sort((a, b) => compareRank(a.rank, b.rank));
 }
 
 export function buildPageTree(pages: Page[]): PageNode[] {
