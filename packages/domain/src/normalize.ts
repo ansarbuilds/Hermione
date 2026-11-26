@@ -19,7 +19,7 @@ function normalizeIssue(issue: Issue): Issue {
     estimateMinutes: issue.estimateMinutes ?? null,
     attachments: issue.attachments ?? [],
     activity: issue.activity ?? [],
-    watcherIds: issue.watcherIds ?? [issue.reporterId, ...(issue.assigneeId ? [issue.assigneeId] : [])],
+    watcherIds: issue.watcherIds ?? [issue.reporterId, ...(issue.assigneeId && issue.assigneeId !== issue.reporterId ? [issue.assigneeId] : [])],
     releaseId: issue.releaseId ?? null,
     customFields: issue.customFields ?? {},
     archived: issue.archived ?? false,

@@ -13,6 +13,7 @@ import {
   type Workflow,
   type Workspace,
 } from "@hermione/domain";
+import { repair } from "./repair";
 
 // Data format v3: every list is a map keyed by id.
 //
@@ -72,10 +73,14 @@ export function toRecord(workspace: Workspace): WorkspaceRecord {
 
 const values = <T>(map: ById<T> | T[] | undefined): T[] => (Array.isArray(map) ? map : Object.values(map ?? {}));
 
-/** The workspace the app works with, from a v3 record. Lists keep the order they were saved in; statuses go by position. */
+/**
+ * The workspace the app works with, from a v3 record. Lists keep the order
+ * they were saved in; statuses go by position. Anything two merged devices
+ * left inconsistent is settled by `repair`.
+ */
 export function fromRecord(record: WorkspaceRecord): Workspace {
   const statuses = values(record.workflow.statuses).sort((a, b) => a.position - b.position);
-  return normalizeWorkspace({
+  return repair(normalizeWorkspace({
     ...record,
     workflow: { ...record.workflow, statuses },
     users: values(record.users),
@@ -88,7 +93,7 @@ export function fromRecord(record: WorkspaceRecord): Workspace {
     labels: values(record.labels),
     customFields: values(record.customFields),
     savedViews: values(record.savedViews),
-  });
+  }));
 }
 
 /** True when `value` looks like a v3 workspace record rather than a v2 workspace (arrays). */

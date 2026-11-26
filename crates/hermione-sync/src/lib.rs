@@ -1,0 +1,302 @@
+//! Hermione's data as Automerge documents (docs/decisions/004-sync.md).
+//!
+//! A [`Replica`] is one device's copy: a vault document (the project list,
+//! profile), one document per project (the v3 workspace record, without page
+//! bodies) and one per page (its body as text, and its earlier versions).
+//!
+//! The app keeps reading and writing the same v3 `workspace.json` it always
+//! has. [`Replica::commit`] takes that file as the app just saved it and
+//! writes only what changed into the documents; [`Replica::projection`] turns
+//! the documents (merged with other devices) back into that file. Merging is
+//! Automerge's: changes to different fields all survive, and two writes to the
+//! same field settle on the same value everywhere.
+
+mod reconcile;
+mod schema;
+
+use std::collections::BTreeMap;
+
+use automerge::{ActorId, AutoCommit, ROOT};
+use serde_json::{json, Map, Value};
+
+pub use reconcile::to_json;
+
+#[derive(Debug)]
+pub enum Error {
+    Automerge(automerge::AutomergeError),
+    /// The input wasn't a v3 store, or a document didn't have the expected shape.
+    Shape(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Automerge(error) => write!(f, "{error}"),
+            Error::Shape(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<automerge::AutomergeError> for Error {
+    fn from(error: automerge::AutomergeError) -> Self {
+        Error::Automerge(error)
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Fields of the v3 file that stay on this device (decision 004, "Not synced").
+const LOCAL_FIELDS: [&str; 4] = ["revision", "lastOpened", "assistant", "license"];
+
+pub struct Replica {
+    actor: ActorId,
+    vault: AutoCommit,
+    /// By workspace id.
+    projects: BTreeMap<String, AutoCommit>,
+    /// By page id.
+    pages: BTreeMap<String, AutoCommit>,
+}
+
+impl Replica {
+    fn doc(&self) -> AutoCommit {
+        AutoCommit::new().with_actor(self.actor.clone())
+    }
+
+    /// An empty copy for a device. `device` must differ between devices (a random id).
+    pub fn new(device: &[u8]) -> Replica {
+        let actor = ActorId::from(device);
+        Replica {
+            vault: AutoCommit::new().with_actor(actor.clone()),
+            actor,
+            projects: BTreeMap::new(),
+            pages: BTreeMap::new(),
+        }
+    }
+
+    /// The one-time import (E13): build every document from a v3 store. Only
+    /// the first device does this; others start from its documents.
+    pub fn import(device: &[u8], store: &Value) -> Result<Replica> {
+        let mut replica = Replica::new(device);
+        replica.commit(store)?;
+        Ok(replica)
+    }
+
+    /// Write `store` (the v3 file as just saved) into the documents, touching
+    /// only what differs from them. Returns true when anything changed.
+    pub fn commit(&mut self, store: &Value) -> Result<bool> {
+        let store = store
+            .as_object()
+            .ok_or_else(|| Error::Shape("A store is an object.".into()))?;
+        if store.get("version").and_then(Value::as_u64) != Some(3) {
+            return Err(Error::Shape("Only v3 stores can be synced.".into()));
+        }
+        let workspaces = store
+            .get("workspaces")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let empty = Map::new();
+        let page_versions = store
+            .get("pageVersions")
+            .and_then(Value::as_object)
+            .unwrap_or(&empty);
+        let mut changed = false;
+
+        // The vault: which project lives at which address, order, removed, profile.
+        let mut projects = Map::new();
+        for (slug, record) in &workspaces {
+            let id = record
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| Error::Shape(format!("Workspace {slug} has no id.")))?;
+            projects.insert(slug.clone(), Value::String(id.to_string()));
+        }
+        let mut vault = Map::new();
+        vault.insert("projects".into(), Value::Object(projects));
+        vault.insert(
+            "order".into(),
+            store.get("order").cloned().unwrap_or(json!([])),
+        );
+        vault.insert(
+            "removed".into(),
+            store.get("removed").cloned().unwrap_or(json!([])),
+        );
+        if let Some(profile) = store.get("profile").filter(|value| !value.is_null()) {
+            vault.insert("profile".into(), profile.clone());
+        }
+        changed |= reconcile::root(&mut self.vault, &vault, schema::Doc::Vault)?;
+
+        for (slug, record) in &workspaces {
+            let mut record = record
+                .as_object()
+                .cloned()
+                .ok_or_else(|| Error::Shape(format!("Workspace {slug} isn't an object.")))?;
+            let id = record["id"].as_str().unwrap_or_default().to_string();
+            // Page bodies and versions go in their own documents.
+            let versions = page_versions.get(slug).and_then(Value::as_object);
+            if let Some(Value::Object(pages)) = record.get_mut("pages") {
+                for (page_id, page) in pages.iter_mut() {
+                    let Some(page) = page.as_object_mut() else {
+                        continue;
+                    };
+                    let body = page.remove("body").unwrap_or(Value::String(String::new()));
+                    let mut doc = Map::new();
+                    doc.insert("body".into(), body);
+                    doc.insert(
+                        "versions".into(),
+                        versions
+                            .and_then(|v| v.get(page_id))
+                            .cloned()
+                            .unwrap_or(json!([])),
+                    );
+                    let fresh = self.doc();
+                    let page_doc = self.pages.entry(page_id.clone()).or_insert(fresh);
+                    changed |= reconcile::root(page_doc, &doc, schema::Doc::Page)?;
+                }
+            }
+            let fresh = self.doc();
+            let project = self.projects.entry(id).or_insert(fresh);
+            changed |= reconcile::root(project, &record, schema::Doc::Project)?;
+        }
+        Ok(changed)
+    }
+
+    /// The v3 store the documents describe now. Fields that stay on this
+    /// device (revision, lastOpened, assistant, licence) come from `local`,
+    /// usually the file as it was last read.
+    pub fn projection(&self, local: &Value) -> Value {
+        let vault = reconcile::to_json(&self.vault, &ROOT, schema::Doc::Vault, &mut Vec::new());
+        let mut out = Map::new();
+        out.insert("version".into(), json!(3));
+        for field in LOCAL_FIELDS {
+            if let Some(value) = local.get(field) {
+                out.insert(field.into(), value.clone());
+            }
+        }
+        out.entry("revision").or_insert(json!(0));
+        out.entry("lastOpened").or_insert(Value::Null);
+
+        let mut workspaces = Map::new();
+        let mut page_versions = Map::new();
+        if let Some(Value::Object(projects)) = vault.get("projects") {
+            for (slug, id) in projects {
+                let Some(doc) = id.as_str().and_then(|id| self.projects.get(id)) else {
+                    continue;
+                };
+                let mut record =
+                    reconcile::to_json(doc, &ROOT, schema::Doc::Project, &mut Vec::new());
+                let mut versions = Map::new();
+                if let Some(Value::Object(pages)) = record.get_mut("pages") {
+                    for (page_id, page) in pages.iter_mut() {
+                        let Some(page_doc) = self.pages.get(page_id) else {
+                            continue;
+                        };
+                        let content =
+                            reconcile::to_json(page_doc, &ROOT, schema::Doc::Page, &mut Vec::new());
+                        if let Some(page) = page.as_object_mut() {
+                            page.insert(
+                                "body".into(),
+                                content
+                                    .get("body")
+                                    .cloned()
+                                    .unwrap_or(Value::String(String::new())),
+                            );
+                        }
+                        if let Some(list) = content
+                            .get("versions")
+                            .filter(|list| list.as_array().is_some_and(|list| !list.is_empty()))
+                        {
+                            versions.insert(page_id.clone(), list.clone());
+                        }
+                    }
+                }
+                if !versions.is_empty() {
+                    page_versions.insert(slug.clone(), Value::Object(versions));
+                }
+                workspaces.insert(slug.clone(), record);
+            }
+        }
+        out.insert("workspaces".into(), Value::Object(workspaces));
+        out.insert("pageVersions".into(), Value::Object(page_versions));
+        // Two devices can add the same address to the order at once; keep the first.
+        let mut seen = std::collections::HashSet::new();
+        let order: Vec<Value> = vault
+            .get("order")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|slug| seen.insert(slug.to_string()))
+            .cloned()
+            .collect();
+        out.insert("order".into(), Value::Array(order));
+        out.insert(
+            "removed".into(),
+            vault.get("removed").cloned().unwrap_or(json!([])),
+        );
+        if let Some(profile) = vault.get("profile") {
+            out.insert("profile".into(), profile.clone());
+        }
+        Value::Object(out)
+    }
+
+    /// Bring in everything `other` has that this copy doesn't.
+    pub fn merge(&mut self, other: &mut Replica) -> Result<()> {
+        self.vault.merge(&mut other.vault)?;
+        for (id, doc) in other.projects.iter_mut() {
+            match self.projects.get_mut(id) {
+                Some(mine) => {
+                    mine.merge(doc)?;
+                }
+                None => {
+                    self.projects
+                        .insert(id.clone(), doc.fork().with_actor(self.actor.clone()));
+                }
+            }
+        }
+        for (id, doc) in other.pages.iter_mut() {
+            match self.pages.get_mut(id) {
+                Some(mine) => {
+                    mine.merge(doc)?;
+                }
+                None => {
+                    self.pages
+                        .insert(id.clone(), doc.fork().with_actor(self.actor.clone()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Every document as bytes, by name ("vault", "project/<id>", "page/<id>").
+    pub fn save(&mut self) -> BTreeMap<String, Vec<u8>> {
+        let mut out = BTreeMap::new();
+        out.insert("vault".to_string(), self.vault.save());
+        for (id, doc) in self.projects.iter_mut() {
+            out.insert(format!("project/{id}"), doc.save());
+        }
+        for (id, doc) in self.pages.iter_mut() {
+            out.insert(format!("page/{id}"), doc.save());
+        }
+        out
+    }
+
+    /// A device's copy from saved documents (its own, or another device's when joining).
+    pub fn load(device: &[u8], saved: &BTreeMap<String, Vec<u8>>) -> Result<Replica> {
+        let mut replica = Replica::new(device);
+        for (name, bytes) in saved {
+            let doc = AutoCommit::load(bytes)?.with_actor(replica.actor.clone());
+            if name == "vault" {
+                replica.vault = doc;
+            } else if let Some(id) = name.strip_prefix("project/") {
+                replica.projects.insert(id.to_string(), doc);
+            } else if let Some(id) = name.strip_prefix("page/") {
+                replica.pages.insert(id.to_string(), doc);
+            } else {
+                return Err(Error::Shape(format!("Unknown document {name}.")));
+            }
+        }
+        Ok(replica)
+    }
+}

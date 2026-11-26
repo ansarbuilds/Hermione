@@ -65,9 +65,11 @@ How the v3 record maps onto Automerge:
   ties sort by id, so every device shows the same order.
 - **Long text** (issue descriptions, page bodies) is Automerge text, so two
   people typing in different paragraphs both keep their words.
-- **Lists inside an issue** become: comments, links, worklogs and attachments
-  maps keyed by id; labels and watchers maps of name → true (sets); activity
-  an append-only list.
+- **Lists inside an issue** become: comments, links, worklogs, attachments
+  and activity maps keyed by id (links by type and issue), read back oldest
+  first; labels and watchers sets, stored as name → the position it was first
+  added at, so their order holds. Any other list is replaced whole, and only
+  when it changed. Page versions are keyed by when and by whom.
 - **Not synced:** undo history (it's per device), daily backups, assistant and
   model settings (a model path is per machine), the data-folder location, the
   window position, and the licence key (the relay checks the subscription
@@ -94,17 +96,23 @@ How the v3 record maps onto Automerge:
 
 **Rules a merge can break, and the fix.** Each change is valid on its own
 device, but two can combine into something no single device would make. After
-every merge, the projection runs one deterministic **repair** step, the same
-on every device, so devices still agree. It changes only what is shown, never
-what is stored, so repairs can't fight each other:
+every merge, one deterministic **repair** step runs when a workspace is read
+(`packages/core/src/repair.ts`), the same on every device, so devices still
+agree. It depends only on the data. Its fixes reach the documents the next
+time that workspace is saved, and since every device computes the same fix,
+those writes agree rather than fight:
 
 | Clash | Repair |
 | --- | --- |
-| Two devices create HER-12 at once | the later one by creation time, then id, shows as the next free number; links use ids, so nothing breaks (the moved key is noted in history) |
-| An issue's parent, sprint, release or status was deleted elsewhere | parent cleared, sprint and release cleared, status set to the workflow's first status of the same category |
+| Two devices create HER-12 at once | the later one by creation time, then id, gets the next free number and key; links use ids, so nothing breaks |
+| An issue's parent, sprint, release or status was deleted elsewhere | parent cleared, sprint and release cleared, status set to the workflow's first status (a deleted status's category is gone with it) |
+| A link to an issue deleted elsewhere | the link is dropped |
+| Page A moved under B on one device, B under A on another | the loop is cut at the lowest id, which becomes a top-level page; the same for issue parents |
+| A page's parent deleted elsewhere | the page moves to the top level |
+| The same label or watcher added twice | kept once |
 | An issue edited on one device and deleted on another | delete wins; the edit is in the document's history, and Trash (C24) will bring it back |
 | A page deleted while its body was edited | delete wins for the page; its body document is kept until compaction, so Trash can restore it |
-| Same label renamed to two names | one rename wins (Automerge rule); issues keep the label name they point at, and missing ones are added back to the label list |
+| Same label renamed to two names | one rename wins (Automerge rule); issues keep the label name they point at, and a name with no label entry still shows, in its default colour |
 
 **Undo with sync.** Today an undo step stores whole issues and pages as they
 were, which would overwrite someone else's later edit. With sync, undo uses
