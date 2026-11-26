@@ -1,38 +1,84 @@
 "use client";
 
 import type { IssueType } from "@hermione/domain";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { updateIssueField } from "@/app/w/[workspace]/issues/work-actions";
 import { Icon, TypeIcon, type IconName } from "./icons";
+import { toast } from "./toaster";
 
 export type PaletteItem =
   | { kind: "nav"; id: string; label: string; href: string; icon: IconName }
-  | { kind: "issue"; id: string; label: string; href: string; key: string; type: IssueType }
-  | { kind: "page"; id: string; label: string; href: string };
+  | { kind: "issue"; id: string; label: string; href: string; key: string; type: IssueType; text: string }
+  | { kind: "page"; id: string; label: string; href: string; text: string; icon?: string | null }
+  | { kind: "action"; id: string; label: string; icon: IconName; run: ActionId; href?: string; hint?: string };
 
-function score(item: PaletteItem, query: string): number {
-  if (!query) return 1;
-  const q = query.toLowerCase();
+type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status";
+
+type Recent = { id: string; at: number };
+
+type Scored = { item: PaletteItem; score: number; snippet: string | null };
+
+function snippetAround(text: string, query: string): string | null {
+  const index = text.toLowerCase().indexOf(query);
+  if (index < 0) return null;
+  const start = Math.max(0, index - 40);
+  const end = Math.min(text.length, index + query.length + 60);
+  return `${start > 0 ? "…" : ""}${text.slice(start, end).replace(/\s+/g, " ")}${end < text.length ? "…" : ""}`;
+}
+
+function score(item: PaletteItem, raw: string): Scored {
+  const q = raw.toLowerCase();
+  if (!q) return { item, score: 1, snippet: null };
   const label = item.label.toLowerCase();
   const key = item.kind === "issue" ? item.key.toLowerCase() : "";
-  if (key === q) return 100;
-  if (key.startsWith(q)) return 80;
-  if (label.startsWith(q)) return 60;
-  if (label.includes(q)) return 40;
-  if (key.includes(q)) return 30;
+  if (key && key === q) return { item, score: 100, snippet: null };
+  if (key.startsWith(q)) return { item, score: 80, snippet: null };
+  if (label.startsWith(q)) return { item, score: 60, snippet: null };
+  if (label.includes(q)) return { item, score: 45, snippet: null };
+  if (key.includes(q)) return { item, score: 35, snippet: null };
+  if ((item.kind === "issue" || item.kind === "page") && q.length >= 3) {
+    const snippet = snippetAround(item.text, q);
+    if (snippet) return { item, score: 20, snippet };
+  }
   // Loose subsequence match, so "kbs" finds "Kanban board for the sprint".
   let i = 0;
   for (const ch of label) if (ch === q[i]) i += 1;
-  return i === q.length ? 10 : 0;
+  return { item, score: i === q.length ? 8 : 0, snippet: null };
 }
 
-export function CommandPalette({ items }: { items: PaletteItem[] }) {
+function readRecent(): Recent[] {
+  try {
+    return JSON.parse(localStorage.getItem("hermione-recent") ?? "[]") as Recent[];
+  } catch {
+    return [];
+  }
+}
+
+export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]; statuses: { id: string; name: string; key: string }[]; slug: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<Recent[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+
+  const currentIssue = useMemo(() => {
+    const match = /\/issues\/([A-Z][A-Z0-9]{1,9}-\d+)$/.exec(pathname);
+    return match ? items.find((item): item is Extract<PaletteItem, { kind: "issue" }> => item.kind === "issue" && item.key === match[1]) ?? null : null;
+  }, [pathname, items]);
+
+  // Remember issues and pages as they are opened.
+  useEffect(() => {
+    const visited = items.find((item) => (item.kind === "issue" || item.kind === "page") && pathname === item.href);
+    if (!visited) return;
+    const next = [{ id: visited.id, at: Date.now() }, ...readRecent().filter((entry) => entry.id !== visited.id)].slice(0, 8);
+    try {
+      localStorage.setItem("hermione-recent", JSON.stringify(next));
+    } catch {}
+  }, [pathname, items]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -41,9 +87,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
         setOpen((value) => !value);
       }
     }
-    function onOpen() {
-      setOpen(true);
-    }
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("hermione:palette", onOpen);
     return () => {
@@ -56,20 +100,45 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
     if (open) {
       setQuery("");
       setActive(0);
+      setRecent(readRecent());
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
 
-  const results = useMemo(
-    () =>
-      items
-        .map((item) => ({ item, s: score(item, query.trim()) }))
-        .filter((row) => row.s > 0)
-        .sort((a, b) => b.s - a.s)
-        .slice(0, 12)
-        .map((row) => row.item),
-    [items, query],
+  const actions: PaletteItem[] = useMemo(
+    () => [
+      { kind: "action", id: "act-issue", label: "Create an issue", icon: "plus", run: "href", href: `/w/${slug}/issues/new`, hint: "C" },
+      { kind: "action", id: "act-page", label: "Create a page", icon: "pages", run: "href", href: `/w/${slug}/pages/new` },
+      ...(currentIssue
+        ? statuses.map(
+            (status): PaletteItem => ({ kind: "action", id: `act-status-${status.id}`, label: `Move ${currentIssue.key} to ${status.name}`, icon: "arrow-right", run: "status" }),
+          )
+        : []),
+      { kind: "action", id: "act-theme", label: "Switch between light and dark", icon: "moon", run: "theme" },
+      { kind: "action", id: "act-sidebar", label: "Collapse or expand the sidebar", icon: "board", run: "sidebar", hint: "[" },
+      { kind: "action", id: "act-shortcuts", label: "Show keyboard shortcuts", icon: "command", run: "shortcuts", hint: "?" },
+    ],
+    [slug, statuses, currentIssue],
   );
+
+  const all = useMemo(() => [...actions, ...items], [actions, items]);
+
+  const results: Scored[] = useMemo(() => {
+    const q = query.trim();
+    if (!q) {
+      const byId = new Map(items.map((item) => [item.id, item]));
+      const recents = recent.map((entry) => byId.get(entry.id)).filter((item): item is PaletteItem => Boolean(item));
+      const navs = items.filter((item) => item.kind === "nav");
+      return [...recents, ...actions.slice(0, currentIssue ? 2 + statuses.length : 2), ...navs].map((item) => ({ item, score: 1, snippet: null }));
+    }
+    return all
+      .map((item) => score(item, q))
+      .filter((row) => row.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 14);
+  }, [all, actions, items, query, recent, currentIssue, statuses.length]);
+
+  const recentCount = query.trim() ? 0 : recent.filter((entry) => items.some((item) => item.id === entry.id)).length;
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -77,30 +146,52 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
 
   if (!open) return null;
 
-  function go(item: PaletteItem | undefined) {
-    if (!item) return;
+  async function go(row: Scored | undefined) {
+    if (!row) return;
+    const item = row.item;
     setOpen(false);
-    router.push(item.href);
+    if (item.kind !== "action") {
+      router.push(item.href);
+      return;
+    }
+    switch (item.run) {
+      case "href":
+        router.push(item.href!);
+        break;
+      case "theme":
+        window.dispatchEvent(new Event("hermione:toggle-theme"));
+        break;
+      case "sidebar":
+        window.dispatchEvent(new Event("hermione:toggle-sidebar"));
+        break;
+      case "shortcuts":
+        window.dispatchEvent(new Event("hermione:shortcuts"));
+        break;
+      case "status": {
+        if (!currentIssue) break;
+        const statusId = item.id.replace("act-status-", "");
+        const result = await updateIssueField(slug, currentIssue.id.replace("issue-", ""), "statusId", statusId);
+        if (result.ok) {
+          toast({ message: item.label.replace("Move", "Moved"), tone: "success" });
+          router.refresh();
+        } else toast({ message: result.error, tone: "error" });
+        break;
+      }
+    }
   }
 
   return (
     <div className="palette-backdrop" onMouseDown={() => setOpen(false)}>
-      <div
-        className="palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Go to"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Search and commands" onMouseDown={(event) => event.stopPropagation()}>
         <div className="palette-input">
           <Icon name="search" size={18} />
           <input
             ref={inputRef}
             value={query}
-            placeholder="Jump to an issue, a page, or a view…"
-            aria-label="Search issues and pages"
+            placeholder="Search issues, pages and text, or run a command…"
+            aria-label="Search issues, pages and commands"
             aria-controls="palette-results"
-            aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
+            aria-activedescendant={results[active] ? `palette-${results[active].item.id}` : undefined}
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(0);
@@ -115,7 +206,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
                 setActive((value) => Math.max(value - 1, 0));
               } else if (event.key === "Enter") {
                 event.preventDefault();
-                go(results[active]);
+                void go(results[active]);
               }
             }}
           />
@@ -123,36 +214,49 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
         </div>
         <ul className="palette-results" id="palette-results" role="listbox" ref={listRef}>
           {results.length === 0 ? <li className="palette-empty">Nothing matches “{query}”.</li> : null}
-          {results.map((item, index) => (
-            <li
-              key={item.id}
-              id={`palette-${item.id}`}
-              role="option"
-              aria-selected={index === active}
-              data-index={index}
-              onMouseMove={() => setActive(index)}
-              onClick={() => go(item)}
-            >
-              <span className="palette-glyph">
-                {item.kind === "issue" ? (
-                  <TypeIcon type={item.type} />
-                ) : item.kind === "page" ? (
-                  <Icon name="file" />
-                ) : (
-                  <Icon name={item.icon} />
-                )}
-              </span>
-              {item.kind === "issue" ? <span className="mono palette-key">{item.key}</span> : null}
-              <span className="palette-label">{item.label}</span>
-              <span className="palette-kind">{item.kind === "nav" ? "View" : item.kind === "issue" ? "Issue" : "Page"}</span>
-              <Icon name="corner" size={14} className="palette-enter" />
-            </li>
-          ))}
+          {results.map((row, index) => {
+            const item = row.item;
+            const section =
+              !query.trim() && index === 0 && recentCount ? "Recent" : !query.trim() && index === recentCount ? "Suggestions" : null;
+            return (
+              <li key={item.id} role="presentation">
+                {section ? <p className="palette-section">{section}</p> : null}
+                <div
+                  id={`palette-${item.id}`}
+                  role="option"
+                  className="palette-option"
+                  aria-selected={index === active}
+                  data-index={index}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => void go(row)}
+                >
+                  <span className="palette-glyph">
+                    {item.kind === "issue" ? (
+                      <TypeIcon type={item.type} />
+                    ) : item.kind === "page" ? (
+                      item.icon ? <span className="palette-emoji">{item.icon}</span> : <Icon name="file" />
+                    ) : (
+                      <Icon name={item.icon} />
+                    )}
+                  </span>
+                  {item.kind === "issue" ? <span className="mono palette-key">{item.key}</span> : null}
+                  <span className="palette-label">
+                    {item.label}
+                    {row.snippet ? <span className="palette-snippet">{row.snippet}</span> : null}
+                  </span>
+                  {item.kind === "action" && item.hint ? <kbd>{item.hint}</kbd> : null}
+                  <span className="palette-kind">{item.kind === "nav" ? "View" : item.kind === "issue" ? "Issue" : item.kind === "page" ? "Page" : "Command"}</span>
+                  <Icon name="corner" size={14} className="palette-enter" />
+                </div>
+              </li>
+            );
+          })}
         </ul>
         <footer className="palette-foot">
           <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
           <span><kbd>↵</kbd> to open</span>
           <span><kbd>⌘</kbd><kbd>K</kbd> to toggle</span>
+          <span><kbd>?</kbd> all shortcuts</span>
         </footer>
       </div>
     </div>
@@ -161,11 +265,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
 
 export function PaletteTrigger() {
   return (
-    <button
-      type="button"
-      className="search-trigger"
-      onClick={() => window.dispatchEvent(new Event("hermione:palette"))}
-    >
+    <button type="button" className="search-trigger" onClick={() => window.dispatchEvent(new Event("hermione:palette"))}>
       <Icon name="search" size={15} />
       <span>Search or jump to…</span>
       <kbd>⌘K</kbd>

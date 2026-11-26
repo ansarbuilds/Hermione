@@ -77,6 +77,18 @@ export function AppearanceControl() {
     applyAppearance(saved);
   }, []);
 
+  useEffect(() => {
+    const onToggle = () => {
+      const current = readAppearance();
+      const dark = document.documentElement.dataset.theme === "dark";
+      const next = { ...current, theme: (dark ? "light" : "dark") as Theme };
+      setAppearance(next);
+      applyAppearance(next);
+    };
+    window.addEventListener("hermione:toggle-theme", onToggle);
+    return () => window.removeEventListener("hermione:toggle-theme", onToggle);
+  }, []);
+
   function update(patch: Partial<Appearance>) {
     const next = { ...(appearance ?? rendered()), ...patch };
     setAppearance(next);

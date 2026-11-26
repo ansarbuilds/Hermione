@@ -27,7 +27,7 @@ const mono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
-const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance-v2")||"{}");var r=document.documentElement;if(s.theme==="dark"||s.theme==="light")r.dataset.theme=s.theme;if(["violet","teal","orange","blue"].indexOf(s.accent)>=0)r.dataset.accent=s.accent;if(["plex","system","mono","inter"].indexOf(s.font)>=0)r.dataset.font=s.font;}catch(e){}})();`;
+const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance-v2")||"{}");var r=document.documentElement;if(s.theme==="dark"||s.theme==="light")r.dataset.theme=s.theme;if(["violet","teal","orange","blue"].indexOf(s.accent)>=0)r.dataset.accent=s.accent;if(["plex","system","mono","inter"].indexOf(s.font)>=0)r.dataset.font=s.font;if(localStorage.getItem("hermione-sidebar")==="collapsed")r.dataset.sidebar="collapsed";}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {

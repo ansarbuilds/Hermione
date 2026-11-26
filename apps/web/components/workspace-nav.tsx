@@ -34,11 +34,37 @@ const iconFor: Record<SectionId, IconName> = {
   pages: "pages",
 };
 
-export function WorkspaceNav({ slug, counts }: { slug: string; counts: Record<SectionId, number> }) {
+export function WorkspaceNav({ slug, counts, unread }: { slug: string; counts: Record<SectionId, number>; unread: number }) {
   const pathname = usePathname();
+  const home = `/w/${slug}`;
 
   return (
     <nav className="side-nav" aria-label="Workspace">
+      <div className="side-group">
+        <Link href={home} aria-current={pathname === home ? "page" : undefined} title="Home">
+          <span className="nav-label">
+            <span className="nav-icon" data-section="home">
+              <Icon name="sparkles" size={15} />
+            </span>
+            <span className="side-label">Home</span>
+          </span>
+        </Link>
+        <Link href={`${home}/inbox`} aria-current={pathname === `${home}/inbox` ? "page" : undefined} title="Inbox">
+          <span className="nav-label">
+            <span className="nav-icon" data-section="inbox">
+              <Icon name="message" size={15} />
+              {unread ? <span className="nav-dot" aria-hidden="true" /> : null}
+            </span>
+            <span className="side-label">Inbox</span>
+          </span>
+          {unread ? (
+            <span className="count count-unread">
+              <span aria-hidden="true">{unread}</span>
+              <span className="sr-only">{unread} unread</span>
+            </span>
+          ) : null}
+        </Link>
+      </div>
       {groups.map((group) => (
         <div key={group.label} className="side-group">
           <p className="side-group-label">{group.label}</p>
@@ -46,12 +72,12 @@ export function WorkspaceNav({ slug, counts }: { slug: string; counts: Record<Se
             const href = `/w/${slug}/${section.id}`;
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={section.id} href={href} aria-current={active ? "page" : undefined}>
+              <Link key={section.id} href={href} aria-current={active ? "page" : undefined} title={section.label}>
                 <span className="nav-label">
                   <span className="nav-icon" data-section={section.id}>
                     <Icon name={iconFor[section.id]} size={15} />
                   </span>
-                  {section.label}
+                  <span className="side-label">{section.label}</span>
                 </span>
                 <span className="count">
                   <span aria-hidden="true">{counts[section.id]}</span>

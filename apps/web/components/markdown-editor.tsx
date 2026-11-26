@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Avatar } from "./avatar";
 import { Icon, type IconName } from "./icons";
 import { Markdown } from "./markdown";
 
@@ -38,6 +39,7 @@ export function MarkdownEditor({
   autoFocus,
   onKeyDown,
   id,
+  people = [],
 }: {
   name?: string;
   defaultValue?: string;
@@ -50,12 +52,26 @@ export function MarkdownEditor({
   autoFocus?: boolean;
   onKeyDown?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   id?: string;
+  /** People for @mention suggestions. */
+  people?: { handle: string; name: string }[];
 }) {
   const [inner, setInner] = useState(defaultValue);
   const text = value ?? inner;
   const [mode, setMode] = useState<"write" | "preview" | "split">("write");
   const [slash, setSlash] = useState<{ start: number; query: string; active: number } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const [mention, setMention] = useState<{ start: number; query: string; active: number } | null>(null);
+  const matches = mention
+    ? people.filter((person) => person.handle.toLowerCase().startsWith(mention.query.toLowerCase()) || person.name.toLowerCase().includes(mention.query.toLowerCase())).slice(0, 6)
+    : [];
+
+  function applyMention(person: { handle: string }) {
+    if (!mention) return;
+    const end = area.current ? area.current.selectionStart : mention.start + 1 + mention.query.length;
+    const next = text.slice(0, mention.start) + `@${person.handle} ` + text.slice(end);
+    setMention(null);
+    update(next, mention.start + person.handle.length + 2);
+  }
 
   function update(next: string, caretStart?: number, caretEnd?: number) {
     if (value === undefined) setInner(next);
@@ -145,6 +161,24 @@ export function MarkdownEditor({
             placeholder={placeholder}
             autoFocus={autoFocus}
             onKeyDown={(event) => {
+              if (mention && matches.length) {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  const step = event.key === "ArrowDown" ? 1 : -1;
+                  setMention({ ...mention, active: (mention.active + step + matches.length) % matches.length });
+                  return;
+                }
+                if (event.key === "Enter" || event.key === "Tab") {
+                  event.preventDefault();
+                  applyMention(matches[mention.active] ?? matches[0]!);
+                  return;
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setMention(null);
+                  return;
+                }
+              }
               if (slash && filtered.length) {
                 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                   event.preventDefault();
@@ -191,10 +225,38 @@ export function MarkdownEditor({
               const typed = next.slice(lineStart, caret);
               if (/^\/[a-z -]*$/i.test(typed)) setSlash({ start: lineStart, query: typed.slice(1), active: slash?.query === typed.slice(1) ? slash.active : 0 });
               else if (slash) setSlash(null);
+              const at = /(^|[\s(])@([a-z0-9_-]{0,32})$/i.exec(next.slice(0, caret));
+              if (at && people.length) setMention({ start: caret - at[2]!.length - 1, query: at[2]!, active: 0 });
+              else if (mention) setMention(null);
               update(next);
             }}
-            onBlur={() => window.setTimeout(() => setSlash(null), 150)}
+            onBlur={() =>
+              window.setTimeout(() => {
+                setSlash(null);
+                setMention(null);
+              }, 150)
+            }
           />
+          {mention && matches.length ? (
+            <ul className="slash-menu mention-menu" role="listbox" aria-label="Mention someone">
+              {matches.map((person, index) => (
+                <li
+                  key={person.handle}
+                  role="option"
+                  aria-selected={index === mention.active}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseMove={() => setMention({ ...mention, active: index })}
+                  onClick={() => applyMention(person)}
+                >
+                  <Avatar name={person.name} size={26} label="" />
+                  <span>
+                    <strong>{person.name}</strong>
+                    <span className="muted">@{person.handle}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {slash && filtered.length ? (
             <ul className="slash-menu" role="listbox" aria-label="Insert a block">
               {filtered.map((command, index) => (

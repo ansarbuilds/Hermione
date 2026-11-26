@@ -7,6 +7,9 @@ import { Avatar } from "./avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "./command-palette";
 import { Icon } from "./icons";
 import { Toaster } from "./toaster";
+import { Shortcuts } from "./shortcuts";
+import { SidebarToggle } from "./sidebar-toggle";
+import { unreadCount } from "@/lib/inbox";
 import { WorkspaceNav } from "./workspace-nav";
 
 export function AppShell({
@@ -24,6 +27,8 @@ export function AppShell({
   const percent = Math.round(stats.progress * 100);
 
   const paletteItems: PaletteItem[] = [
+    { kind: "nav", id: "nav-home", label: "Home", href: base, icon: "sparkles" },
+    { kind: "nav", id: "nav-inbox", label: "Inbox", href: `${base}/inbox`, icon: "message" },
     { kind: "nav", id: "nav-board", label: "Board", href: `${base}/board`, icon: "board" },
     { kind: "nav", id: "nav-backlog", label: "Backlog", href: `${base}/backlog`, icon: "backlog" },
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
@@ -42,10 +47,18 @@ export function AppShell({
           key: issue.key,
           type: issue.type,
           href: `${base}/issues/${issue.key}`,
+          text: [issue.description, ...issue.comments.map((comment) => comment.body), issue.labels.join(" ")].join("\n").slice(0, 4000),
         }),
       ),
     ...workspace.pages.map(
-      (page): PaletteItem => ({ kind: "page", id: `page-${page.id}`, label: page.title, href: `${base}/pages/${page.slug}` }),
+      (page): PaletteItem => ({
+        kind: "page",
+        id: `page-${page.id}`,
+        label: page.title,
+        href: `${base}/pages/${page.slug}`,
+        icon: page.icon ?? null,
+        text: [page.body, ...page.comments.map((comment) => comment.body)].join("\n").slice(0, 6000),
+      }),
     ),
   ];
 
@@ -60,12 +73,15 @@ export function AppShell({
         <span className="orb orb-c" />
       </div>
       <aside className="sidebar">
-        <Link className="side-brand" href="/">
-          <span className="mark" aria-hidden="true">
-            <LogoGlyph />
-          </span>
-          <span>Hermione</span>
-        </Link>
+        <div className="side-top">
+          <Link className="side-brand" href="/">
+            <span className="mark" aria-hidden="true">
+              <LogoGlyph />
+            </span>
+            <span className="side-label">Hermione</span>
+          </Link>
+          <SidebarToggle />
+        </div>
 
         <div className="side-project">
           <span className="project-badge" aria-hidden="true">
@@ -83,6 +99,7 @@ export function AppShell({
 
         <WorkspaceNav
           slug={workspace.slug}
+          unread={actor ? unreadCount(workspace, actor.user.id) : 0}
           counts={{
             board: boardCount,
             backlog: backlogIssues(workspace).length,
@@ -153,7 +170,12 @@ export function AppShell({
           {children}
         </div>
       </div>
-      <CommandPalette items={paletteItems} />
+      <CommandPalette
+        items={paletteItems}
+        slug={workspace.slug}
+        statuses={[...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => ({ id: status.id, name: status.name, key: status.key }))}
+      />
+      <Shortcuts slug={workspace.slug} />
       <Toaster />
     </div>
   );

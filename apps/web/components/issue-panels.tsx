@@ -349,7 +349,7 @@ export function CommentThread({
             {comment.anchor ? <blockquote className="comment-anchor">{comment.anchor}</blockquote> : null}
             {editing === comment.id ? (
               <div className="composer">
-                <MarkdownEditor label="Edit comment" value={editText} onChange={setEditText} rows={4} autoFocus />
+                <MarkdownEditor label="Edit comment" value={editText} onChange={setEditText} rows={4} autoFocus people={users} />
                 <div className="composer-actions">
                   <button
                     type="button"
@@ -379,6 +379,7 @@ export function CommentThread({
             value={draft}
             onChange={setDraft}
             rows={3}
+            people={users}
             placeholder="Add a comment… Use @name to mention someone. ⌘↵ to send."
             onKeyDown={(event) => {
               if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {

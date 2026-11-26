@@ -530,3 +530,13 @@ export async function saveView(...args: Parameters<typeof saveViewImpl>) {
 export async function deleteView(...args: Parameters<typeof deleteViewImpl>) {
   return attempt(() => deleteViewImpl(...args));
 }
+
+export async function markInboxRead(slug: string) {
+  return attempt(async () => {
+    await actor(slug, "issue.comment");
+    await mutateWorkspace(slug, (workspace) => {
+      workspace.inboxReadAt = new Date().toISOString();
+    });
+    done(slug);
+  });
+}
