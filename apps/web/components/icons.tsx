@@ -37,9 +37,22 @@ export type IconName =
   | "zap"
   | "shield"
   | "book"
+  | "globe"
+  | "download"
   | "more";
 
 const paths: Record<IconName, React.ReactNode> = {
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+    </>
+  ),
   board: (
     <>
       <rect x="3" y="3.5" width="5" height="17" rx="1.6" />

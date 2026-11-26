@@ -1,23 +1,30 @@
 # Hermione model training kit
 
 Fine-tune a small open model to drive Hermione's assistant. The full plan,
-RunPod steps and budget are in [`docs/ai-assistant.md`](../docs/ai-assistant.md).
+RunPod steps and budget are in [`docs/ai-assistant.md`](../docs/ai-assistant.md);
+training on a MacBook Air is in [`docs/training-on-a-mac.md`](../docs/training-on-a-mac.md).
+
+Use Apache-2.0 bases (Qwen3.5 2B, Qwen3 4B Instruct 2507, Gemma 4) for anything you
+sell. Qwen2.5-3B is research-only.
 
 | File | What it does |
 | --- | --- |
 | `tools.json` | The assistant's tools. Refresh with `pnpm ai:schema` after changing `apps/web/lib/assistant/tools.ts` |
 | `generate_dataset.py` | Writes synthetic requests and the tool calls that answer them (stdlib only) |
-| `train.py` | LoRA / QLoRA fine-tune with Unsloth + TRL on a GPU |
+| `train.py` | LoRA / QLoRA fine-tune with Unsloth + TRL on a GPU (RunPod) |
+| `train_mlx.py` | The same on an Apple Silicon Mac with MLX-LM ([guide](../docs/training-on-a-mac.md)) |
 | `eval.py` | Scores any OpenAI-compatible server on held-out requests (stdlib only) |
 | `export_gguf.sh` | Merged model to a quantized GGUF for llama.cpp and Ollama |
 
 ```bash
 pnpm ai:schema                                   # from the repo root
-python3 ml/generate_dataset.py --count 30000     # -> ml/data/{train,val,test}.jsonl
+python3 ml/generate_dataset.py --count 30000     # -> ml/data/{train,val,test}.jsonl  (add --web for the web model)
 # on a GPU (RunPod):
 pip install -r ml/requirements.txt
-python3 ml/train.py --model unsloth/Qwen2.5-3B-Instruct --out runs/q3
-ml/export_gguf.sh runs/q3/merged hermione-3b
+python3 ml/train.py --model unsloth/Qwen3.5-2B --out runs/q35-2b
+ml/export_gguf.sh runs/q35-2b/merged hermione-2b
+# or on a Mac:
+python3 ml/train_mlx.py --preset air16
 # anywhere the model is served:
 python3 ml/eval.py --base-url http://127.0.0.1:8080 --model hermione --data ml/data/test.jsonl
 ```

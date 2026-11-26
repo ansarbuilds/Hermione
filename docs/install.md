@@ -140,7 +140,12 @@ llama-server -m hermione-3b-Q4_K_M.gguf --jinja --port 8080
 
 Then **Settings → Assistant → Your model**, address `http://127.0.0.1:8080`,
 **Test connection**, **Save**. Ollama works too (`http://127.0.0.1:11434`).
-Training your own model: [ai-assistant.md](ai-assistant.md).
+Training your own model: [ai-assistant.md](ai-assistant.md) (RunPod) or
+[training-on-a-mac.md](training-on-a-mac.md) (your MacBook).
+
+With **Hermione Pro**, choose **Hermione AI** instead and click
+**Download model**; Hermione runs it for you (it needs `brew install llama.cpp`
+for now). See [pro.md](pro.md).
 
 ## Troubleshooting
 

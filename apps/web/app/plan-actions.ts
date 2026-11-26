@@ -1,0 +1,49 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { attempt } from "@/lib/attempt";
+import { checkLicense } from "@/lib/license";
+import { readLicense, saveLicense } from "@/lib/local-store";
+import { defaultCheckoutUrl, type Feature, type PlanStatus } from "@/lib/plans";
+
+const checkoutUrl = () => process.env.HERMIONE_CHECKOUT_URL || defaultCheckoutUrl;
+
+export async function planStatus(): Promise<PlanStatus> {
+  const key = await readLicense();
+  const free: PlanStatus = { plan: "free", state: "free", features: [], checkoutUrl: checkoutUrl() };
+  if (!key) return free;
+  const check = checkLicense(key);
+  if (!check.ok) return free;
+  return {
+    plan: check.payload.plan,
+    state: check.state,
+    features: check.features,
+    name: check.payload.name,
+    email: check.payload.email,
+    expires: check.payload.expires,
+    hint: key.slice(-6),
+    checkoutUrl: checkoutUrl(),
+  };
+}
+
+export async function hasFeature(feature: Feature): Promise<boolean> {
+  return (await planStatus()).features.includes(feature);
+}
+
+export async function activateLicense(key: string) {
+  return attempt(async () => {
+    const check = checkLicense(key);
+    if (!check.ok) throw new Error(check.error);
+    if (check.state === "expired") throw new Error(`This key ended on ${new Date(check.payload.expires).toLocaleDateString()}. Your renewal email has a new one.`);
+    await saveLicense(key.replace(/\s+/g, ""));
+    revalidatePath("/", "layout");
+    return check.payload.name;
+  });
+}
+
+export async function removeLicense() {
+  return attempt(async () => {
+    await saveLicense(null);
+    revalidatePath("/", "layout");
+  });
+}

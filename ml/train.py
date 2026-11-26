@@ -2,8 +2,8 @@
 """
 Fine-tune a small open model to drive Hermione's tools (LoRA, Unsloth + TRL).
 
-    python3 train.py --model unsloth/Qwen2.5-3B-Instruct --data data --out runs/qwen3b
-    python3 train.py --model unsloth/Qwen2.5-1.5B-Instruct --epochs 2   # quick pilot
+    python3 train.py --model unsloth/Qwen3.5-2B --data data --out runs/q35-2b
+    python3 train.py --model Qwen/Qwen3-4B-Instruct-2507 --out runs/q3-4b
 
 Only the assistant turns are trained on; the system prompt (workspace
 context) and the user's words are context. Saves the LoRA adapter and a
@@ -28,7 +28,7 @@ def load(path):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", default="unsloth/Qwen2.5-3B-Instruct")
+    p.add_argument("--model", default="unsloth/Qwen3.5-2B")
     p.add_argument("--data", default="data")
     p.add_argument("--out", default="runs/hermione")
     p.add_argument("--epochs", type=float, default=2)
@@ -89,7 +89,7 @@ def main():
         ),
     )
     # Learn to write the answer, not to predict the prompt. Markers are Qwen's
-    # (ChatML); change them for other model families.
+    # (ChatML, Qwen2.5/3/3.5); change them for other families such as Gemma.
     trainer = train_on_responses_only(trainer, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n")
     trainer.train()
 

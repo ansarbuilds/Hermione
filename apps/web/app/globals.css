@@ -2866,3 +2866,43 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Hermione Pro: plan, model and web settings ─────────────────────────── */
+.pro-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 55%, #ec4899)); box-shadow: 0 4px 12px -6px var(--accent-glow); vertical-align: middle; }
+.pro-badge-sm { height: 17px; padding: 0 6px; font-size: 10px; }
+.tier-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tier-card { display: grid; align-content: start; gap: 10px; padding: 18px; border-radius: var(--r-lg); background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow-xs); }
+.tier-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
+.tier-card header { display: grid; gap: 2px; }
+.tier-card > .button { justify-self: start; }
+.tier-card-pro { position: relative; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 9%, var(--card)), var(--card) 60%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 35%, var(--line)), 0 18px 40px -24px var(--accent-glow); }
+.tier-card.is-current { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.tier-price { margin: 4px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.tier-yearly { margin: 0; font-size: 12.5px; }
+.tier-features { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.tier-features li { display: flex; gap: 8px; align-items: flex-start; }
+.tier-features li > svg { flex: none; margin-top: 3px; color: var(--accent-text); }
+.tier-features .chip-soon { margin-left: 6px; height: 18px; padding: 0 6px; font-size: 10.5px; }
+.tier-current { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.tier-licence { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
+.tier-licence p { margin: 0; }
+.tier-warn { margin: 0; color: var(--danger, #b42318); font-size: 13px; }
+.tier-key-form textarea { min-height: 64px; height: 64px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; resize: vertical; }
+.provider-choice-3 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.provider-choice .choice strong { display: inline-flex; align-items: center; gap: 6px; }
+.model-card, .web-card { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow-xs); }
+.model-card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.model-card-head p { margin: 2px 0 0; font-size: 12.5px; }
+.chip-ok { color: var(--success-text, #047857); }
+.model-progress { position: relative; height: 26px; border-radius: 999px; background: var(--surface-strong, var(--line)); overflow: hidden; }
+.model-progress > span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent) 60%, #ec4899)); transition: width 0.6s var(--ease); }
+.model-progress > em { position: relative; display: flex; height: 100%; align-items: center; justify-content: center; font-size: 12px; font-style: normal; font-weight: 600; color: var(--ink); mix-blend-mode: normal; text-shadow: 0 1px 0 var(--card); }
+.toggle-row { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.toggle-row input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); }
+.toggle-row > span { display: grid; gap: 3px; font-size: 13.5px; }
+.toggle-row strong { display: inline-flex; align-items: center; gap: 6px; }
+.segmented { display: flex; flex-wrap: wrap; gap: 6px; }
+.segmented .chip[aria-checked="true"] { background: var(--accent-soft); box-shadow: 0 0 0 1.5px var(--accent); color: var(--accent-text); }
+.assistant-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.assistant-sources a { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .tier-cards { grid-template-columns: 1fr; } }

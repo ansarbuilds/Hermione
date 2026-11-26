@@ -1,0 +1,4 @@
+# Training on an Apple Silicon Mac (MacBook Air/Pro, Mac mini). Python 3.10+.
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements-mac.txt
+mlx-lm>=0.28

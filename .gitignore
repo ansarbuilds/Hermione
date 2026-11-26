@@ -39,3 +39,5 @@ apps/desktop/icon-source.png
 .e2e-data
 playwright-report
 test-results
+research_notes/
+reports/

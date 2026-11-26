@@ -12,7 +12,7 @@ import { toast } from "./toaster";
 
 type Message =
   | { role: "user"; text: string }
-  | { role: "assistant"; text: string; changes: number; undone?: boolean; confirm?: ToolCall[]; source?: string };
+  | { role: "assistant"; text: string; changes: number; undone?: boolean; confirm?: ToolCall[]; source?: string; sources?: { title: string; url: string }[]; searches?: string[] };
 
 const suggestionsFor = (role: string): string[] => {
   const r = role.toLowerCase();
@@ -106,7 +106,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
   function absorb(answer: AssistantAnswer) {
     runUi(answer.ui);
     const reply = [answer.reply, uiSummary(answer.ui)].filter(Boolean).join("\n\n") || "Done.";
-    setMessages((current) => [...current, { role: "assistant", text: reply, changes: answer.changes, confirm: answer.needsConfirm.length ? answer.needsConfirm : undefined, source: answer.source }]);
+    setMessages((current) => [...current, { role: "assistant", text: reply, changes: answer.changes, confirm: answer.needsConfirm.length ? answer.needsConfirm : undefined, source: answer.source, sources: answer.sources, searches: answer.searches }]);
     if (answer.changes) router.refresh();
   }
 
@@ -209,7 +209,21 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
                       )}
                     </div>
                   ) : null}
-                  {message.source === "model" ? <span className="bubble-source">Your model</span> : null}
+                  {message.searches?.length ? (
+                    <p className="bubble-source">
+                      <Icon name="globe" size={12} /> Searched for {message.searches.map((query) => `“${query}”`).join(", ")}
+                    </p>
+                  ) : null}
+                  {message.sources?.length ? (
+                    <div className="assistant-sources" aria-label="Sources">
+                      {message.sources.filter((item) => item.url.startsWith("https://")).map((item) => (
+                        <a key={item.url} href={item.url} target="_blank" rel="noreferrer" title={item.url}>
+                          {item.title}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                  {message.source === "model" ? <span className="bubble-source">On this Mac</span> : null}
                 </div>
               ),
             )}

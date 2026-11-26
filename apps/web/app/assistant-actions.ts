@@ -6,10 +6,25 @@ import { interpret } from "@/lib/assistant/engine";
 import { contextFor, execute, type Execution } from "@/lib/assistant/execute";
 import { askModel, pingModel, type ChatTurn } from "@/lib/assistant/model";
 import type { ToolCall } from "@/lib/assistant/tools";
+import { defaultWeb } from "@/lib/assistant/web";
 import { readAssistantConfig, readWorkspace, saveAssistantConfig, type AssistantConfig } from "@/lib/local-store";
+import { ensureServer, modelCatalog, modelState, removeModel, startDownload, stopServer } from "@/lib/models";
 import { currentMember } from "@/lib/workspace";
+import { planStatus } from "./plan-actions";
 
-export type AssistantAnswer = Execution & { reply: string; source: "builtin" | "model" | "none" };
+export type AssistantAnswer = Execution & { reply: string; source: "builtin" | "model" | "none"; sources?: { title: string; url: string }[]; searches?: string[] };
+
+/** The config as it may be used right now: Pro choices fall back to free ones when the plan doesn't include them. */
+async function effectiveConfig(): Promise<AssistantConfig> {
+  const config = await readAssistantConfig();
+  const { features } = await planStatus();
+  const provider = config.provider === "hermione" && !features.includes("hermione_ai") ? "builtin" : config.provider;
+  const web = config.web?.enabled && features.includes("hermione_web") && provider !== "builtin" ? config.web : undefined;
+  return { ...config, provider, web };
+}
+
+/** Requests that need the web go past the built-in engine. */
+const wantsWeb = (text: string) => /\b(web|online|internet|google|look (it )?up|search for .* (docs?|news|online))\b|\b(latest|news|current price|documentation for)\b/i.test(text);
 
 const help = `I can change things in this project for you. Try:
 - “Create a bug: checkout fails on Safari, high priority, for @priya”
@@ -25,18 +40,26 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
     const workspace = await readWorkspace(slug);
     if (!workspace) throw new Error("This project no longer exists.");
     const statuses = [...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => status.name);
-    const config = await readAssistantConfig();
-    let calls = interpret(text, { currentKey, statuses });
+    const config = await effectiveConfig();
+    let calls = config.web && wantsWeb(text) ? null : interpret(text, { currentKey, statuses });
     let source: AssistantAnswer["source"] = calls ? "builtin" : "none";
     let modelReply = "";
-    if (!calls && config.provider === "local") {
+    let sources: AssistantAnswer["sources"];
+    let searches: AssistantAnswer["searches"];
+    if (!calls && config.provider !== "builtin") {
       try {
         const me = currentMember(workspace);
-        const answer = await askModel(config, contextFor(workspace, me?.user.id ?? null, currentKey), history, text);
+        const baseUrl = config.provider === "hermione" ? await ensureServer() : config.baseUrl;
+        const answer = await askModel(config, contextFor(workspace, me?.user.id ?? null, currentKey), history, text, baseUrl);
         calls = answer.calls;
         modelReply = answer.reply;
+        sources = answer.sources;
+        searches = answer.searches;
         source = "model";
       } catch (error) {
+        if (config.provider === "hermione") {
+          return { steps: [], ui: [], changes: 0, needsConfirm: [], source: "none", reply: `Hermione AI couldn't start: ${error instanceof Error ? error.message : "no answer"}` };
+        }
         return {
           steps: [],
           ui: [],
@@ -48,12 +71,12 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
       }
     }
     if (!calls || calls.length === 0) {
-      return { steps: [], ui: [], changes: 0, needsConfirm: [], source, reply: modelReply || (/^(hi|hello|hey|help|\?)/i.test(text.trim()) ? help : `I didn't catch that.\n\n${help}`) };
+      return { steps: [], ui: [], changes: 0, needsConfirm: [], source, sources, searches, reply: modelReply || (/^(hi|hello|hey|help|\?)/i.test(text.trim()) ? help : `I didn't catch that.\n\n${help}`) };
     }
     const result = await execute(slug, calls);
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
     const lines = result.steps.map((item) => (item.ok ? item.text : `⚠️ ${item.text}`));
-    return { ...result, source, reply: [modelReply, ...lines].filter(Boolean).join("\n\n") };
+    return { ...result, source, sources, searches, reply: [modelReply, ...lines].filter(Boolean).join("\n\n") };
   });
 }
 
@@ -73,11 +96,44 @@ export async function getAssistantConfig() {
 export async function setAssistantConfig(config: AssistantConfig) {
   return attempt(async () => {
     const baseUrl = config.baseUrl.trim();
+    const { features } = await planStatus();
     if (config.provider === "local" && !/^https?:\/\/[^\s]+$/i.test(baseUrl)) throw new Error("Use a full address like http://127.0.0.1:8080.");
-    await saveAssistantConfig({ provider: config.provider === "local" ? "local" : "builtin", baseUrl, model: config.model.trim() || "hermione" });
+    if (config.provider === "hermione" && !features.includes("hermione_ai")) throw new Error("Hermione AI comes with Hermione Pro.");
+    const web = { ...defaultWeb, ...(config.web ?? {}) };
+    if (web.enabled && !features.includes("hermione_web")) throw new Error("Web answers come with Hermione Pro.");
+    if (web.enabled && web.engine === "searxng" && !/^https?:\/\/[^\s]+$/i.test(web.searxngUrl.trim())) throw new Error("Use a full SearXNG address like http://127.0.0.1:8888.");
+    if (web.enabled && web.engine === "brave" && !web.braveKey.trim()) throw new Error("Add your Brave Search API key.");
+    const provider = config.provider === "local" || config.provider === "hermione" ? config.provider : "builtin";
+    if (provider !== "hermione") stopServer();
+    await saveAssistantConfig({ provider, baseUrl, model: config.model.trim() || "hermione", web: { ...web, searxngUrl: web.searxngUrl.trim(), braveKey: web.braveKey.trim() } });
   });
 }
 
 export async function testAssistant(config: AssistantConfig) {
   return attempt(async () => pingModel(config));
+}
+
+export async function hermioneModel() {
+  return modelState(modelCatalog[0].id);
+}
+
+export async function downloadHermioneModel() {
+  return attempt(async () => {
+    const { features } = await planStatus();
+    if (!features.includes("hermione_ai")) throw new Error("Hermione AI comes with Hermione Pro.");
+    await startDownload(modelCatalog[0].id);
+  });
+}
+
+export async function deleteHermioneModel() {
+  return attempt(async () => removeModel(modelCatalog[0].id));
+}
+
+export async function startHermioneModel() {
+  return attempt(async () => {
+    const { features } = await planStatus();
+    if (!features.includes("hermione_ai")) throw new Error("Hermione AI comes with Hermione Pro.");
+    const url = await ensureServer(modelCatalog[0].id);
+    return pingModel({ provider: "local", baseUrl: url, model: "hermione" }, url);
+  });
 }

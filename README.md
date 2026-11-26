@@ -30,6 +30,8 @@ New here? Read the [user guide](docs/user-guide.md).
 
 **An assistant (⌘J).** Type what you want, like "create a bug for @priya due friday" or "plan the next sprint with 20 points", and Hermione does it, with Undo. It works offline and never touches the web; connect a model you trained to make it smarter ([docs/ai-assistant.md](docs/ai-assistant.md)).
 
+**Hermione Pro (optional).** The app is free and open source. Pro (CA$10/month) adds Hermione's own AI model, which downloads once and runs on your Mac, web answers where only the search words leave your Mac, and sync (coming). Your data never depends on a plan. [docs/pro.md](docs/pro.md) · [what's next](docs/next-steps.md)
+
 **Your data.** Several projects. Everything is saved in one file on your machine, with a daily backup, undo and redo (⌘Z), CSV import and export, and a full JSON export. Settings for the workflow, people, labels and fields.
 
 <p align="center">
@@ -78,6 +80,10 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `docs/install.md` | Installing, data, updating, troubleshooting |
 | `docs/user-guide.md` | A tour of the app |
 | `docs/ai-assistant.md` | The assistant, training your own model, RunPod budget |
+| `docs/training-on-a-mac.md` | Training the model on a MacBook Air with MLX |
+| `docs/pro.md` | Hermione Pro: what's free and paid, licence keys, selling it |
+| `docs/next-steps.md` | The plan in plain words: Rust core, sync, iPhone and iPad |
+| `docs/research/` | Sourced research behind the plan (November 2026) |
 | `ml/` | Dataset generator, fine-tuning, evaluation, GGUF export |
 | `docs/roadmap.md` | Build order |
 

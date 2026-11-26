@@ -78,8 +78,19 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 | --- | --- | --- |
 | Plain-English commands | ⌘J: built-in engine, offline | landed |
 | Your own model | Any OpenAI-compatible local server; training kit in `ml/` | landed |
-| Bundled on-device model | llama.cpp sidecar and GGUF download | planned |
+| Hermione AI (Pro) | Downloads a GGUF with progress and checksum, runs llama-server on demand; needs `brew install llama.cpp` until it's bundled | partial |
+| Web answers (Pro) | SearXNG or Brave; searches and sources shown on every answer | landed |
 | Drafting pages, multi-step plans | | planned |
+
+## Plans
+
+| Capability | Hermione | Status |
+| --- | --- | --- |
+| Free and Pro plans | Settings → Plan | landed |
+| Licence keys | Ed25519-signed, checked offline, 14-day grace | landed |
+| Automatic key delivery after payment | Store webhook | planned |
+| Sync between devices | See `docs/next-steps.md` | planned |
+| iPhone and iPad | See `docs/next-steps.md` | planned |
 
 ## Desktop
 

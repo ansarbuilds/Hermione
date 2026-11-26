@@ -26,14 +26,29 @@ type StoreV2 = {
   profile?: Profile | null;
   /** Where the assistant's model lives, if anywhere. */
   assistant?: AssistantConfig;
+  /** A Hermione Pro licence key, checked offline (lib/license.ts). */
+  license?: string | null;
 };
 
 export type AssistantConfig = {
-  /** "builtin" uses only the command engine; "local" also asks a model server. */
-  provider: "builtin" | "local";
+  /**
+   * "builtin" uses only the command engine; "local" also asks a model server
+   * you run; "hermione" runs Hermione's own model, which the app manages (Pro).
+   */
+  provider: "builtin" | "local" | "hermione";
   /** An OpenAI-compatible server, e.g. llama.cpp's llama-server or Ollama. */
   baseUrl: string;
   model: string;
+  /** Let the model look things up online (Pro). Only search words leave the machine. */
+  web?: WebConfig;
+};
+
+export type WebConfig = {
+  enabled: boolean;
+  /** SearXNG is free and can be self-hosted; Brave needs your API key. */
+  engine: "searxng" | "brave";
+  searxngUrl: string;
+  braveKey: string;
 };
 
 export type Profile = {
@@ -451,3 +466,16 @@ export function saveAssistantConfig(config: AssistantConfig): Promise<void> {
     store.assistant = config;
   });
 }
+
+export async function readLicense(): Promise<string | null> {
+  return (await readStore()).license ?? null;
+}
+
+export function saveLicense(key: string | null): Promise<void> {
+  return write((store) => {
+    store.license = key;
+  });
+}
+
+/** Downloaded models live beside the workspace, never inside the app. */
+export const modelsDir = path.join(dataDir, "models");

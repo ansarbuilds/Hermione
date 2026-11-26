@@ -19,7 +19,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).parent
-TOOLS = json.loads((HERE / "tools.json").read_text())["tools"]
+CATALOG = json.loads((HERE / "tools.json").read_text())
+TOOLS = CATALOG["tools"]
+WEB_TOOLS = CATALOG.get("webTools", [])
 
 FIRST = ["Ada", "Ben", "Chloé", "Dev", "Elif", "Farah", "Gus", "Hana", "Ivan", "Jules", "Kofi", "Lena", "Mateo", "Nia", "Omar", "Priya", "Quinn", "Rosa", "Sam", "Tariq", "Uma", "Vik", "Wen", "Yara", "Zoe", "Noah", "Mina", "Samir", "Aiko", "Lucas"]
 LAST = ["Okafor", "Lindqvist", "Nair", "Berg", "Calder", "Rahman", "Okonkwo", "Silva", "Tanaka", "Kowalski", "Haddad", "Moreau", "Novak", "Reyes", "Chen", "Patel", "Ivanova", "Kim", "Mensah", "Fischer"]
@@ -79,14 +81,8 @@ def context(ws, current=None):
     return "\n".join(lines)
 
 
-SYSTEM = """You are Hermione's assistant. You work only inside this app: you change issues, sprints, pages and settings by calling tools. You never browse the web.
-Rules:
-- Call tools to do what is asked; use issue keys exactly as listed. Ask a short question only when a request is truly ambiguous.
-- For questions about the work, call search_issues or summarize instead of guessing.
-- Several changes can be several tool calls.
-- Reply in one or two plain sentences.
-
-"""
+# Exactly what the app sends (apps/web/lib/assistant/prompt.ts, via `pnpm ai:schema`).
+SYSTEM = CATALOG["system"]["offline"] + "\n" + CATALOG["system"]["rules"] + "\n\n"
 
 
 def casual(rng, text):
@@ -296,23 +292,70 @@ def g_compound(rng, ws, cur):
 
 
 def g_chat(rng, ws, cur):
-    """No tool: greetings, thanks, out-of-scope requests."""
+    # Small models lose the habit of answering without a tool after fine-tuning
+    # (arXiv, Oct 2026), so a fair share of examples need no tool at all.
+    web = WEB
     text, reply = rng.choice([
         ("hi", "Hi! Tell me what to do: create, move or assign issues, plan sprints, write pages, or change how the app looks."),
+        ("hello there", "Hello! What should we work on?"),
         ("thanks!", "You're welcome."),
+        ("thank you, that's perfect", "Glad it helped."),
+        ("ok cool", "Anything else?"),
+        ("never mind", "No problem."),
         ("what can you do?", "I can create and update issues, plan and complete sprints, write pages, find work, and change the theme or text size."),
-        ("what's the weather today?", "I can only help with things inside Hermione, like issues, sprints and pages."),
-        ("search the web for react tutorials", "I don't browse the web. I can find issues and pages in this project, though."),
+        ("how do I undo that?", "Press Undo under my answer, or ⌘Z anywhere in the app."),
+        ("what does story points mean?", "Story points are a rough size for a piece of work, so a sprint can hold a sensible amount. Bigger number, bigger job."),
+        ("what's a sprint?", "A sprint is a short, fixed stretch of time, often two weeks, with a set of issues the team aims to finish."),
         ("write me a poem", "I'm here to help with your work in Hermione: issues, sprints, pages and settings."),
+        ("what's the weather today?", "I can't check the weather. I can help with issues, sprints and pages here." if not web else "WEB"),
+        ("search the web for react tutorials", "I don't browse the web. I can find issues and pages in this project, though." if not web else "WEB"),
+    ])
+    if reply == "WEB":
+        return g_web(rng, ws, cur, text)
+    return text, [], reply
+
+
+def g_clarify(rng, ws, cur):
+    """Requests that can't be done safely without asking first."""
+    if cur:
+        return g_move(rng, ws, cur)
+    person = rng.choice(ws["people"])
+    text, reply = rng.choice([
+        ("move it to done", "Which issue should I move to Done?"),
+        ("assign this to " + person["name"].split()[0].lower(), f"Which issue should I assign to {person['name']}?"),
+        ("delete everything", "I can't delete everything. Tell me which issues to archive and I'll ask you to confirm."),
+        ("change the priority", "Which issue, and to what priority?"),
+        ("make a page", "What should the page be called?"),
     ])
     return text, [], reply
+
+
+WEB_QUERIES = [
+    ("what's new in react 19?", "what's new in React 19"),
+    ("look up the stripe docs for refunds", "Stripe refunds API documentation"),
+    ("find out how to set up github actions for pnpm", "GitHub Actions pnpm setup"),
+    ("what's the latest version of node?", "latest Node.js LTS version"),
+    ("search online for kanban wip limit best practices", "kanban WIP limit best practices"),
+    ("google how to write a good bug report", "how to write a good bug report"),
+    ("what's the weather today?", "weather today"),
+    ("search the web for react tutorials", "React tutorials"),
+    ("what is the tailwind css v4 config format?", "Tailwind CSS v4 configuration"),
+]
+
+
+def g_web(rng, ws, cur, text=None):
+    """With --web, outside facts go to web_search, with no project details in the query."""
+    pairs = [pair for pair in WEB_QUERIES if text is None or pair[0] == text]
+    said, query = rng.choice(pairs)
+    return said, [call("web_search", query=query)], ""
 
 
 GENERATORS = [
     (g_move, 12), (g_assign, 9), (g_create, 16), (g_priority, 6), (g_due, 6), (g_points, 4), (g_sprint_move, 5),
     (g_comment, 5), (g_search, 9), (g_summarize, 5), (g_sprint, 6), (g_page, 4), (g_archive, 2),
-    (g_theme, 3), (g_text, 3), (g_accent, 2), (g_density, 1), (g_navigate, 5), (g_compound, 6), (g_chat, 3),
+    (g_theme, 3), (g_text, 3), (g_accent, 2), (g_density, 1), (g_navigate, 5), (g_compound, 6), (g_chat, 6), (g_clarify, 3),
 ]
+WEB = False
 
 
 def example(rng):
@@ -336,7 +379,15 @@ def main():
     parser.add_argument("--count", type=int, default=30000)
     parser.add_argument("--out", default=str(HERE / "data"))
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--web", action="store_true", help="Train the 'Hermione AI + Web' model: adds web_search and read_web_page")
     args = parser.parse_args()
+    global WEB, TOOLS
+    if args.web:
+        WEB = True
+        TOOLS = TOOLS + WEB_TOOLS
+        global SYSTEM
+        SYSTEM = CATALOG["system"]["web"] + "\n" + CATALOG["system"]["rules"] + "\n\n"
+        GENERATORS.append((g_web, 6))
     rng = random.Random(args.seed)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

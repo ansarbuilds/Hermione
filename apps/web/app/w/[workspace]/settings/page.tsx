@@ -5,6 +5,9 @@ import { Icon } from "@/components/icons";
 import { YouSettings, DataSettings, FieldSettings, LabelSettings, PeopleSettings, ProjectSettings, WorkflowSettings } from "@/components/settings";
 import { dataDir, listBackups, readAssistantConfig, readProfile } from "@/lib/local-store";
 import { AssistantSettings } from "@/components/assistant-settings";
+import { PlanSettings } from "@/components/plan-settings";
+import { planStatus } from "@/app/plan-actions";
+import { modelCatalog, modelState } from "@/lib/models";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -18,6 +21,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ works
   if (!result) notFound();
   const { workspace } = result;
   const me = currentMember(workspace);
+  const plan = await planStatus();
   const labelNames = [...new Map(workspace.issues.flatMap((issue) => issue.labels).map((name) => [name.toLowerCase(), name])).values()];
   for (const meta of workspace.labels ?? []) if (!labelNames.some((name) => name.toLowerCase() === meta.name.toLowerCase())) labelNames.push(meta.name);
 
@@ -34,12 +38,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ works
         </div>
       </header>
       <nav className="settings-nav" aria-label="Settings sections">
-        {[["you", "You"], ["assistant", "Assistant"], ["project", "Project"], ["workflow", "Workflow"], ["people", "People"], ["labels", "Labels"], ["fields", "Custom fields"], ["data", "Your data"]].map(([id, label]) => (
+        {[["you", "You"], ["plan", "Plan"], ["assistant", "Assistant"], ["project", "Project"], ["workflow", "Workflow"], ["people", "People"], ["labels", "Labels"], ["fields", "Custom fields"], ["data", "Your data"]].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="chip">{label}</a>
         ))}
       </nav>
       <YouSettings profile={await readProfile()} />
-      <AssistantSettings initial={await readAssistantConfig()} />
+      <PlanSettings status={plan} />
+      <AssistantSettings initial={await readAssistantConfig()} features={plan.features} model={await modelState(modelCatalog[0].id)} />
       <ProjectSettings slug={workspace.slug} name={workspace.project.name} description={workspace.project.description} projectKey={workspace.project.key} />
       <WorkflowSettings
         slug={workspace.slug}

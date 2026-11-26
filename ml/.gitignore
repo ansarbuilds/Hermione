@@ -1,5 +1,6 @@
-data/
+data*/
 runs/
 llama.cpp/
 *.gguf
 Modelfile
+.venv/

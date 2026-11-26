@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Turn a merged model into a GGUF file the desktop app can run with llama.cpp.
-#   ./export_gguf.sh runs/qwen3b/merged hermione-3b
-# Produces hermione-3b-Q4_K_M.gguf (about 2 GB for 3B, 1 GB for 1.5B) and an Ollama Modelfile.
+#   ./export_gguf.sh runs/air16/merged hermione-4b
+# Produces hermione-2b-Q4_K_M.gguf (about 1.3 GB for 2B, 2.5 GB for 4B) and an Ollama Modelfile.
+# Also prints its SHA-256 for HERMIONE_MODEL_SHA256.
 set -euo pipefail
 MERGED=${1:?path to the merged model}
 NAME=${2:-hermione}
@@ -10,12 +11,22 @@ QUANT=${QUANT:-Q4_K_M}
 if [ ! -d llama.cpp ]; then
   git clone --depth 1 https://github.com/ggml-org/llama.cpp
   pip install -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
-  cmake -S llama.cpp -B llama.cpp/build -DGGML_CUDA=ON >/dev/null
-  cmake --build llama.cpp/build --target llama-quantize llama-server -j >/dev/null
+fi
+
+# Use Homebrew's llama.cpp on a Mac if it's there; otherwise build the tools
+# (CUDA on a GPU pod, Metal by default on a Mac; needs cmake).
+QUANTIZE=$(command -v llama-quantize || true)
+if [ -z "$QUANTIZE" ]; then
+  if [ ! -x llama.cpp/build/bin/llama-quantize ]; then
+    GPU_FLAG=""; command -v nvcc >/dev/null && GPU_FLAG="-DGGML_CUDA=ON"
+    cmake -S llama.cpp -B llama.cpp/build $GPU_FLAG >/dev/null
+    cmake --build llama.cpp/build --target llama-quantize llama-server -j >/dev/null
+  fi
+  QUANTIZE=llama.cpp/build/bin/llama-quantize
 fi
 
 python3 llama.cpp/convert_hf_to_gguf.py "$MERGED" --outtype f16 --outfile "$NAME-f16.gguf"
-llama.cpp/build/bin/llama-quantize "$NAME-f16.gguf" "$NAME-$QUANT.gguf" "$QUANT"
+"$QUANTIZE" "$NAME-f16.gguf" "$NAME-$QUANT.gguf" "$QUANT"
 rm "$NAME-f16.gguf"
 
 cat > Modelfile <<MODEL
@@ -25,5 +36,6 @@ PARAMETER num_ctx 8192
 MODEL
 
 echo "Done: $NAME-$QUANT.gguf"
-echo "Serve it:  llama.cpp/build/bin/llama-server -m $NAME-$QUANT.gguf --jinja --port 8080"
+echo "SHA-256: $(shasum -a 256 "$NAME-$QUANT.gguf" | cut -d" " -f1)"
+echo "Serve it:  llama-server -m $NAME-$QUANT.gguf --jinja --port 8080"
 echo "Or Ollama: ollama create hermione -f Modelfile && ollama serve"

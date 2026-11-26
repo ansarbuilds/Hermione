@@ -70,6 +70,19 @@ Everything it does is in issue history and can be undone. It never uses the
 internet. To give it more understanding, connect your own model under
 **Settings → Assistant** ([how](ai-assistant.md)).
 
+## Hermione Pro
+
+Optional, under **Settings → Plan**. Paste your licence key and press
+**Activate**; it's checked on your Mac. Then in **Settings → Assistant**:
+
+- **Hermione AI**: click **Download model** once (about 1.3 GB). It runs on your
+  Mac whenever the built-in engine can't handle a request.
+- **Answer with the web**: ask things like "what changed in React 19.3?". Answers
+  list what was searched and link the sources. Only the search words leave your
+  Mac.
+
+If Pro ends, everything you made stays. [More about Pro](pro.md).
+
 ## Search (⌘K)
 
 Find any issue, page, comment or command by typing a key, a title, or words

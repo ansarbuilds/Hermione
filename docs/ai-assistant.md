@@ -28,16 +28,25 @@ become very good at one narrow job, which is turning requests into these 17
 tool calls with the right issue keys, names and dates. That is a fine-tune: a
 few hours on one rented GPU, for a few dollars a run.
 
-**Recommended base: Qwen2.5 Instruct (1.5B, 3B, 7B).** Apache-2.0 for the 1.5B
-and 7B (check the 3B licence, which is more restrictive, before shipping it),
-strong at tool calling for its size, supported by Unsloth, llama.cpp and
-Ollama. Llama 3.2 3B and Phi-4-mini are reasonable alternatives to compare.
+**Recommended bases (all Apache-2.0, so the result can be sold):** Qwen3.5 2B
+for "Hermione AI" and Qwen3 4B Instruct 2507 for a stronger version; Gemma 4
+E2B/E4B is worth comparing. Don't sell a model built on Qwen2.5-3B: its licence
+is research-only. (Research notes, November 2026:
+[docs/research](research/2026-11-roadmap-research.md).)
 
-| Size | Runs on | Download (Q4) | Expect |
+| Model | Runs on | Download (Q4) | Expect |
 | --- | --- | --- | --- |
-| 1.5B | Any Apple Silicon Mac, 8 GB | ~1 GB | Fast; great at single commands, weaker on long compound ones |
-| 3B | 16 GB Mac | ~2 GB | The sweet spot for a desktop app |
-| 7B | 16–32 GB Mac | ~4.5 GB | Best understanding; slower on older machines |
+| Qwen3.5 2B | Any Apple Silicon Mac, 8 GB; recent iPhones | ~1.3 GB | Fast; great at single commands, weaker on long compound ones |
+| Qwen3 4B Instruct 2507 | 16 GB Mac | ~2.5 GB | The sweet spot for a desktop app |
+| 7–8B class | 16–32 GB Mac | ~4.5 GB | Best understanding; slower on older machines |
+
+**Two Pro models.** *Hermione AI* is trained on the app's tools only.
+*Hermione AI + Web* is trained with `generate_dataset.py --web`, which adds
+`web_search` and `read_web_page`: the app runs the search (SearXNG or Brave) and
+reads pages, and the model answers on your Mac. Only the search words leave it.
+
+**Train where you like.** RunPod (below) or your own Mac:
+[training-on-a-mac.md](training-on-a-mac.md).
 
 ## The plan
 
@@ -46,14 +55,14 @@ Ollama. Llama 3.2 3B and Phi-4-mini are reasonable alternatives to compare.
 1. `pnpm ai:schema` writes the tool catalog to `ml/tools.json`.
 2. `python3 ml/generate_dataset.py --count 30000` writes train/val/test sets
    (no GPU, no network, about ten seconds).
-3. Run an *untrained* Qwen2.5-3B locally with Ollama (`ollama run qwen2.5:3b`),
-   point Hermione at `http://127.0.0.1:11434`, and run
-   `python3 ml/eval.py --base-url http://127.0.0.1:11434 --model qwen2.5:3b`.
+3. Run an *untrained* base model locally (`llama-server -hf unsloth/Qwen3.5-2B-GGUF:Q4_K_M --jinja --port 8080`,
+   or Ollama), point Hermione at it, and run
+   `python3 ml/eval.py --base-url http://127.0.0.1:8080 --model qwen`.
    That number is what training has to beat.
 
 ### Phase 2 — First fine-tune (RunPod, about $1–5)
 
-Rent one **RTX 4090** (24 GB) and run the 1.5B and 3B QLoRA fine-tunes (below).
+Rent one **RTX 4090** (24 GB) and run the 2B and 4B fine-tunes (below), or train the 2B on your Mac.
 Each takes roughly 30–90 minutes on 30k examples. Export to GGUF, download,
 serve with llama.cpp, connect in Settings, run `eval.py`. Target: **95%+ exact
 match** on the test set and the right tool on 99%.
@@ -65,18 +74,21 @@ match** on the test set and the right tool on 99%.
   corrections ("no, the other one"), follow-ups in a conversation.
 - **Your own requests.** Turn on a local log of requests whose result you kept
   (not undone). Those become training examples. Nothing leaves your machine.
-- **Bigger model.** Try the 7B on an **L40S** or **A100 80GB**. Compare it with the
-  3B on the same test set and on speed on your Mac, then pick one.
+- **Bigger model.** Try a 7–8B on an **L40S** or **A100 80GB**. Compare it with the
+  4B on the same test set and on speed on your Mac, then pick one.
 - **Sweep.** 5–10 runs varying learning rate, LoRA rank and epochs.
 
-### Phase 4 — Ship it inside the desktop app
+### Phase 4 — Ship it inside the desktop app (started)
 
-- Bundle `llama-server` (llama.cpp, MIT) as a sidecar like the bundled Node,
-  started on a free local port when the assistant is enabled.
-- Download the GGUF on first use from your GitHub release (about 1–2 GB) instead of
-  growing the installer; check its SHA-256.
-- Default **Settings → Assistant** to the bundled model; keep the built-in
-  engine as the instant first pass.
+Done: **Settings → Assistant → Hermione AI** (Pro) downloads the model into the
+data folder with a progress bar, checks its SHA-256 when one is set, starts
+`llama-server` on a free local port when needed, and stops it with the app
+(`apps/web/lib/models.ts`). Until the trained model is published it offers the
+Qwen3.5 2B base as a preview. Build the app with
+`HERMIONE_MODEL_URL=<release asset> HERMIONE_MODEL_SHA256=<hash>` to ship yours.
+
+Left: bundle `llama-server` inside the app (today it uses Homebrew's
+`brew install llama.cpp`, or `HERMIONE_LLAMA_SERVER`), so nobody needs Terminal.
 
 ### Phase 5 — Think bigger
 
@@ -93,7 +105,7 @@ match** on the test set and the right tool on 99%.
 ## Running a fine-tune on RunPod
 
 1. **Create a pod.** Template *RunPod PyTorch 2.x* (CUDA 12), GPU **RTX 4090** for
-   1.5B/3B or **L40S / A100 80GB** for 7B. Add a 50 GB network volume so models and
+   2B/4B or **L40S / A100 80GB** for 7B. Add a 50 GB network volume so models and
    datasets survive restarts. Community Cloud is cheapest; Secure Cloud is
    steadier.
 2. **Get the code onto it.** In the pod's terminal:
@@ -105,19 +117,19 @@ match** on the test set and the right tool on 99%.
    (The repository is private: use a GitHub token, or `scp` the `ml/` folder.)
 3. **Train.**
    ```bash
-   python3 train.py --model unsloth/Qwen2.5-1.5B-Instruct --out runs/q15 --epochs 2   # pilot
-   python3 train.py --model unsloth/Qwen2.5-3B-Instruct --out runs/q3 --epochs 2
+   python3 train.py --model unsloth/Qwen3.5-2B --out runs/q35-2b --epochs 2
+   python3 train.py --model Qwen/Qwen3-4B-Instruct-2507 --out runs/q3-4b --epochs 2
    ```
 4. **Export and check on the pod.**
    ```bash
-   ./export_gguf.sh runs/q3/merged hermione-3b
-   llama.cpp/build/bin/llama-server -m hermione-3b-Q4_K_M.gguf --jinja --port 8080 &
+   ./export_gguf.sh runs/q3-4b/merged hermione-4b
+   llama.cpp/build/bin/llama-server -m hermione-4b-Q4_K_M.gguf --jinja --port 8080 &
    python3 eval.py --base-url http://127.0.0.1:8080 --model hermione
    ```
-5. **Bring it home.** Download `hermione-3b-Q4_K_M.gguf`, then on your Mac:
+5. **Bring it home.** Download `hermione-4b-Q4_K_M.gguf`, then on your Mac:
    ```bash
    brew install llama.cpp
-   llama-server -m hermione-3b-Q4_K_M.gguf --jinja --port 8080
+   llama-server -m hermione-4b-Q4_K_M.gguf --jinja --port 8080
    ```
    In Hermione: **Settings → Assistant → Your model**, address
    `http://127.0.0.1:8080`, **Test connection**, **Save**.
@@ -134,7 +146,7 @@ Cloud stock varies.
 
 | GPU | Community | Secure | Good for |
 | --- | --- | --- | --- |
-| RTX 4090 24 GB | ~$0.34 | ~$0.89 | 1.5B–3B QLoRA, GGUF export |
+| RTX 4090 24 GB | ~$0.34 | ~$0.89 | 2B–4B QLoRA, GGUF export |
 | L40S 48 GB | ~$0.79 | ~$1.09 | 3B–7B LoRA, faster runs |
 | A100 80 GB | ~$1.19–1.39 | ~$1.79–2.19 | 7B LoRA, big batches |
 | H100 80 GB | ~$1.99–2.69 | ~$3.99–4.39 | Full fine-tunes, many sweeps |
@@ -142,7 +154,8 @@ Cloud stock varies.
 | Stage | What | Estimate |
 | --- | --- | --- |
 | Phase 1 | Data and baseline on your Mac | $0 |
-| Phase 2 | ~6 h on an RTX 4090: pilot 1.5B, 3B, export, eval | **$2–6** |
+| Mac route | Train the 2B/4B on a MacBook Air instead of Phase 2 | $0 (time and electricity) |
+| Phase 2 | ~6 h on an RTX 4090: 2B and 4B, export, eval | **$2–6** |
 | Phase 3 | ~40 h mixed 4090 / L40S for sweeps; a few 7B runs on A100 | **$25–80** |
 | Storage | 50 GB network volume for a few months | a few dollars a month |
 | Optional | 7B full fine-tune on 4× H100, 10 h | ~$110 a run |
@@ -154,6 +167,9 @@ fine-tunes of 7B+ models or training a model to write long documents.
 ## Privacy and safety
 
 - The model runs on your machine; the app never sends workspace data anywhere.
+- With *AI + Web* on, only search words (to SearXNG or Brave) and requests for the
+  pages it reads leave the Mac. Answers list the searches and sources. Pages on
+  local or private network addresses are never fetched.
 - Every action goes through the same permission checks as the interface, is
   recorded in issue history, and can be undone with one click or ⌘Z.
 - Completing a sprint and archiving issues always ask first.
