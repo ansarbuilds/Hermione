@@ -5,6 +5,7 @@ import type { IssueType } from "@hermione/domain";
 import { IssueTable } from "@/components/issue-table";
 import { typeLabel } from "@/lib/format";
 import { getWorkspace } from "@/lib/workspace";
+import { Icon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Issues" };
 
@@ -36,10 +37,16 @@ export default async function IssuesPage({
     <section className="page">
       <header className="page-header">
         <div>
+          <p className="eyebrow">
+            <Icon name="issues" size={13} />
+            {workspace.project.name}
+          </p>
           <h1>Issues</h1>
+          <p className="lede">Every issue in the project, in key order.</p>
         </div>
         {result.source === "local" ? (
           <Link href={`${base}/issues/new`} className="button">
+            <Icon name="plus" size={15} strokeWidth={2.2} />
             New issue
           </Link>
         ) : null}

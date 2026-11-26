@@ -8,6 +8,8 @@ import { PageTree } from "@/components/page-tree";
 import { formatTimestamp } from "@/lib/format";
 import { readPageVersions } from "@/lib/local-store";
 import { getWorkspace } from "@/lib/workspace";
+import { Icon } from "@/components/icons";
+import { Avatar } from "@/components/avatar";
 
 type Params = { workspace: string; slug: string };
 
@@ -74,9 +76,11 @@ export default async function HandbookPage({
         {editable && !shown ? (
           <div className="page-actions">
             <Link href={`${pageHref}/edit`} className="button button-ghost">
+              <Icon name="edit" size={15} />
               Edit
             </Link>
-            <Link href={`${base}/pages/new?parent=${page.slug}`} className="button button-ghost">
+            <Link href={`${base}/pages/new?parent=${page.slug}`} className="button">
+              <Icon name="plus" size={15} strokeWidth={2.2} />
               New subpage
             </Link>
           </div>
@@ -91,14 +95,20 @@ export default async function HandbookPage({
               {formatTimestamp(shown.savedAt)}. <Link href={pageHref}>Back to the current version</Link>
             </p>
           ) : (
-            <p className="muted">
-              {nameOf(page.authorId)} · updated {formatTimestamp(page.updatedAt)}
+            <p className="byline">
+              <Avatar name={nameOf(page.authorId)} size={26} label="" />
+              <span>
+                <strong>{nameOf(page.authorId)}</strong>
+                <span>Updated {formatTimestamp(page.updatedAt)}</span>
+              </span>
             </p>
           )}
           <Markdown source={shown ? shown.body : page.body} />
           {versions.length > 0 ? (
             <details className="history" open={Boolean(shown)}>
-              <summary>History ({versions.length + 1} versions)</summary>
+              <summary>
+                <Icon name="history" size={14} />
+                History ({versions.length + 1} versions)</summary>
               <ol reversed>
                 <li>
                   {shown ? <Link href={pageHref}>Current</Link> : <strong>Current</strong>} ·{" "}
@@ -120,7 +130,10 @@ export default async function HandbookPage({
               </ol>
             </details>
           ) : null}
-          <h2>Comments</h2>
+          <h2 className="section-title">
+            <Icon name="message" size={16} />
+            Comments
+          </h2>
           <Comments comments={page.comments} users={workspace.users} />
         </div>
       </div>

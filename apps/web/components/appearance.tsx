@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Icon } from "./icons";
 
 const accents = [
   { id: "blue", label: "Blue" },
@@ -28,7 +29,7 @@ type Font = (typeof fonts)[number]["id"];
 type Appearance = { theme: Theme; accent: Accent; font: Font };
 
 const storageKey = "hermione-appearance-v2";
-const fallback: Appearance = { theme: "light", accent: "blue", font: "system" };
+const fallback: Appearance = { theme: "light", accent: "blue", font: "inter" };
 
 // The server renders the chosen attributes on <html>. Read them only after
 // mount; calling document during render crashes the server pass.
@@ -37,7 +38,7 @@ function rendered(): Appearance {
   const root = document.documentElement;
   const theme = themes.find((item) => item.id === root.dataset.theme)?.id ?? fallback.theme;
   const accent = accents.find((item) => item.id === root.dataset.accent)?.id ?? fallback.accent;
-  const font = fonts.find((item) => item.id === root.dataset.font)?.id ?? "system";
+  const font = fonts.find((item) => item.id === root.dataset.font)?.id ?? fallback.font;
   return { theme, accent, font };
 }
 
@@ -86,7 +87,12 @@ export function AppearanceControl() {
 
   return (
     <details className="appearance">
-      <summary>Appearance</summary>
+      <summary>
+        <span className="appearance-summary">
+          <Icon name="palette" size={15} />
+          Appearance
+        </span>
+      </summary>
       <div className="appearance-group">
         <span id="appearance-theme">Theme</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-theme">
@@ -97,6 +103,7 @@ export function AppearanceControl() {
               aria-pressed={pressed.theme === theme.id}
               onClick={() => update({ theme: theme.id })}
             >
+              <Icon name={theme.id === "light" ? "sun" : "moon"} size={13} />
               {theme.label}
             </button>
           ))}

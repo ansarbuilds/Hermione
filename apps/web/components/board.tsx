@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { moveIssue } from "@/app/w/[workspace]/board/actions";
 import type { IssueType, Priority, Status } from "@hermione/domain";
-import { initials, priorityLabel, typeLabel } from "@/lib/format";
+import { priorityLabel, typeLabel } from "@/lib/format";
+import { Avatar } from "./avatar";
+import { Icon, PriorityIcon, TypeIcon } from "./icons";
 
 export interface BoardCard {
   id: string;
@@ -127,6 +129,7 @@ export function Board({
           <section
             key={column.status.id}
             className="column"
+            data-status={column.status.key}
             data-over={over === column.status.id}
             data-landed={landedColumn === column.status.id ? "true" : undefined}
             aria-label={column.status.name}
@@ -151,13 +154,15 @@ export function Board({
             </header>
             {column.issues.length === 0 ? (
               <p className="empty">
+                <Icon name="layers" size={18} />
                 <span className="empty-idle">Nothing here</span>
                 <span className="empty-drop">Drop to move here</span>
               </p>
             ) : null}
-            {column.issues.map((issue) => (
+            {column.issues.map((issue, index) => (
               <article
                 key={issue.id}
+                style={{ "--i": index } as React.CSSProperties}
                 className={draggingId === issue.id ? "card is-dragging" : "card"}
                 data-settled={settledId === issue.id ? "true" : undefined}
                 draggable
@@ -176,10 +181,12 @@ export function Board({
                 }}
               >
                 <div className="card-top">
-                  <span className="type" data-type={issue.type}>
-                    {typeLabel[issue.type]}
+                  <span className="type" data-type={issue.type} title={typeLabel[issue.type]}>
+                    <TypeIcon type={issue.type} />
+                    <span className="sr-only">{typeLabel[issue.type]}</span>
                   </span>
                   <span className="mono">{issue.key}</span>
+                  <span className="card-grip" aria-hidden="true" />
                 </div>
                 <Link className="card-title" draggable={false} href={`${basePath}/issues/${issue.key}`}>
                   {issue.summary}
@@ -192,21 +199,19 @@ export function Board({
                   </ul>
                 ) : null}
                 <footer className="card-foot">
-                  <span className="priority" data-priority={issue.priority}>
-                    {priorityLabel[issue.priority]}
+                  <span className="priority" data-priority={issue.priority} title={`${priorityLabel[issue.priority]} priority`}>
+                    <PriorityIcon priority={issue.priority} />
+                    <span className="sr-only">{priorityLabel[issue.priority]} priority</span>
                   </span>
-                  <span className="points">{issue.storyPoints ?? "–"}</span>
-                  {issue.assigneeName ? (
-                    <span className="avatar" title={`Assigned to ${issue.assigneeName}`}>
-                      <span aria-hidden="true">{initials(issue.assigneeName)}</span>
-                      <span className="sr-only">Assigned to {issue.assigneeName}</span>
-                    </span>
-                  ) : (
-                    <span className="avatar avatar-empty" title="Unassigned">
-                      <span aria-hidden="true">–</span>
-                      <span className="sr-only">Unassigned</span>
-                    </span>
-                  )}
+                  <span className="points" title="Story points">
+                    {issue.storyPoints ?? "–"}
+                    <span className="sr-only"> points</span>
+                  </span>
+                  <Avatar
+                    name={issue.assigneeName}
+                    size={24}
+                    label={issue.assigneeName ? `Assigned to ${issue.assigneeName}` : undefined}
+                  />
                   <span className="move">
                     <select
                       aria-label={`Move ${issue.key} to another status`}

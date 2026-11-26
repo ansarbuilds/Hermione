@@ -6,6 +6,8 @@ import { Comments } from "@/components/comments";
 import { Markdown } from "@/components/markdown";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { getWorkspace } from "@/lib/workspace";
+import { Avatar } from "@/components/avatar";
+import { Icon, PriorityIcon, TypeIcon } from "@/components/icons";
 
 type Params = { workspace: string; key: string };
 
@@ -36,12 +38,16 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
           <p className="crumbs">
             <Link href={`${base}/issues`}>Issues</Link>
             <span aria-hidden="true"> / </span>
-            <span className="mono">{issue.key}</span>
+            <span className="crumb-issue">
+              <TypeIcon type={issue.type} size={14} />
+              <span className="mono">{issue.key}</span>
+            </span>
           </p>
           <h1>{issue.summary}</h1>
         </div>
         {result.source === "local" ? (
           <Link href={`${base}/issues/${issue.key}/edit`} className="button button-ghost">
+            <Icon name="edit" size={15} />
             Edit
           </Link>
         ) : null}
@@ -49,7 +55,10 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
       <div className="split">
         <div className="prose">
           <Markdown source={issue.description} />
-          <h2>Comments</h2>
+          <h2 className="section-title">
+            <Icon name="message" size={16} />
+            Comments
+          </h2>
           <Comments comments={issue.comments} users={workspace.users} />
         </div>
         <aside className="meta">
@@ -58,7 +67,8 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
             <div>
               <dt>Type</dt>
               <dd>
-                <span className="type" data-type={issue.type}>
+                <span className="type type-with-icon" data-type={issue.type}>
+                  <TypeIcon type={issue.type} />
                   {typeLabel[issue.type]}
                 </span>
               </dd>
@@ -67,6 +77,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
               <dt>Status</dt>
               <dd>
                 <span className="status" data-status={status?.key}>
+                  <span className="dot" data-status={status?.key} aria-hidden="true" />
                   {status?.name ?? "Unknown"}
                 </span>
               </dd>
@@ -74,22 +85,31 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
             <div>
               <dt>Priority</dt>
               <dd>
-                <span className="priority" data-priority={issue.priority}>
+                <span className="priority priority-with-icon" data-priority={issue.priority}>
+                  <PriorityIcon priority={issue.priority} />
                   {priorityLabel[issue.priority]}
                 </span>
               </dd>
             </div>
             <div>
               <dt>Assignee</dt>
-              <dd>{issue.assigneeId ? people.get(issue.assigneeId) ?? "Unknown" : "Unassigned"}</dd>
+              <dd className="person">
+                <Avatar name={issue.assigneeId ? people.get(issue.assigneeId) ?? "Unknown" : null} size={22} label="" />
+                {issue.assigneeId ? people.get(issue.assigneeId) ?? "Unknown" : "Unassigned"}
+              </dd>
             </div>
             <div>
               <dt>Reporter</dt>
-              <dd>{people.get(issue.reporterId) ?? "Unknown"}</dd>
+              <dd className="person">
+                <Avatar name={people.get(issue.reporterId) ?? "Unknown"} size={22} label="" />
+                {people.get(issue.reporterId) ?? "Unknown"}
+              </dd>
             </div>
             <div>
               <dt>Points</dt>
-              <dd>{issue.storyPoints ?? "–"}</dd>
+              <dd>
+                <span className="points">{issue.storyPoints ?? "–"}</span>
+              </dd>
             </div>
             <div>
               <dt>Due</dt>
@@ -122,6 +142,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
                 {children.map((child) => (
                   <li key={child.id}>
                     <Link href={`${base}/issues/${child.key}`}>
+                      <TypeIcon type={child.type} size={14} />
                       <span className="mono">{child.key}</span> {child.summary}
                     </Link>
                   </li>

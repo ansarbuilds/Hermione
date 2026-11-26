@@ -1,6 +1,7 @@
 import type { Comment, User } from "@hermione/domain";
 import { Markdown } from "./markdown";
-import { formatTimestamp, initials } from "@/lib/format";
+import { formatTimestamp } from "@/lib/format";
+import { Avatar } from "./avatar";
 
 export function Comments({ comments, users }: { comments: Comment[]; users: User[] }) {
   const byId = new Map(users.map((user) => [user.id, user]));
@@ -14,9 +15,7 @@ export function Comments({ comments, users }: { comments: Comment[]; users: User
         return (
           <li key={comment.id}>
             <div className="comment-meta">
-              <span className="avatar" aria-hidden="true">
-                {initials(name)}
-              </span>
+              <Avatar name={name} size={28} label="" />
               <strong>{name}</strong>
               <time dateTime={comment.createdAt}>{formatTimestamp(comment.createdAt)}</time>
             </div>

@@ -34,7 +34,7 @@ Terminology stays the product's: issue, board, backlog, sprint, page, handbook. 
 
 Name: Hermione. Voice: plain, specific, no affiliation claim.
 
-Visual commitment, from the person building it: the working screens (board, backlog, issues, issue detail, pages, and the create/edit forms) should look like Jira and Confluence. That is the category standard, played straight. The home page was left out of this pass.
+Visual commitment, from the person building it: the layouts stay the familiar Jira and Confluence shapes (board columns, issue plus Details panel, page tree plus document), but the finish is premium and original: an ambient gradient backdrop with film grain, glass sidebar and panels, gradient brand mark, a custom icon set with colored issue-type glyphs and priority arrows, gradient avatars, and purposeful motion (staggered entrances, card lift and settle, progress fills). Light and dark themes are both first-class. The home page carries the same system.
 
 ## Evidence on Hand
 

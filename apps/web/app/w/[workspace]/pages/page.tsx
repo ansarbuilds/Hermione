@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { Page } from "@hermione/domain";
 import { formatTimestamp } from "@/lib/format";
 import { getWorkspace } from "@/lib/workspace";
+import { Icon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Pages" };
 
@@ -48,11 +49,16 @@ export default async function PagesIndex({
     <section className="page">
       <header className="page-header">
         <div>
+          <p className="eyebrow">
+            <Icon name="book" size={13} />
+            Handbook
+          </p>
           <h1>{workspace.space.name}</h1>
           <p className="lede">{workspace.space.description}</p>
         </div>
         {result.source === "local" ? (
           <Link href={`${base}/pages/new`} className="button">
+            <Icon name="plus" size={15} strokeWidth={2.2} />
             New page
           </Link>
         ) : null}
@@ -65,23 +71,34 @@ export default async function PagesIndex({
         </div>
       ) : (
         <ul className="page-index">
-          {pages.map((page) => {
+          {pages.map((page, index) => {
             const summary = excerpt(page.body);
             const children = workspace.pages.filter((item) => item.parentId === page.id).length;
             const under = parentPath(workspace.pages, page);
             return (
-              <li key={page.id}>
+              <li key={page.id} style={{ "--i": index } as React.CSSProperties}>
                 <Link href={`${base}/pages/${page.slug}`}>
+                  <span className="page-index-icon" aria-hidden="true">
+                    <Icon name={children > 0 ? "book" : "file"} size={18} />
+                  </span>
                   <span className="page-index-title">{page.title}</span>
                   {summary ? <span className="page-index-excerpt">{summary}</span> : null}
                   <span className="page-index-meta">
-                    <span>Updated {formatTimestamp(page.updatedAt)}</span>
+                    <span>
+                      <Icon name="clock" size={12} />
+                      {formatTimestamp(page.updatedAt)}
+                    </span>
                     {children > 0 ? (
                       <span>
                         {children} {children === 1 ? "subpage" : "subpages"}
                       </span>
                     ) : null}
-                    {under ? <span>Under {under}</span> : null}
+                    {under ? (
+                      <span>
+                        <Icon name="folder" size={12} />
+                        {under}
+                      </span>
+                    ) : null}
                     {page.status === "archived" ? <span>Archived</span> : null}
                   </span>
                 </Link>
