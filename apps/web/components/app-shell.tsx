@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
 import { currentMember } from "@/lib/workspace";
 import { sprintStats } from "@/lib/sprint";
@@ -164,7 +165,7 @@ export async function AppShell({
       </aside>
       <div className="workspace-main">
         <div id="content" tabIndex={-1}>
-          {children}
+          <ViewTransition>{children}</ViewTransition>
         </div>
       </div>
       <CommandPalette

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EmptyArt } from "@/components/illustrations";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { boardColumns, can, labelColor } from "@hermione/domain";
@@ -125,7 +126,7 @@ export default async function BoardPage({
       </header>
       {!workspace.sprint ? (
         <div className="empty-state board-empty">
-          <Icon name="target" size={26} />
+          <EmptyArt kind="board" />
           <strong>No sprint is running.</strong>
           <p>The board shows the active sprint. Plan one from the backlog and start it.</p>
           <Link href={`${base}/sprints`} className="button">

@@ -74,7 +74,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
               <span className="mono">{issue.key}</span>
             </span>
           </p>
-          <InlineSummary slug={workspace.slug} issueId={issue.id} summary={issue.summary} editable={editable} />
+          <InlineSummary slug={workspace.slug} issueId={issue.id} issueKey={issue.key} summary={issue.summary} editable={editable} />
           {issue.archived ? (
             <p className="archived-note">
               <Icon name="folder" size={14} /> Archived. It's hidden from the board, backlog and lists until you restore it.

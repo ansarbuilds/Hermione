@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EmptyArt } from "@/components/illustrations";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
@@ -38,7 +39,7 @@ export default async function InboxPage({ params }: { params: Promise<{ workspac
       </header>
       {notices.length === 0 ? (
         <div className="empty-state">
-          <Icon name="check" size={22} />
+          <EmptyArt kind="inbox" />
           <strong>Nothing yet.</strong>
           <p>When someone mentions you or comments on something you watch, it shows up here.</p>
         </div>

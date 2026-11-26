@@ -4,16 +4,49 @@
     <meta charset="utf-8" />
     <title>Hermione</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #ebe6de; color: #1c1915; font: 16px/1.4 "Avenir Next", sans-serif; }
-      body { display: grid; place-items: center; }
-      main { display: grid; justify-items: center; gap: 0.6rem; }
-      .mark { width: 2.4rem; height: 2.4rem; border-radius: 8px; display: grid; place-items: center; background: #215c45; color: #f6f1e7; font-family: Georgia, serif; font-size: 1.3rem; }
-      p { margin: 0; color: #6b645b; }
+      :root {
+        --bg: #f5f5fa;
+        --ink: #0e1124;
+        --soft: #545a73;
+        --orb-1: rgba(99, 102, 241, 0.35);
+        --orb-2: rgba(236, 72, 153, 0.22);
+        --track: rgba(14, 17, 36, 0.08);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #08080f; --ink: #ecedf7; --soft: #a3a6c0; --orb-1: rgba(79, 70, 229, 0.45); --orb-2: rgba(219, 39, 119, 0.25); --track: rgba(255, 255, 255, 0.1); color-scheme: dark; }
+      }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+      body { display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
+      .orb { position: fixed; border-radius: 50%; filter: blur(70px); }
+      .a { width: 60vw; height: 60vw; left: -20vw; top: -25vw; background: radial-gradient(circle, var(--orb-1), transparent 70%); animation: drift 12s ease-in-out infinite alternate; }
+      .b { width: 50vw; height: 50vw; right: -18vw; bottom: -22vw; background: radial-gradient(circle, var(--orb-2), transparent 70%); animation: drift 14s ease-in-out infinite alternate-reverse; }
+      @keyframes drift { to { transform: translate(6vw, 4vw) scale(1.1); } }
+      main { position: relative; display: grid; justify-items: center; gap: 18px; animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+      @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+      .mark { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; color: #fff; background: linear-gradient(140deg, #4353ff, #8b5cf6); box-shadow: 0 20px 40px -12px rgba(67, 83, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35); animation: breathe 2.4s ease-in-out infinite; }
+      .mark::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), transparent 55%); }
+      @keyframes breathe { 50% { transform: scale(1.04); box-shadow: 0 26px 50px -12px rgba(67, 83, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.35); } }
+      h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+      p { margin: 0; color: var(--soft); font-size: 13px; }
+      .bar { width: 160px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+      .bar span { display: block; width: 40%; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #4353ff, #8b5cf6); animation: slide 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+      @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
     </style>
   </head>
-  <body>
+  <body data-tauri-drag-region>
+    <span class="orb a"></span>
+    <span class="orb b"></span>
     <main>
-      <div class="mark">H</div>
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none">
+          <path d="M6 4v16M18 4v16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+          <path d="M6 12c3.2-2.6 8.8-2.6 12 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+        </svg>
+      </div>
+      <h1>Hermione</h1>
+      <div class="bar" role="progressbar" aria-label="Opening"><span></span></div>
       <p id="status">Opening your workspace…</p>
     </main>
   </body>

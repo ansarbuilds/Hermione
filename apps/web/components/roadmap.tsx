@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { setDates } from "@/app/w/[workspace]/sprints/actions";
@@ -79,7 +80,7 @@ export function Roadmap({ slug, items, editable }: { slug: string; items: Roadma
   if (items.length === 0) {
     return (
       <div className="empty-state">
-        <TypeIcon type="epic" size={22} />
+        <EmptyArt kind="roadmap" />
         <strong>No epics yet.</strong>
         <p>Epics show up here as bars you can drag to plan when they start and finish.</p>
       </div>

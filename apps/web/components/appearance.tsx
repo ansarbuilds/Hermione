@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 
 const accents = [
-  { id: "blue", label: "Blue" },
+  { id: "blue", label: "Indigo" },
   { id: "violet", label: "Violet" },
-  { id: "teal", label: "Teal" },
-  { id: "orange", label: "Orange" },
+  { id: "teal", label: "Emerald" },
+  { id: "orange", label: "Ember" },
+  { id: "rose", label: "Rose" },
+  { id: "amber", label: "Amber" },
+  { id: "slate", label: "Graphite" },
 ] as const;
 
-const themes = [
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-] as const;
+const themes: { id: Theme; label: string; icon: IconName }[] = [
+  { id: "system", label: "Auto", icon: "sparkles" },
+  { id: "light", label: "Light", icon: "sun" },
+  { id: "dark", label: "Dark", icon: "moon" },
+];
 
 const fonts = [
   { id: "inter", label: "Inter" },
@@ -22,45 +26,68 @@ const fonts = [
   { id: "mono", label: "Mono" },
 ] as const;
 
-type Accent = (typeof accents)[number]["id"];
-type Theme = (typeof themes)[number]["id"];
-type Font = (typeof fonts)[number]["id"];
+const densities = [
+  { id: "comfortable", label: "Comfortable" },
+  { id: "compact", label: "Compact" },
+] as const;
 
-type Appearance = { theme: Theme; accent: Accent; font: Font };
+type Accent = (typeof accents)[number]["id"] | "custom";
+type Theme = "system" | "light" | "dark";
+type Font = (typeof fonts)[number]["id"];
+type Density = (typeof densities)[number]["id"];
+
+type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string };
 
 const storageKey = "hermione-appearance-v2";
-const fallback: Appearance = { theme: "light", accent: "blue", font: "inter" };
-
-// The server renders the chosen attributes on <html>. Read them only after
-// mount; calling document during render crashes the server pass.
-function rendered(): Appearance {
-  if (typeof document === "undefined") return fallback;
-  const root = document.documentElement;
-  const theme = themes.find((item) => item.id === root.dataset.theme)?.id ?? fallback.theme;
-  const accent = accents.find((item) => item.id === root.dataset.accent)?.id ?? fallback.accent;
-  const font = fonts.find((item) => item.id === root.dataset.font)?.id ?? fallback.font;
-  return { theme, accent, font };
-}
+const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff" };
 
 function readAppearance(): Appearance {
-  const fallback = rendered();
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<Appearance>;
     return {
-      theme: themes.some((item) => item.id === saved.theme) ? saved.theme! : fallback.theme,
-      accent: accents.some((item) => item.id === saved.accent) ? saved.accent! : fallback.accent,
+      theme: saved.theme === "light" || saved.theme === "dark" || saved.theme === "system" ? saved.theme : fallback.theme,
+      accent: saved.accent === "custom" || accents.some((item) => item.id === saved.accent) ? (saved.accent as Accent) : fallback.accent,
       font: fonts.some((item) => item.id === saved.font) ? saved.font! : fallback.font,
+      density: saved.density === "compact" ? "compact" : "comfortable",
+      custom: /^#[0-9a-f]{6}$/i.test(saved.custom ?? "") ? saved.custom! : fallback.custom,
     };
   } catch {
     return fallback;
   }
 }
 
-function applyAppearance(next: Appearance) {
+/** Lighten or darken a hex colour by mixing with white or black. */
+function mix(hex: string, other: string, amount: number) {
+  const a = hex.match(/\w\w/g)!.map((part) => parseInt(part, 16));
+  const b = other.match(/\w\w/g)!.map((part) => parseInt(part, 16));
+  return `#${a.map((value, i) => Math.round(value + (b[i]! - value) * amount).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function rgba(hex: string, alpha: number) {
+  const [r, g, b] = hex.match(/\w\w/g)!.map((part) => parseInt(part, 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function applyAppearance(next: Appearance) {
   const root = document.documentElement;
-  root.dataset.theme = next.theme;
+  const dark = next.theme === "dark" || (next.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme = dark ? "dark" : "light";
+  root.dataset.themeChoice = next.theme;
   root.dataset.accent = next.accent;
   root.dataset.font = next.font;
+  root.dataset.density = next.density;
+  if (next.accent === "custom") {
+    const c = next.custom;
+    root.style.setProperty("--accent", dark ? mix(c, "#ffffff", 0.15) : c);
+    root.style.setProperty("--accent-2", mix(c, "#ec4899", 0.45));
+    root.style.setProperty("--accent-deep", mix(c, "#000000", 0.18));
+    root.style.setProperty("--accent-text", dark ? mix(c, "#ffffff", 0.45) : mix(c, "#000000", 0.12));
+    root.style.setProperty("--accent-soft", rgba(c, dark ? 0.16 : 0.1));
+    root.style.setProperty("--accent-glow", rgba(c, dark ? 0.5 : 0.35));
+    root.style.setProperty("--orb-1", rgba(c, dark ? 0.36 : 0.28));
+  } else {
+    for (const name of ["--accent", "--accent-2", "--accent-deep", "--accent-text", "--accent-soft", "--accent-glow", "--orb-1"]) root.style.removeProperty(name);
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify(next));
   } catch {
@@ -69,33 +96,37 @@ function applyAppearance(next: Appearance) {
 }
 
 export function AppearanceControl() {
-  const [appearance, setAppearance] = useState<Appearance | null>(null);
+  const [appearance, setAppearance] = useState<Appearance>(fallback);
 
   useEffect(() => {
     const saved = readAppearance();
     setAppearance(saved);
     applyAppearance(saved);
-  }, []);
-
-  useEffect(() => {
+    // Follow the system while the choice is Auto.
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      const current = readAppearance();
+      if (current.theme === "system") applyAppearance(current);
+    };
+    media.addEventListener("change", onChange);
     const onToggle = () => {
       const current = readAppearance();
-      const dark = document.documentElement.dataset.theme === "dark";
-      const next = { ...current, theme: (dark ? "light" : "dark") as Theme };
+      const next = { ...current, theme: (document.documentElement.dataset.theme === "dark" ? "light" : "dark") as Theme };
       setAppearance(next);
       applyAppearance(next);
     };
     window.addEventListener("hermione:toggle-theme", onToggle);
-    return () => window.removeEventListener("hermione:toggle-theme", onToggle);
+    return () => {
+      media.removeEventListener("change", onChange);
+      window.removeEventListener("hermione:toggle-theme", onToggle);
+    };
   }, []);
 
   function update(patch: Partial<Appearance>) {
-    const next = { ...(appearance ?? rendered()), ...patch };
+    const next = { ...appearance, ...patch };
     setAppearance(next);
     applyAppearance(next);
   }
-
-  const pressed = appearance ?? fallback;
 
   return (
     <details className="appearance">
@@ -109,45 +140,40 @@ export function AppearanceControl() {
         <span id="appearance-theme">Theme</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-theme">
           {themes.map((theme) => (
-            <button
-              key={theme.id}
-              type="button"
-              aria-pressed={pressed.theme === theme.id}
-              onClick={() => update({ theme: theme.id })}
-            >
-              <Icon name={theme.id === "light" ? "sun" : "moon"} size={13} />
+            <button key={theme.id} type="button" aria-pressed={appearance.theme === theme.id} onClick={() => update({ theme: theme.id })} title={theme.id === "system" ? "Follow macOS" : undefined}>
+              <Icon name={theme.icon} size={13} />
               {theme.label}
             </button>
           ))}
         </div>
       </div>
       <div className="appearance-group">
-        <span id="appearance-color">Color</span>
+        <span id="appearance-color">Colour</span>
         <div className="appearance-swatches" role="group" aria-labelledby="appearance-color">
           {accents.map((accent) => (
-            <button
-              key={accent.id}
-              type="button"
-              className="swatch"
-              data-accent={accent.id}
-              aria-label={accent.label}
-              aria-pressed={pressed.accent === accent.id}
-              onClick={() => update({ accent: accent.id })}
-            />
+            <button key={accent.id} type="button" className="swatch" data-accent={accent.id} aria-label={accent.label} title={accent.label} aria-pressed={appearance.accent === accent.id} onClick={() => update({ accent: accent.id })} />
           ))}
+          <label className="swatch swatch-custom" data-pressed={appearance.accent === "custom"} title="Pick any colour">
+            <input type="color" value={appearance.custom} aria-label="Custom colour" onChange={(event) => update({ accent: "custom", custom: event.target.value })} />
+          </label>
         </div>
       </div>
       <div className="appearance-group">
         <span id="appearance-type">Type</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-type">
           {fonts.map((font) => (
-            <button
-              key={font.id}
-              type="button"
-              aria-pressed={pressed.font === font.id}
-              onClick={() => update({ font: font.id })}
-            >
+            <button key={font.id} type="button" aria-pressed={appearance.font === font.id} onClick={() => update({ font: font.id })}>
               {font.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="appearance-group">
+        <span id="appearance-density">Density</span>
+        <div className="appearance-choices" role="group" aria-labelledby="appearance-density">
+          {densities.map((density) => (
+            <button key={density.id} type="button" aria-pressed={appearance.density === density.id} onClick={() => update({ density: density.id })}>
+              {density.label}
             </button>
           ))}
         </div>

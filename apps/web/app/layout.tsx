@@ -27,7 +27,8 @@ const mono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
-const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance-v2")||"{}");var r=document.documentElement;if(s.theme==="dark"||s.theme==="light")r.dataset.theme=s.theme;if(["violet","teal","orange","blue"].indexOf(s.accent)>=0)r.dataset.accent=s.accent;if(["plex","system","mono","inter"].indexOf(s.font)>=0)r.dataset.font=s.font;if(localStorage.getItem("hermione-sidebar")==="collapsed")r.dataset.sidebar="collapsed";}catch(e){}})();`;
+// Runs before first paint so the theme, colour, font, density and sidebar never flash.
+const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance-v2")||"{}");var r=document.documentElement;var t=s.theme==="light"||s.theme==="dark"?s.theme:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");r.dataset.theme=t;r.dataset.themeChoice=s.theme||"system";if(["violet","teal","orange","blue","rose","amber","slate","custom"].indexOf(s.accent)>=0)r.dataset.accent=s.accent;if(s.accent==="custom"&&/^#[0-9a-f]{6}$/i.test(s.custom||"")){r.style.setProperty("--accent",s.custom);r.style.setProperty("--accent-soft",s.custom+"1a");r.style.setProperty("--accent-glow",s.custom+"59");}if(["plex","system","mono","inter"].indexOf(s.font)>=0)r.dataset.font=s.font;if(s.density==="compact")r.dataset.density="compact";if(localStorage.getItem("hermione-sidebar")==="collapsed")r.dataset.sidebar="collapsed";}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {

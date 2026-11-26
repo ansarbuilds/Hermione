@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, ViewTransition } from "react";
 import type { Attachment, Comment, IssueLink, IssueType, LinkType, Priority, Worklog } from "@hermione/domain";
 import {
   addAttachments,
@@ -41,16 +41,23 @@ function minutesText(minutes: number) {
 
 // ----------------------------------------------------------- summary
 
-export function InlineSummary({ slug, issueId, summary, editable }: { slug: string; issueId: string; summary: string; editable: boolean }) {
+export function InlineSummary({ slug, issueId, issueKey, summary, editable }: { slug: string; issueId: string; issueKey?: string; summary: string; editable: boolean }) {
+  const title = issueKey ? (
+    <ViewTransition name={`issue-${issueKey}`}>
+      <span>{summary}</span>
+    </ViewTransition>
+  ) : (
+    summary
+  );
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(summary);
   const { run } = useAction();
-  if (!editable) return <h1>{summary}</h1>;
+  if (!editable) return <h1>{title}</h1>;
   if (!editing) {
     return (
       <h1>
         <button type="button" className="inline-edit" onClick={() => setEditing(true)} title="Edit summary">
-          {summary}
+          {title}
         </button>
       </h1>
     );

@@ -1,8 +1,9 @@
 "use client";
 
+import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, ViewTransition } from "react";
 import type { IssueType, Priority } from "@hermione/domain";
 import { bulkUpdate, deleteIssues, deleteView, rankIssue, saveView, setArchived, type EditableField } from "@/app/w/[workspace]/issues/work-actions";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
@@ -285,7 +286,7 @@ export function IssueBrowser({
 
       {visible.length === 0 ? (
         <div className="empty-state">
-          <Icon name="search" size={22} />
+          <EmptyArt kind="search" />
           <strong>{rows.length === 0 ? "Nothing here yet." : "No issues match."}</strong>
           <p>{rows.length === 0 ? "Issues you create will show up in this list." : "Try another filter, or clear them."}</p>
         </div>
@@ -374,7 +375,9 @@ export function IssueBrowser({
                   </td>
                   <td>
                     <Link className="summary-link" href={`/w/${slug}/issues/${row.key}`}>
-                      {row.summary}
+                      <ViewTransition name={`issue-${row.key}`}>
+                        <span>{row.summary}</span>
+                      </ViewTransition>
                     </Link>
                     {row.labels.length ? (
                       <span className="row-labels">

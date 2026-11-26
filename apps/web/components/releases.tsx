@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { useState } from "react";
 import type { IssueType } from "@hermione/domain";
@@ -52,7 +53,7 @@ export function Releases({ slug, releases, canManage }: { slug: string; releases
     <div className="releases">
       {releases.length === 0 && !creating ? (
         <div className="empty-state">
-          <Icon name="flag" size={22} />
+          <EmptyArt kind="release" />
           <strong>No releases yet.</strong>
           <p>A release groups the issues that ship together. Create one, then set it on issues from their Details panel.</p>
         </div>

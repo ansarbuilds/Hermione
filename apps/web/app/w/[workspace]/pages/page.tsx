@@ -5,6 +5,7 @@ import type { Page } from "@hermione/domain";
 import { formatTimestamp } from "@/lib/format";
 import { getWorkspace } from "@/lib/workspace";
 import { Icon } from "@/components/icons";
+import { EmptyArt } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Pages" };
 
@@ -67,6 +68,7 @@ export default async function PagesIndex({
 
       {pages.length === 0 ? (
         <div className="empty-state">
+          <EmptyArt kind="pages" />
           <strong>No pages yet.</strong>
           <p>Write the handbook down: how the project is built, and why the decisions were made.</p>
         </div>
