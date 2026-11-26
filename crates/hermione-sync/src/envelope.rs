@@ -164,6 +164,11 @@ impl DeviceKey {
         Zeroizing::new(self.0.to_bytes())
     }
 
+    /// Sign something other than an envelope, such as a relay's sign-in challenge.
+    pub fn sign(&self, message: &[u8]) -> [u8; 64] {
+        self.0.sign(message).to_bytes()
+    }
+
     pub fn id(&self) -> DeviceId {
         self.0.verifying_key().to_bytes()
     }

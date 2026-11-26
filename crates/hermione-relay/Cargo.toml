@@ -1,0 +1,24 @@
+[package]
+name = "hermione-relay"
+version = "0.1.0"
+description = "Hermione's sync relay: stores sealed envelopes it can't read and hands them to a vault's other devices."
+authors = ["Mohamed Ansar"]
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.90"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+ed25519-dalek = "2"
+hermione-sync = { path = "../hermione-sync" }
+rand_core = { version = "0.6", features = ["getrandom"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "signal"] }
+
+[dev-dependencies]
+futures-util = "0.3"
+http-body-util = "0.1"
+tokio-tungstenite = "0.29"
+tower = { version = "0.5", features = ["util"] }

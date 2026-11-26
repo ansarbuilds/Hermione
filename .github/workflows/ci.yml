@@ -60,6 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --manifest-path crates/hermione-store/Cargo.toml
       - run: cargo test --manifest-path crates/hermione-sync/Cargo.toml
+      - run: cargo test --manifest-path crates/hermione-relay/Cargo.toml
       - name: TypeScript bindings match the Rust commands
         run: |
           # The llama.cpp runtime and the built app are added only for releases; stand-ins let the crate build.

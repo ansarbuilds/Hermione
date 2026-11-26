@@ -1,0 +1,608 @@
+//! The relay end to end, with real devices, replicas and envelopes.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use futures_util::StreamExt;
+use hermione_relay::{hex, join_frames, router, Config, Relay, CREATE_CONTEXT, SESSION_CONTEXT};
+use hermione_sync::envelope::{self, DeviceKey, Devices, Keyring, Sequences, VaultKey};
+use hermione_sync::exchange::{self, Outbox};
+use hermione_sync::Replica;
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+const ISSUE: &str = "018f8000-0000-4000-8000-000000000001";
+const PROJECT_DOC: &str = "project/018f1000-0000-4000-8000-000000000001";
+
+fn fixture() -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packages/core/fixtures/upgrade/v3/workspace.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+struct Api {
+    relay: Arc<Relay>,
+}
+
+struct Reply {
+    status: StatusCode,
+    body: Vec<u8>,
+    more: bool,
+}
+
+impl Reply {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap_or(Value::Null)
+    }
+}
+
+impl Api {
+    fn new(config: Config) -> Api {
+        Api {
+            relay: Relay::open(None, config).unwrap(),
+        }
+    }
+
+    async fn call(&self, method: Method, uri: &str, token: Option<&str>, body: Body) -> Reply {
+        let mut request = Request::builder().method(method).uri(uri);
+        if let Some(token) = token {
+            request = request.header("authorization", format!("Bearer {token}"));
+        }
+        let response = router(self.relay.clone())
+            .oneshot(
+                request
+                    .header("content-type", "application/json")
+                    .body(body)
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let more = response.headers().contains_key("x-hermione-more");
+        Reply {
+            status,
+            more,
+            body: response
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        }
+    }
+
+    async fn post(&self, uri: &str, token: Option<&str>, body: Value) -> Reply {
+        self.call(Method::POST, uri, token, Body::from(body.to_string()))
+            .await
+    }
+
+    async fn create(
+        &self,
+        vault: &envelope::VaultId,
+        device: &DeviceKey,
+        token: Option<&str>,
+    ) -> Reply {
+        let signature = device.sign(&[CREATE_CONTEXT, vault, &device.id()].concat());
+        self.post("/v1/vaults", token, json!({ "vault": hex(vault), "device": hex(&device.id()), "signature": hex(&signature) })).await
+    }
+
+    async fn sign_in(
+        &self,
+        vault: &envelope::VaultId,
+        device: &DeviceKey,
+    ) -> Result<String, StatusCode> {
+        let asked = self
+            .post(
+                &format!("/v1/vaults/{}/challenge", hex(vault)),
+                None,
+                json!({ "device": hex(&device.id()) }),
+            )
+            .await;
+        if asked.status != StatusCode::OK {
+            return Err(asked.status);
+        }
+        let challenge = asked.json()["challenge"].as_str().unwrap().to_string();
+        let mut bytes = [0u8; 32];
+        for (index, byte) in bytes.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(&challenge[index * 2..index * 2 + 2], 16).unwrap();
+        }
+        let signature = device.sign(&[SESSION_CONTEXT, vault, &device.id(), &bytes].concat());
+        let body = json!({ "device": hex(&device.id()), "challenge": challenge, "signature": hex(&signature) });
+        let signed = self
+            .post(
+                &format!("/v1/vaults/{}/session", hex(vault)),
+                None,
+                body.clone(),
+            )
+            .await;
+        assert_eq!(
+            self.post(&format!("/v1/vaults/{}/session", hex(vault)), None, body)
+                .await
+                .status,
+            StatusCode::UNAUTHORIZED,
+            "a challenge works once"
+        );
+        match signed.status {
+            StatusCode::OK => Ok(signed.json()["token"].as_str().unwrap().to_string()),
+            status => Err(status),
+        }
+    }
+
+    async fn upload(
+        &self,
+        vault: &envelope::VaultId,
+        doc: &str,
+        token: &str,
+        envelopes: &[Vec<u8>],
+    ) -> Reply {
+        let body = join_frames(envelopes.iter().map(Vec::as_slice));
+        self.call(
+            Method::POST,
+            &format!("/v1/vaults/{}/docs/{doc}", hex(vault)),
+            Some(token),
+            Body::from(body),
+        )
+        .await
+    }
+
+    /// Envelopes after `after`, as the relay sends them: its cursor, then a frame.
+    async fn download(
+        &self,
+        vault: &envelope::VaultId,
+        doc: &str,
+        token: &str,
+        after: u64,
+        limit: usize,
+    ) -> (Vec<(u64, Vec<u8>)>, bool) {
+        let reply = self
+            .call(
+                Method::GET,
+                &format!(
+                    "/v1/vaults/{}/docs/{doc}?after={after}&limit={limit}",
+                    hex(vault)
+                ),
+                Some(token),
+                Body::empty(),
+            )
+            .await;
+        assert_eq!(reply.status, StatusCode::OK);
+        let mut out = Vec::new();
+        let mut rest = &reply.body[..];
+        while !rest.is_empty() {
+            let cursor = u64::from_be_bytes(rest[..8].try_into().unwrap());
+            let length = u32::from_be_bytes(rest[8..12].try_into().unwrap()) as usize;
+            out.push((cursor, rest[12..12 + length].to_vec()));
+            rest = &rest[12 + length..];
+        }
+        (out, reply.more)
+    }
+}
+
+struct Device {
+    key: DeviceKey,
+    replica: Replica,
+    outbox: Outbox,
+}
+
+impl Device {
+    fn edit(&mut self, store: &Value, field: &str, value: Value) {
+        let mut next = self.replica.projection(store);
+        next["workspaces"]["hermione"]["issues"][ISSUE][field] = value;
+        self.replica.commit(&next).unwrap();
+    }
+
+    fn seal(&mut self, vault: &envelope::VaultId, keys: &Keyring) -> Vec<Vec<u8>> {
+        self.outbox
+            .seal(&mut self.replica, vault, &self.key, keys)
+            .unwrap()
+    }
+}
+
+fn devices() -> (Device, Device, Value) {
+    let store = fixture();
+    let key_a = DeviceKey::generate();
+    let key_b = DeviceKey::generate();
+    let mut a = Replica::import(&key_a.id(), &store).unwrap();
+    let mut b = Replica::load(&key_b.id(), &a.save()).unwrap();
+    let (outbox_a, outbox_b) = (Outbox::from_snapshot(&mut a), Outbox::from_snapshot(&mut b));
+    (
+        Device {
+            key: key_a,
+            replica: a,
+            outbox: outbox_a,
+        },
+        Device {
+            key: key_b,
+            replica: b,
+            outbox: outbox_b,
+        },
+        store,
+    )
+}
+
+#[tokio::test]
+async fn two_devices_sync_through_the_relay() {
+    let api = Api::new(Config::default());
+    let (mut a, mut b, store) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+
+    assert_eq!(
+        api.create(&vault, &a.key, None).await.status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        api.create(&vault, &a.key, None).await.status,
+        StatusCode::CONFLICT
+    );
+    let token_a = api.sign_in(&vault, &a.key).await.unwrap();
+    assert_eq!(
+        api.sign_in(&vault, &b.key).await,
+        Err(StatusCode::NOT_FOUND),
+        "B isn't paired yet"
+    );
+    let added = api
+        .post(
+            &format!("/v1/vaults/{}/devices", hex(&vault)),
+            Some(&token_a),
+            json!({ "device": hex(&b.key.id()) }),
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::CREATED);
+    let token_b = api.sign_in(&vault, &b.key).await.unwrap();
+
+    a.edit(&store, "summary", json!("Through the relay"));
+    let sent = a.seal(&vault, &keys);
+    let stored = api.upload(&vault, PROJECT_DOC, &token_a, &sent).await;
+    assert_eq!(
+        stored.status,
+        StatusCode::OK,
+        "{}",
+        String::from_utf8_lossy(&stored.body)
+    );
+    assert_eq!(stored.json()["cursor"], 1);
+
+    let changed = api
+        .call(
+            Method::GET,
+            &format!("/v1/vaults/{}/changes?after=0", hex(&vault)),
+            Some(&token_b),
+            Body::empty(),
+        )
+        .await
+        .json();
+    assert_eq!(
+        changed,
+        json!({ "cursor": 1, "docs": [{ "doc": PROJECT_DOC, "last": 1 }] })
+    );
+
+    let (got, more) = api.download(&vault, PROJECT_DOC, &token_b, 0, 100).await;
+    assert!(!more);
+    let mut list = Devices::default();
+    list.add(a.key.id());
+    list.add(b.key.id());
+    let envelopes: Vec<Vec<u8>> = got.into_iter().map(|(_, bytes)| bytes).collect();
+    let received = exchange::receive(
+        &mut b.replica,
+        &envelopes,
+        &vault,
+        &list,
+        &keys,
+        &mut Sequences::default(),
+    );
+    assert_eq!(received.merged, 1);
+    assert_eq!(
+        b.replica.projection(&store)["workspaces"]["hermione"]["issues"][ISSUE]["summary"],
+        "Through the relay"
+    );
+
+    let listed = api
+        .call(
+            Method::GET,
+            &format!("/v1/vaults/{}/devices", hex(&vault)),
+            Some(&token_b),
+            Body::empty(),
+        )
+        .await
+        .json();
+    assert_eq!(listed["devices"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn the_relay_refuses_what_it_should() {
+    let api = Api::new(Config {
+        quota_bytes: 3000,
+        ..Config::default()
+    });
+    let (mut a, b, store) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+    api.create(&vault, &a.key, None).await;
+    let token = api.sign_in(&vault, &a.key).await.unwrap();
+
+    // A bad signature on create.
+    let signature = hex(&b.key.sign(b"something else"));
+    let forged = api.post("/v1/vaults", None, json!({ "vault": hex(&envelope::new_vault_id()), "device": hex(&b.key.id()), "signature": signature })).await;
+    assert_eq!(forged.status, StatusCode::UNAUTHORIZED);
+    // No token, or a made-up one.
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, "nope", &[]).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+
+    a.edit(&store, "summary", json!("one"));
+    let first = a.seal(&vault, &keys);
+    a.edit(&store, "summary", json!("two"));
+    let second = a.seal(&vault, &keys);
+
+    // Out of order, the wrong address, a changed byte.
+    let gap = api.upload(&vault, PROJECT_DOC, &token, &second).await;
+    assert_eq!(
+        (gap.status, gap.json()["next"].clone()),
+        (StatusCode::CONFLICT, json!(1))
+    );
+    assert_eq!(
+        api.upload(&vault, "vault", &token, &first).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    let mut tampered = first[0].clone();
+    tampered[40] ^= 1;
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token, &[tampered])
+            .await
+            .status,
+        StatusCode::BAD_REQUEST
+    );
+
+    // The same envelope twice is fine; a different one under a used number isn't.
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token, &first).await.json()["stored"],
+        json!([1])
+    );
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token, &first).await.json()["stored"],
+        json!([1])
+    );
+    let reused = envelope::seal(
+        &vault,
+        PROJECT_DOC,
+        1,
+        &a.key,
+        keys.current().unwrap(),
+        b"other",
+    )
+    .unwrap();
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token, &[reused])
+            .await
+            .status,
+        StatusCode::CONFLICT
+    );
+
+    // Another device can't upload A's envelopes, even once paired.
+    api.post(
+        &format!("/v1/vaults/{}/devices", hex(&vault)),
+        Some(&token),
+        json!({ "device": hex(&b.key.id()) }),
+    )
+    .await;
+    let token_b = api.sign_in(&vault, &b.key).await.unwrap();
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token_b, &second)
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+
+    // The vault fills up.
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token, &second)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let mut full = StatusCode::OK;
+    for word in ["three", "four", "five", "six", "seven"] {
+        a.edit(&store, "summary", json!(word));
+        full = api
+            .upload(&vault, PROJECT_DOC, &token, &a.seal(&vault, &keys))
+            .await
+            .status;
+        if full != StatusCode::OK {
+            break;
+        }
+    }
+    assert_eq!(full, StatusCode::INSUFFICIENT_STORAGE);
+}
+
+#[tokio::test]
+async fn a_revoked_device_is_shut_out_at_once() {
+    let api = Api::new(Config::default());
+    let (mut a, mut b, store) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+    api.create(&vault, &a.key, None).await;
+    let token_a = api.sign_in(&vault, &a.key).await.unwrap();
+    api.post(
+        &format!("/v1/vaults/{}/devices", hex(&vault)),
+        Some(&token_a),
+        json!({ "device": hex(&b.key.id()) }),
+    )
+    .await;
+    let token_b = api.sign_in(&vault, &b.key).await.unwrap();
+
+    let revoke = api
+        .call(
+            Method::DELETE,
+            &format!("/v1/vaults/{}/devices/{}", hex(&vault), hex(&b.key.id())),
+            Some(&token_a),
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(revoke.status, StatusCode::NO_CONTENT);
+    b.edit(&store, "summary", json!("after revoke"));
+    let sent = b.seal(&vault, &keys);
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token_b, &sent)
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        api.sign_in(&vault, &b.key).await,
+        Err(StatusCode::NOT_FOUND)
+    );
+    let back = api
+        .post(
+            &format!("/v1/vaults/{}/devices", hex(&vault)),
+            Some(&token_a),
+            json!({ "device": hex(&b.key.id()) }),
+        )
+        .await;
+    assert_eq!(
+        back.status,
+        StatusCode::CONFLICT,
+        "a removed key can't be added back"
+    );
+
+    a.edit(&store, "summary", json!("still fine"));
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token_a, &a.seal(&vault, &keys))
+            .await
+            .status,
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn creating_can_need_a_token_and_deleting_removes_everything() {
+    let api = Api::new(Config {
+        create_token: Some("letmein".into()),
+        ..Config::default()
+    });
+    let (mut a, _b, store) = devices();
+    let vault = envelope::new_vault_id();
+    assert_eq!(
+        api.create(&vault, &a.key, None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        api.create(&vault, &a.key, Some("letmein")).await.status,
+        StatusCode::CREATED
+    );
+    let token = api.sign_in(&vault, &a.key).await.unwrap();
+    a.edit(&store, "summary", json!("x"));
+    api.upload(
+        &vault,
+        PROJECT_DOC,
+        &token,
+        &a.seal(&vault, &Keyring::new(VaultKey::generate(1))),
+    )
+    .await;
+
+    assert_eq!(
+        api.call(
+            Method::DELETE,
+            &format!("/v1/vaults/{}", hex(&vault)),
+            Some(&token),
+            Body::empty()
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token, &[]).await.status,
+        StatusCode::UNAUTHORIZED,
+        "its tokens end"
+    );
+    assert_eq!(
+        api.sign_in(&vault, &a.key).await,
+        Err(StatusCode::NOT_FOUND)
+    );
+}
+
+#[tokio::test]
+async fn downloads_come_in_pages() {
+    let api = Api::new(Config::default());
+    let (mut a, _b, store) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+    api.create(&vault, &a.key, None).await;
+    let token = api.sign_in(&vault, &a.key).await.unwrap();
+    for points in 1..=5 {
+        a.edit(&store, "storyPoints", json!(points));
+        api.upload(&vault, PROJECT_DOC, &token, &a.seal(&vault, &keys))
+            .await;
+    }
+    let (page, more) = api.download(&vault, PROJECT_DOC, &token, 0, 2).await;
+    assert_eq!(
+        (
+            page.iter().map(|(cursor, _)| *cursor).collect::<Vec<_>>(),
+            more
+        ),
+        (vec![1, 2], true)
+    );
+    let (rest, more) = api.download(&vault, PROJECT_DOC, &token, 2, 10).await;
+    assert_eq!((rest.len(), more), (3, false));
+}
+
+#[tokio::test]
+async fn the_watch_socket_pings_on_news() {
+    let relay = Relay::open(None, Config::default()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let app = router(relay.clone());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let api = Api { relay };
+    let (mut a, _b, store) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+    api.create(&vault, &a.key, None).await;
+    let token = api.sign_in(&vault, &a.key).await.unwrap();
+
+    let (mut socket, _) = tokio_tungstenite::connect_async(format!(
+        "ws://{addr}/v1/vaults/{}/watch?token={token}",
+        hex(&vault)
+    ))
+    .await
+    .unwrap();
+    async fn next(
+        socket: &mut (impl StreamExt<
+            Item = Result<
+                tokio_tungstenite::tungstenite::Message,
+                tokio_tungstenite::tungstenite::Error,
+            >,
+        > + Unpin),
+    ) -> String {
+        socket
+            .next()
+            .await
+            .unwrap()
+            .unwrap()
+            .into_text()
+            .unwrap()
+            .to_string()
+    }
+    assert_eq!(next(&mut socket).await, r#"{"cursor":0}"#);
+    a.edit(&store, "summary", json!("ping"));
+    api.upload(&vault, PROJECT_DOC, &token, &a.seal(&vault, &keys))
+        .await;
+    assert_eq!(
+        tokio::time::timeout(std::time::Duration::from_secs(5), next(&mut socket))
+            .await
+            .unwrap(),
+        r#"{"cursor":1}"#
+    );
+
+    let refused = tokio_tungstenite::connect_async(format!(
+        "ws://{addr}/v1/vaults/{}/watch?token=wrong",
+        hex(&vault)
+    ))
+    .await;
+    assert!(refused.is_err(), "no token, no socket");
+}

@@ -212,6 +212,14 @@ open it and merge (Automerge ignores changes it already has). Snapshots let
 the relay drop old entries once every device has moved past them; a device
 that comes back after a long time gets the snapshot instead.
 
+**Built (E4):** `crates/hermione-relay`, documented in
+[`docs/relay.md`](../relay.md). Besides the signature, it checks that the
+uploading device signed each envelope and that each device's numbers for a
+document have no gaps or reuse. Snapshots, attachments and the sealed vault
+keys come with E11, E10 and E5. After a revoke the relay still serves the
+revoked device's earlier envelopes, so devices must keep accepting a revoked
+device's envelopes sealed before its revoke (E6).
+
 **Nearby devices (E7, Iroh 1.0):** paired devices also exchange the same
 envelopes directly over Wi-Fi, with the device keys as Iroh addresses. It's a
 second way to deliver envelopes, not a second format, and it works without

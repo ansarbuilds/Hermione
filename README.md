@@ -86,6 +86,7 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `packages/core` | Every rule for changing a workspace, the library, saving |
 | `crates/hermione-store` | The desktop app's store in Rust |
 | `crates/hermione-sync` | The data as Automerge documents, for sync (not switched on yet) |
+| `crates/hermione-relay` | The sync relay, and its Docker image ([docs/relay.md](docs/relay.md)) |
 | `packages/db` | Schema left in the repo. The app does not use it. |
 | `docs/parity.md` | Capability list and what is still open |
 | `DESIGN.md` | Tokens, type, motion and components |
