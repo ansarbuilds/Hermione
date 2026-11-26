@@ -36,9 +36,23 @@ async fn main() {
         });
     eprintln!("relay: listening on {addr}, storing in {db}");
     axum::serve(listener, router(relay))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+        .with_graceful_shutdown(stopped())
         .await
         .unwrap_or_else(|error| eprintln!("relay: {error}"));
+}
+
+/// Ctrl-C, or the SIGTERM that Docker and systemd send to stop a service.
+async fn stopped() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut term = signal(SignalKind::terminate()).expect("can listen for SIGTERM");
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = tokio::signal::ctrl_c().await;
+    eprintln!("relay: stopping");
 }

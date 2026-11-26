@@ -24,6 +24,8 @@ docker build -f crates/hermione-relay/Dockerfile -t hermione-relay crates
 docker run -d --name hermione-relay -p 8787:8787 -v hermione-relay:/data -e HERMIONE_RELAY_CREATE_TOKEN=pick-a-long-secret hermione-relay
 ```
 
+`docker stop` shuts it down cleanly: it finishes requests in progress and closes the database.
+
 Or without Docker:
 
 ```bash
