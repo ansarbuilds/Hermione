@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Hermione main window",
-  "windows": ["main"],
+  "description": "Hermione main and quick capture windows",
+  "windows": ["main", "capture"],
   "permissions": ["core:default"]
 }

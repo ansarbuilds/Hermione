@@ -42,6 +42,24 @@ export const commands = {
 	/**  The address of a running llama-server for this model, starting one if needed. */
 	modelStart: (id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("model_start", { id }, options),
 	modelStop: (options?: InvokeOptions) => __TAURI_INVOKE<void>("model_stop", undefined, options),
+	/**
+	 *  Save a file into ~/Downloads (the window can't download files itself) and
+	 *  return its name there. `open` shows it in its usual app afterwards.
+	 */
+	saveDownload: (name: string, data: number[], open: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("save_download", { name, data, open }, options),
+	/**  The page works out what's due (the shared core reads the data) and Rust shows it. */
+	remindDue: (items: DueItem[], options?: InvokeOptions) => __TAURI_INVOKE<void>("remind_due", { items }, options),
+	/**  Compare this build with the latest GitHub release (used when the build has no updater key). */
+	updateInfo: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize>("update_info", undefined, options),
+	/**  Where the data is kept now. */
+	dataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string>("data_folder", undefined, options),
+	/**
+	 *  Keep the data in another folder (an iCloud Drive folder, say) from the next
+	 *  launch. Copies the current files there unless a workspace is already there.
+	 */
+	dataFolderMove: (target: string, options?: InvokeOptions) => __TAURI_INVOKE<MovedFolder>("data_folder_move", { target }, options),
+	/**  Go back to the standard folder from the next launch. */
+	dataFolderDefault: (options?: InvokeOptions) => __TAURI_INVOKE<null>("data_folder_default", undefined, options),
 };
 
 /* Types */
@@ -59,6 +77,14 @@ export type DownloadView_Serialize = {
 	total: number | null,
 	paused: boolean,
 	error?: string,
+};
+
+/**  An open issue assigned to you that is due today or late. */
+export type DueItem = {
+	id: string,
+	key: string,
+	summary: string,
+	overdue: boolean,
 };
 
 export type ListSource = "published" | "cached" | "built-in";
@@ -142,6 +168,12 @@ export type ModelsView_Serialize = {
 	server: ServerView_Serialize,
 };
 
+export type MovedFolder = {
+	folder: string,
+	/**  A workspace was already there (from another Mac, say), so it is used as is. */
+	reused: boolean,
+};
+
 export type RuntimeSource = "bundled" | "custom" | "homebrew";
 
 export type RuntimeView = {
@@ -169,6 +201,24 @@ export type ServerView_Serialize = {
 	modelId: string | null,
 	memoryMb: number | null,
 	error?: string,
+};
+
+export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
+
+export type UpdateInfo_Deserialize = {
+	available: boolean,
+	current: string,
+	latest?: string | null,
+	url?: string | null,
+	reason?: string | null,
+};
+
+export type UpdateInfo_Serialize = {
+	available: boolean,
+	current: string,
+	latest: string | null,
+	url: string | null,
+	reason?: string,
 };
 
 export type WebPage = {

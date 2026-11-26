@@ -7,6 +7,10 @@ import { cachedWorkspace, lastOpenedWorkspace, listBackups, listWorkspaces, load
 import { modelsView } from "./models";
 import { planStatus } from "./shims/plan-actions";
 import type { SettingsData } from "@/views/settings-view";
+import { DesktopFrame } from "@/components/desktop-frame";
+import { CaptureForm } from "@/components/capture-form";
+import { useDueReminders } from "./reminders";
+import { inTauri, tauriCommands } from "@hermione/core/tauri";
 
 // Pages ported so far. Everything else under a workspace shows a note and a
 // link back; later B8 slices move the rest over.
@@ -61,8 +65,18 @@ function PageError({ error }: { error: unknown }) {
   );
 }
 
+function Root() {
+  useDueReminders();
+  return (
+    <>
+      <DesktopFrame />
+      <Outlet />
+    </>
+  );
+}
+
 const rootRoute = createRootRoute({
-  component: () => <Outlet />,
+  component: Root,
   notFoundComponent: NotFound,
   errorComponent: PageError,
 });
@@ -84,6 +98,40 @@ async function openApp(): Promise<never> {
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", loader: openApp });
 const appRoute = createRoute({ getParentRoute: () => rootRoute, path: "/app", loader: openApp });
+
+// Quick capture (Shift-Cmd-Space opens it in a small window). After saving it
+// goes to /capture/done, which the desktop app catches to close the window.
+const captureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/capture",
+  loader: async () => {
+    const [workspaces, last] = await Promise.all([listWorkspaces(), lastOpenedWorkspace()]);
+    return { workspaces, initial: last ?? workspaces[0]?.slug ?? "" };
+  },
+  component: function Capture() {
+    const { workspaces, initial } = captureRoute.useLoaderData();
+    return (
+      <main className="capture">
+        <CaptureForm workspaces={workspaces} initial={initial} />
+      </main>
+    );
+  },
+});
+
+const captureDoneRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/capture/done",
+  component: function CaptureDone() {
+    return (
+      <main className="capture capture-done">
+        <p>Saved to the backlog.</p>
+        <a href="/capture" className="button button-sm">
+          Capture another
+        </a>
+      </main>
+    );
+  },
+});
 
 const welcomeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -262,7 +310,8 @@ const settingsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => ({ section: settingsSections.includes(text(search.section) ?? "") ? text(search.section) : undefined }),
   loaderDeps: ({ search }) => ({ section: search.section ?? "you" }),
   loader: async ({ deps }): Promise<SettingsData> => {
-    const data: SettingsData = { dataDir: "", desktop: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, version: null, llama: null };
+    const desktop = inTauri();
+    const data: SettingsData = { dataDir: desktop ? await tauriCommands.dataFolder().catch(() => "") : "", desktop, version: null, llama: null };
     if (deps.section === "you") data.profile = await readProfile();
     if (deps.section === "plan" || deps.section === "assistant") data.plan = await planStatus();
     if (deps.section === "assistant") data.assistant = { config: await readAssistantConfig(), models: await modelsView() };
@@ -295,7 +344,7 @@ const notYetRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, appRoute, welcomeRoute, newProjectRoute, workspaceRoute.addChildren([
+const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, captureDoneRoute, welcomeRoute, newProjectRoute, workspaceRoute.addChildren([
     homeRoute,
     boardRoute,
     issuesRoute,

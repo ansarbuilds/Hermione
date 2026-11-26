@@ -25,6 +25,7 @@ import {
 import { setCustomValue } from "@/app/w/[workspace]/settings/actions";
 import { formatDay, formatTimestamp, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
+import { AttachmentImage, AttachmentLink, isImage } from "./file-links";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
 import { Markdown, type IssueRef } from "./markdown";
 import { MarkdownEditor } from "./markdown-editor";
@@ -736,15 +737,15 @@ export function Attachments({ slug, issueId, files, editable }: { slug: string; 
       {files.length ? (
         <ul className="attachments">
           {files.map((file) => {
-            const href = `/w/${slug}/attachments/${file.id}`;
-            const image = /^image\/(png|jpeg|gif|webp|avif)$/.test(file.contentType);
             return (
               <li key={file.id}>
-                <a href={image ? href : `${href}?download`} target={image ? "_blank" : undefined} rel="noreferrer" className="attachment-thumb">
-                  {image ? <img src={href} alt="" loading="lazy" /> : <Icon name="file" size={26} />}
-                </a>
+                <AttachmentLink slug={slug} file={file} className="attachment-thumb">
+                  {isImage(file) ? <AttachmentImage slug={slug} file={file} /> : <Icon name="file" size={26} />}
+                </AttachmentLink>
                 <span className="attachment-meta">
-                  <a href={`${href}?download`}>{file.name}</a>
+                  <AttachmentLink slug={slug} file={file} download>
+                    {file.name}
+                  </AttachmentLink>
                   <span className="muted">{bytes(file.size)}</span>
                 </span>
                 {editable ? (

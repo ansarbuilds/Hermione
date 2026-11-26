@@ -16,7 +16,7 @@ use tauri::{AppHandle, State};
 use tauri_specta::{collect_commands, Commands};
 
 #[derive(Default)]
-pub struct DataStore(Mutex<Option<Store>>);
+pub struct DataStore(pub(crate) Mutex<Option<Store>>);
 
 fn with_store<T>(app: &AppHandle, state: &State<DataStore>, run: impl FnOnce(&Store) -> hermione_store::Result<T>) -> Result<T, String> {
     let mut slot = state.0.lock().map_err(|_| "The data store is unavailable.".to_string())?;
@@ -100,6 +100,12 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::models::model_remove,
         crate::models::model_start,
         crate::models::model_stop,
+        crate::desktop_commands::save_download,
+        crate::desktop_commands::remind_due,
+        crate::desktop_commands::update_info,
+        crate::desktop_commands::data_folder,
+        crate::desktop_commands::data_folder_move,
+        crate::desktop_commands::data_folder_default,
     ]
 }
 

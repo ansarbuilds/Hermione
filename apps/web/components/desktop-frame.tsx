@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { exportToDownloads } from "@/app/desktop-actions";
 import { undoLast } from "@/app/w/[workspace]/settings/actions";
+import { updateInfo } from "@/lib/update-check";
 import { Icon } from "./icons";
 import { toast } from "./toaster";
 
@@ -78,9 +79,8 @@ export function DesktopFrame() {
             void exportToDownloads().then((result) => toast(result.ok ? { message: `Saved ${result.value} to Downloads.`, tone: "success" } : { message: result.error, tone: "error" }));
             return;
           case "updates":
-            void fetch("/api/update-check")
-              .then((response) => response.json())
-              .then((info: { available: boolean; current: string; latest: string | null; url: string | null; reason?: string }) => {
+            void updateInfo()
+              .then((info) => {
                 if (info.available && info.url) {
                   toast({ message: `Hermione ${info.latest} is available (you have ${info.current}).`, duration: 12000, action: { label: "Get it", run: () => (location.href = info.url!) } });
                 } else {

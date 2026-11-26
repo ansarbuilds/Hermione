@@ -14,9 +14,7 @@ const shims = path.resolve(__dirname, "src/shims");
 
 /** Modules from apps/web that only work in Node. Their exports become "not here yet" stubs. */
 const nodeOnly = [
-  "app/desktop-actions",
   "app/diagnostics-actions",
-  "app/palette-actions",
   "lib/diagnostics",
 ];
 
@@ -29,6 +27,10 @@ const replaced: Record<string, string> = {
   "lib/assistant.ts": path.resolve(__dirname, "src/assistant.ts"),
   "app/plan-actions.ts": path.join(shims, "plan-actions.ts"),
   "lib/models.ts": path.resolve(__dirname, "src/models.ts"),
+  "app/desktop-actions.ts": path.join(shims, "desktop-actions.ts"),
+  "app/palette-actions.ts": path.join(shims, "palette-actions.ts"),
+  "components/file-links.tsx": path.join(shims, "file-links.tsx"),
+  "lib/update-check.ts": path.join(shims, "update-check.ts"),
 };
 
 function swapWebModules(): Plugin {

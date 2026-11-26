@@ -14,8 +14,8 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
-use tauri_plugin_notification::NotificationExt;
 
+mod desktop_commands;
 mod models;
 mod net_commands;
 mod store_commands;
@@ -26,7 +26,7 @@ const USER_AGENT: &str =
 
 struct ServerProcess(Mutex<Option<Child>>);
 struct ServerPort(Mutex<Option<u16>>);
-struct Notified(Mutex<HashSet<String>>);
+pub(crate) struct Notified(pub(crate) Mutex<HashSet<String>>);
 
 #[derive(Serialize, Deserialize, Default, Clone, Copy)]
 struct WindowState {
@@ -229,10 +229,20 @@ fn open_capture(app: &AppHandle) {
         let _ = existing.set_focus();
         return;
     }
-    let Some(port) = app.state::<ServerPort>().0.lock().ok().and_then(|slot| *slot) else { return };
-    let Ok(url) = format!("http://127.0.0.1:{port}/capture").parse::<Url>() else { return };
+    // The new app (the `spa` feature) has its own /capture page; the Node app serves one.
+    let start = if cfg!(feature = "spa") {
+        if cfg!(debug_assertions) {
+            WebviewUrl::External("http://localhost:5173/capture".parse().expect("valid dev URL"))
+        } else {
+            WebviewUrl::App("capture".into())
+        }
+    } else {
+        let Some(port) = app.state::<ServerPort>().0.lock().ok().and_then(|slot| *slot) else { return };
+        let Ok(url) = format!("http://127.0.0.1:{port}/capture").parse::<Url>() else { return };
+        WebviewUrl::External(url)
+    };
     let handle = app.clone();
-    let built = WebviewWindowBuilder::new(app, "capture", WebviewUrl::External(url))
+    let built = WebviewWindowBuilder::new(app, "capture", start)
         .title("Quick capture")
         .inner_size(520.0, 300.0)
         .resizable(false)
@@ -513,28 +523,10 @@ fn open_workspace(app: AppHandle) {
     });
 }
 
-#[derive(Deserialize)]
-struct Due {
-    id: String,
-    key: String,
-    summary: String,
-    overdue: bool,
-}
-
 fn notify_due(app: &AppHandle, port: u16) {
     let Some(body) = http_get(port, "/api/due") else { return };
-    let Ok(items) = serde_json::from_str::<Vec<Due>>(&body) else { return };
-    let today = chrono_day();
-    let notified = app.state::<Notified>();
-    let Ok(mut seen) = notified.0.lock() else { return };
-    for item in items {
-        let mark = format!("{today}:{}", item.id);
-        if !seen.insert(mark) {
-            continue;
-        }
-        let title = if item.overdue { format!("{} is overdue", item.key) } else { format!("{} is due today", item.key) };
-        let _ = app.notification().builder().title(title).body(item.summary).show();
-    }
+    let Ok(items) = serde_json::from_str::<Vec<desktop_commands::DueItem>>(&body) else { return };
+    desktop_commands::show_due(app, items);
 }
 
 /// Today's date as days since 1970, enough to reset reminders daily.

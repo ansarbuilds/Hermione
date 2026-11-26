@@ -17,6 +17,7 @@ import {
   saveStatus,
   updateProject,
 } from "@/app/w/[workspace]/settings/actions";
+import { ExportLink } from "./file-links";
 import { moveDataFolder, restoreBackup, useDefaultDataFolder } from "@/app/desktop-actions";
 import { saveYou } from "@/app/profile-actions";
 import { Avatar } from "./avatar";
@@ -278,8 +279,12 @@ export function DataSettings({
           <Icon name="arrow-right" size={18} style={{ transform: "rotate(90deg)" }} />
           <strong>Export</strong>
           <span className="data-actions">
-            <a className="button button-sm button-ghost" href={`/w/${slug}/export?format=json`} download>Everything (JSON)</a>
-            <a className="button button-sm button-ghost" href={`/w/${slug}/export?format=csv`} download>Issues (CSV)</a>
+            <ExportLink className="button button-sm button-ghost" slug={slug} format="json">
+              Everything (JSON)
+            </ExportLink>
+            <ExportLink className="button button-sm button-ghost" slug={slug} format="csv">
+              Issues (CSV)
+            </ExportLink>
           </span>
         </div>
         <div className="data-card">
