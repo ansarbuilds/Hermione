@@ -162,7 +162,8 @@ export function Board({
     setError(null);
     startTransition(async () => {
       try {
-        await moveIssue(workspaceSlug, id, statusId, beforeId);
+        const result = await moveIssue(workspaceSlug, id, statusId, beforeId);
+        if (!result.ok) throw new Error(result.error);
         if (!quiet) {
           toast({
             message,
@@ -276,8 +277,9 @@ export function Board({
     if (!text) return;
     setDraft("");
     try {
-      const key = await quickCreateIssue(workspaceSlug, statusId, text);
-      toast({ message: `${key} created.`, tone: "success" });
+      const result = await quickCreateIssue(workspaceSlug, statusId, text);
+      if (!result.ok) throw new Error(result.error);
+      toast({ message: `${result.value} created.`, tone: "success" });
       router.refresh();
     } catch {
       toast({ message: "Couldn't create the issue.", tone: "error" });
@@ -288,7 +290,8 @@ export function Board({
     setEditingWip(null);
     const limit = value.trim() === "" ? null : Number(value);
     try {
-      await setWipLimit(workspaceSlug, statusId, limit);
+      const result = await setWipLimit(workspaceSlug, statusId, limit);
+      if (!result.ok) throw new Error(result.error);
       router.refresh();
     } catch {
       toast({ message: "Couldn't save the limit.", tone: "error" });

@@ -6,6 +6,7 @@ import type { Issue, IssueType, Priority } from "@hermione/domain";
 import { priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
+import { MarkdownEditor } from "./markdown-editor";
 import { Select } from "./select";
 
 type Option = { id: string; label: string; key?: string };
@@ -18,6 +19,7 @@ export interface IssueFormProps {
   users: Option[];
   parents: Option[];
   sprint: Option | null;
+  sprints: Option[];
   cancelHref: string;
   submitLabel: string;
 }
@@ -25,7 +27,7 @@ export interface IssueFormProps {
 const types: IssueType[] = ["story", "task", "bug", "epic", "subtask"];
 const priorities: Priority[] = ["highest", "high", "medium", "low", "lowest"];
 
-export function IssueForm({ action, issue, statuses, users, parents, sprint, cancelHref, submitLabel }: IssueFormProps) {
+export function IssueForm({ action, issue, statuses, users, parents, sprints, cancelHref, submitLabel }: IssueFormProps) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   // After a failed save, show what was typed rather than the original values.
   const typed = state.values;
@@ -98,7 +100,7 @@ export function IssueForm({ action, issue, statuses, users, parents, sprint, can
           defaultValue={pick("sprintId", issue ? issue.sprintId ?? "" : "")}
           options={[
             { value: "", label: "Backlog", icon: <Icon name="backlog" /> },
-            ...(sprint ? [{ value: sprint.id, label: sprint.label, icon: <Icon name="target" /> }] : []),
+            ...sprints.map((item) => ({ value: item.id, label: item.label, icon: <Icon name="target" /> })),
           ]}
         />
       </div>
@@ -123,10 +125,10 @@ export function IssueForm({ action, issue, statuses, users, parents, sprint, can
         <span>Labels</span>
         <input name="labels" placeholder="Comma separated, e.g. design, api" defaultValue={pick("labels", issue?.labels.join(", "))} />
       </label>
-      <label className="field field-wide">
+      <div className="field field-wide">
         <span>Description</span>
-        <textarea name="description" rows={10} defaultValue={pick("description", issue?.description)} placeholder="Markdown is supported." />
-      </label>
+        <MarkdownEditor name="description" label="Description" defaultValue={pick("description", issue?.description)} rows={10} />
+      </div>
       <div className="form-actions field-wide">
         <button type="submit" className="button" disabled={pending}>
           {pending ? "Saving…" : submitLabel}

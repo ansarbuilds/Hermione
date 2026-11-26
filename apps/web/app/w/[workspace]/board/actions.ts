@@ -1,5 +1,6 @@
 "use server";
 
+import { attempt } from "@/lib/attempt";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { can, formatIssueKey, type Issue, type Workspace } from "@hermione/domain";
@@ -40,7 +41,7 @@ function placeInColumn(workspace: Workspace, issueId: string, statusId: string, 
   return rank;
 }
 
-export async function moveIssue(slug: string, issueId: string, statusId: string, beforeId: string | null = null) {
+async function moveIssueImpl(slug: string, issueId: string, statusId: string, beforeId: string | null = null) {
   const actor = await member(slug, "issue.transition");
   await mutateWorkspace(slug, (workspace) => {
     const index = workspace.issues.findIndex((item) => item.id === issueId);
@@ -54,7 +55,7 @@ export async function moveIssue(slug: string, issueId: string, statusId: string,
   revalidatePath(`/w/${slug}`, "layout");
 }
 
-export async function quickCreateIssue(slug: string, statusId: string, summary: string): Promise<string> {
+async function quickCreateIssueImpl(slug: string, statusId: string, summary: string): Promise<string> {
   const actor = await member(slug, "issue.create");
   const text = summary.trim().slice(0, 255);
   if (!text) throw new Error("Add a summary.");
@@ -94,7 +95,7 @@ export async function quickCreateIssue(slug: string, statusId: string, summary: 
   return key;
 }
 
-export async function setWipLimit(slug: string, statusId: string, limit: number | null) {
+async function setWipLimitImpl(slug: string, statusId: string, limit: number | null) {
   await member(slug, "board.manage");
   const value = limit === null || !Number.isFinite(limit) || limit <= 0 ? null : Math.min(99, Math.round(limit));
   await mutateWorkspace(slug, (workspace) => {
@@ -102,4 +103,15 @@ export async function setWipLimit(slug: string, statusId: string, limit: number 
     if (status) status.wipLimit = value;
   });
   revalidatePath(`/w/${slug}`, "layout");
+}
+
+// Public actions: each returns { ok, value } or { ok: false, error }.
+export async function moveIssue(...args: Parameters<typeof moveIssueImpl>) {
+  return attempt(() => moveIssueImpl(...args));
+}
+export async function quickCreateIssue(...args: Parameters<typeof quickCreateIssueImpl>) {
+  return attempt(() => quickCreateIssueImpl(...args));
+}
+export async function setWipLimit(...args: Parameters<typeof setWipLimitImpl>) {
+  return attempt(() => setWipLimitImpl(...args));
 }

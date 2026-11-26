@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Page } from "@hermione/domain";
-import { Comments } from "@/components/comments";
+import { CommentThread } from "@/components/issue-panels";
+import { can } from "@hermione/domain";
+import { currentMember } from "@/lib/workspace";
+import { markdownContext } from "@/lib/refs";
 import { Markdown } from "@/components/markdown";
 import { PageTree } from "@/components/page-tree";
 import { formatTimestamp } from "@/lib/format";
@@ -105,7 +108,7 @@ export default async function HandbookPage({
               </span>
             </p>
           )}
-          <Markdown source={shown ? shown.body : page.body} />
+          <Markdown source={shown ? shown.body : page.body} {...markdownContext(workspace)} />
           {versions.length > 0 ? (
             <details className="history" open={Boolean(shown)}>
               <summary>
@@ -136,7 +139,16 @@ export default async function HandbookPage({
             <Icon name="message" size={16} />
             Comments
           </h2>
-          <Comments comments={page.comments} users={workspace.users} />
+          <CommentThread
+            slug={workspace.slug}
+            target="page"
+            issues={markdownContext(workspace).issues}
+            targetId={page.id}
+            comments={page.comments}
+            users={workspace.users.map((user) => ({ id: user.id, name: user.name, handle: user.handle }))}
+            meId={currentMember(workspace)?.user.id ?? null}
+            canComment={Boolean(currentMember(workspace) && can(currentMember(workspace)!.membership, "page.comment"))}
+          />
         </div>
       </div>
     </article>

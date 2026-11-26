@@ -11,5 +11,8 @@ export function issueFormOptions(workspace: Workspace, excludeIssueId?: string) 
       .sort((a, b) => a.number - b.number)
       .map((issue) => ({ id: issue.id, label: `${issue.key} ${issue.summary}` })),
     sprint: workspace.sprint ? { id: workspace.sprint.id, label: workspace.sprint.name } : null,
+    sprints: (workspace.sprints ?? [])
+      .filter((sprint) => sprint.state !== "closed")
+      .map((sprint) => ({ id: sprint.id, label: sprint.state === "active" ? `${sprint.name} (active)` : sprint.name })),
   };
 }

@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { parseIssueKey } from "@hermione/domain";
-import { Comments } from "@/components/comments";
-import { Markdown } from "@/components/markdown";
-import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
-import { getWorkspace } from "@/lib/workspace";
+import { can, fieldLabel, parseIssueKey } from "@hermione/domain";
 import { Avatar } from "@/components/avatar";
-import { Icon, PriorityIcon, TypeIcon } from "@/components/icons";
+import { Icon, TypeIcon } from "@/components/icons";
+import {
+  Attachments,
+  CommentThread,
+  InlineSummary,
+  IssueFields,
+  IssueLinks,
+  IssueMenu,
+  IssueTabs,
+  Subtasks,
+  WorkLog,
+} from "@/components/issue-panels";
+import { Markdown } from "@/components/markdown";
+import { formatTimestamp } from "@/lib/format";
+import { issueFormOptions } from "@/lib/issue-form-options";
+import { markdownContext } from "@/lib/refs";
+import { currentMember, getWorkspace } from "@/lib/workspace";
 
 type Params = { workspace: string; key: string };
 
@@ -27,132 +39,204 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
   const issue = workspace.issues.find((item) => item.key === key);
   if (!parsed || parsed.projectKey !== workspace.project.key || !issue) notFound();
 
-  const status = workspace.workflow.statuses.find((item) => item.id === issue.statusId);
-  const people = new Map(workspace.users.map((user) => [user.id, user.name]));
-  const parent = issue.parentId ? workspace.issues.find((item) => item.id === issue.parentId) : undefined;
-  const children = workspace.issues.filter((item) => item.parentId === issue.id);
+  const me = currentMember(workspace);
+  const editable = Boolean(me && can(me.membership, "issue.edit"));
+  const canComment = Boolean(me && can(me.membership, "issue.comment"));
+  const statuses = new Map(workspace.workflow.statuses.map((status) => [status.id, status]));
+  const byId = new Map(workspace.issues.map((item) => [item.id, item]));
+  const name = (id: string | null) => (id ? workspace.users.find((user) => user.id === id)?.name ?? "Unknown" : null);
+  const parent = issue.parentId ? byId.get(issue.parentId) : undefined;
+  const children = workspace.issues.filter((item) => item.parentId === issue.id && !item.archived);
   const base = `/w/${workspace.slug}`;
+  const options = issueFormOptions(workspace, issue.id);
+  const refs = markdownContext(workspace);
+  const users = workspace.users.map((user) => ({ id: user.id, name: user.name, handle: user.handle }));
+  const activity = [...(issue.activity ?? [])].reverse();
 
   return (
-    <article className="page issue">
+    <article className="page issue" data-archived={issue.archived ? "true" : undefined}>
       <header className="page-header">
         <div>
           <p className="crumbs">
             <Link href={`${base}/issues`}>Issues</Link>
+            {parent ? (
+              <>
+                <span aria-hidden="true"> / </span>
+                <Link href={`${base}/issues/${parent.key}`} className="crumb-issue">
+                  <TypeIcon type={parent.type} size={14} />
+                  <span className="mono">{parent.key}</span>
+                </Link>
+              </>
+            ) : null}
             <span aria-hidden="true"> / </span>
             <span className="crumb-issue">
               <TypeIcon type={issue.type} size={14} />
               <span className="mono">{issue.key}</span>
             </span>
           </p>
-          <h1>{issue.summary}</h1>
+          <InlineSummary slug={workspace.slug} issueId={issue.id} summary={issue.summary} editable={editable} />
+          {issue.archived ? (
+            <p className="archived-note">
+              <Icon name="folder" size={14} /> Archived. It's hidden from the board, backlog and lists until you restore it.
+            </p>
+          ) : null}
         </div>
-        {result.source === "local" ? (
-          <Link href={`${base}/issues/${issue.key}/edit`} className="button button-ghost">
-            <Icon name="edit" size={15} />
-            Edit
-          </Link>
+        {editable ? (
+          <div className="page-actions">
+            <Link href={`${base}/issues/${issue.key}/edit`} className="button button-ghost">
+              <Icon name="edit" size={15} />
+              Edit
+            </Link>
+            <IssueMenu slug={workspace.slug} issueId={issue.id} issueKey={issue.key} archived={Boolean(issue.archived)} />
+          </div>
         ) : null}
       </header>
       <div className="split">
         <div className="prose">
-          <Markdown source={issue.description} />
-          <h2 className="section-title">
-            <Icon name="message" size={16} />
-            Comments
-          </h2>
-          <Comments comments={issue.comments} users={workspace.users} />
-        </div>
-        <aside className="meta">
-          <h2>Details</h2>
-          <dl>
-            <div>
-              <dt>Type</dt>
-              <dd>
-                <span className="type type-with-icon" data-type={issue.type}>
-                  <TypeIcon type={issue.type} />
-                  {typeLabel[issue.type]}
-                </span>
-              </dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <span className="status" data-status={status?.key}>
-                  <span className="dot" data-status={status?.key} aria-hidden="true" />
-                  {status?.name ?? "Unknown"}
-                </span>
-              </dd>
-            </div>
-            <div>
-              <dt>Priority</dt>
-              <dd>
-                <span className="priority priority-with-icon" data-priority={issue.priority}>
-                  <PriorityIcon priority={issue.priority} />
-                  {priorityLabel[issue.priority]}
-                </span>
-              </dd>
-            </div>
-            <div>
-              <dt>Assignee</dt>
-              <dd className="person">
-                <Avatar name={issue.assigneeId ? people.get(issue.assigneeId) ?? "Unknown" : null} size={22} label="" />
-                {issue.assigneeId ? people.get(issue.assigneeId) ?? "Unknown" : "Unassigned"}
-              </dd>
-            </div>
-            <div>
-              <dt>Reporter</dt>
-              <dd className="person">
-                <Avatar name={people.get(issue.reporterId) ?? "Unknown"} size={22} label="" />
-                {people.get(issue.reporterId) ?? "Unknown"}
-              </dd>
-            </div>
-            <div>
-              <dt>Points</dt>
-              <dd>
-                <span className="points">{issue.storyPoints ?? "–"}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>Due</dt>
-              <dd>{issue.dueOn ? formatDay(issue.dueOn) : "–"}</dd>
-            </div>
-            <div>
-              <dt>Parent</dt>
-              <dd>
-                {parent ? (
-                  <Link className="mono" href={`${base}/issues/${parent.key}`}>
-                    {parent.key}
-                  </Link>
+          <section className="panel-section" aria-labelledby="description-title">
+            <h2 id="description-title" className="section-title">
+              <Icon name="pages" size={16} />
+              Description
+            </h2>
+            {issue.description ? (
+              <Markdown source={issue.description} users={refs.users} issues={refs.issues} />
+            ) : (
+              <p className="muted">
+                No description.{" "}
+                {editable ? <Link href={`${base}/issues/${issue.key}/edit`}>Add one</Link> : null}
+              </p>
+            )}
+          </section>
+          {children.length > 0 || issue.type === "epic" || issue.type === "story" ? (
+            <Subtasks
+              slug={workspace.slug}
+              parentId={issue.id}
+              editable={editable}
+              items={children.map((child) => ({
+                id: child.id,
+                key: child.key,
+                summary: child.summary,
+                type: child.type,
+                done: statuses.get(child.statusId)?.category === "done",
+                assigneeName: name(child.assigneeId),
+              }))}
+            />
+          ) : null}
+          <IssueLinks
+            slug={workspace.slug}
+            issueId={issue.id}
+            editable={editable}
+            issues={workspace.issues.filter((item) => item.id !== issue.id && !item.archived).map((item) => ({ id: item.id, label: `${item.key} ${item.summary}` }))}
+            links={(issue.links ?? [])
+              .map((link) => {
+                const other = byId.get(link.issueId);
+                if (!other) return null;
+                const status = statuses.get(other.statusId);
+                return { ...link, key: other.key, summary: other.summary, type_: other.type, statusKey: status?.key ?? "todo", statusName: status?.name ?? "" };
+              })
+              .filter((link): link is NonNullable<typeof link> => Boolean(link))}
+          />
+          <Attachments slug={workspace.slug} issueId={issue.id} files={issue.attachments ?? []} editable={editable} />
+          <IssueTabs
+            tabs={[
+              {
+                id: "comments",
+                label: "Comments",
+                count: issue.comments.length,
+                content: (
+                  <CommentThread
+                    slug={workspace.slug}
+                    target="issue"
+                    issues={refs.issues}
+                    targetId={issue.id}
+                    comments={issue.comments}
+                    users={users}
+                    meId={me?.user.id ?? null}
+                    canComment={canComment}
+                  />
+                ),
+              },
+              {
+                id: "history",
+                label: "History",
+                count: activity.length,
+                content: activity.length ? (
+                  <ol className="activity">
+                    {activity.map((entry) => (
+                      <li key={entry.id}>
+                        <Avatar name={name(entry.actorId)} size={22} label="" />
+                        <span>
+                          <strong>{name(entry.actorId) ?? "Someone"}</strong>{" "}
+                          {entry.field === "created" || entry.field === "comment" || entry.field === "archived" || entry.field === "restored" || entry.field === "attachment" || entry.field === "link" || entry.field === "worklog" ? (
+                            <>
+                              {entry.field === "restored" ? "restored the issue" : fieldLabel[entry.field] ?? entry.field}
+                              {entry.to ? <> <span className="activity-value">{entry.to}</span></> : null}
+                            </>
+                          ) : (
+                            <>
+                              changed {fieldLabel[entry.field] ?? entry.field}
+                              {entry.field !== "description" ? (
+                                <>
+                                  {" "}
+                                  <span className="activity-value from">{entry.from ?? "None"}</span>
+                                  <Icon name="arrow-right" size={12} />
+                                  <span className="activity-value">{entry.to ?? "None"}</span>
+                                </>
+                              ) : null}
+                            </>
+                          )}
+                        </span>
+                        <time dateTime={entry.at}>{formatTimestamp(entry.at)}</time>
+                      </li>
+                    ))}
+                  </ol>
                 ) : (
-                  "–"
-                )}
-              </dd>
-            </div>
-          </dl>
-          {issue.labels.length > 0 ? (
-            <ul className="labels">
-              {issue.labels.map((label) => (
-                <li key={label}>{label}</li>
-              ))}
-            </ul>
-          ) : null}
-          {children.length > 0 ? (
-            <div className="children">
-              <h2>Children</h2>
-              <ul>
-                {children.map((child) => (
-                  <li key={child.id}>
-                    <Link href={`${base}/issues/${child.key}`}>
-                      <TypeIcon type={child.type} size={14} />
-                      <span className="mono">{child.key}</span> {child.summary}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </aside>
+                  <p className="muted">No changes recorded yet. Edits from now on show up here.</p>
+                ),
+              },
+              {
+                id: "work",
+                label: "Work log",
+                count: (issue.worklogs ?? []).length,
+                content: (
+                  <WorkLog
+                    slug={workspace.slug}
+                    issueId={issue.id}
+                    estimateMinutes={issue.estimateMinutes ?? null}
+                    worklogs={issue.worklogs ?? []}
+                    users={users}
+                    editable={editable}
+                  />
+                ),
+              },
+            ]}
+          />
+        </div>
+        <IssueFields
+          slug={workspace.slug}
+          editable={editable}
+          watching={Boolean(me && (issue.watcherIds ?? []).includes(me.user.id))}
+          watcherCount={(issue.watcherIds ?? []).length}
+          statuses={options.statuses}
+          users={options.users}
+          parents={options.parents}
+          sprints={options.sprints}
+          releases={(workspace.releases ?? []).map((release) => ({ id: release.id, label: release.name }))}
+          issue={{
+            id: issue.id,
+            type: issue.type,
+            statusId: issue.statusId,
+            priority: issue.priority,
+            assigneeId: issue.assigneeId,
+            reporterName: name(issue.reporterId) ?? "Unknown",
+            storyPoints: issue.storyPoints,
+            dueOn: issue.dueOn,
+            parentId: issue.parentId,
+            sprintId: issue.sprintId,
+            releaseId: issue.releaseId ?? null,
+            labels: issue.labels,
+          }}
+        />
       </div>
     </article>
   );

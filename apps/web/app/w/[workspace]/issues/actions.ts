@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { can, formatIssueKey, type Issue, type IssueType, type Priority, type Workspace } from "@hermione/domain";
+import { event, withChanges } from "@/lib/activity";
 import { saveIssue } from "@/lib/local-store";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
@@ -61,7 +62,9 @@ function parseFields(form: FormData, workspace: Workspace, issueId: string | nul
   }
 
   const sprintId = text(form, "sprintId") || null;
-  if (sprintId && sprintId !== workspace.sprint?.id) return "Pick the current sprint or the backlog.";
+  if (sprintId && !(workspace.sprints ?? []).some((sprint) => sprint.id === sprintId && sprint.state !== "closed")) {
+    return "Pick an open sprint or the backlog.";
+  }
 
   const pointsText = text(form, "storyPoints");
   const storyPoints = pointsText === "" ? null : Number(pointsText);
@@ -126,6 +129,8 @@ export async function createIssue(slug: string, state: IssueFormState, form: For
     comments: [],
     createdAt: now,
     updatedAt: now,
+    activity: [event(member.user.id, "created")],
+    watcherIds: [member.user.id, ...(fields.assigneeId && fields.assigneeId !== member.user.id ? [fields.assigneeId] : [])],
   };
 
   await saveIssue(slug, issue);
@@ -141,13 +146,13 @@ export async function updateIssue(
 ): Promise<IssueFormState> {
   const loaded = await loadEditable(slug, "issue.edit");
   if (typeof loaded === "string") return failed(state, form, loaded);
-  const { workspace } = loaded;
+  const { workspace, member } = loaded;
   const existing = workspace.issues.find((issue) => issue.id === issueId);
   if (!existing) return failed(state, form, "That issue no longer exists.");
   const fields = parseFields(form, workspace, issueId);
   if (typeof fields === "string") return failed(state, form, fields);
 
-  await saveIssue(slug, { ...existing, ...fields, updatedAt: new Date().toISOString() });
+  await saveIssue(slug, withChanges(workspace, existing, { ...existing, ...fields }, member.user.id));
   revalidatePath(`/w/${slug}`, "layout");
   redirect(`/w/${slug}/issues/${existing.key}`);
 }

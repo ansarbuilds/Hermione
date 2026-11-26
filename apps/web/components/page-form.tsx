@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import type { Page } from "@hermione/domain";
 import { Icon } from "./icons";
+import { MarkdownEditor } from "./markdown-editor";
 import { Select } from "./select";
 
 type FormState = { error: string | null; values?: Record<string, string>; attempt?: number };
@@ -51,10 +52,10 @@ export function PageForm({
           ]}
         />
       </div>
-      <label className="field field-wide">
+      <div className="field field-wide">
         <span>Content</span>
-        <textarea name="body" rows={20} defaultValue={pick("body", page?.body)} placeholder="Markdown is supported." />
-      </label>
+        <MarkdownEditor name="body" label="Content" defaultValue={pick("body", page?.body)} rows={22} allowSplit />
+      </div>
       <div className="form-actions field-wide">
         <button type="submit" className="button" disabled={pending}>
           {pending ? "Saving…" : submitLabel}

@@ -1,0 +1,16 @@
+export type ActionResult<T = void> = { ok: true; value: T } | { ok: false; error: string };
+
+/**
+ * Run a server action body and return its outcome as data. Production builds
+ * hide thrown messages from the client, so errors travel back this way.
+ * Next.js redirects and not-found signals are rethrown untouched.
+ */
+export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
+  try {
+    return { ok: true, value: await fn() };
+  } catch (error) {
+    const digest = (error as { digest?: string })?.digest ?? "";
+    if (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_HTTP_ERROR")) throw error;
+    return { ok: false, error: error instanceof Error && error.message ? error.message : "That didn't save. Try again." };
+  }
+}
