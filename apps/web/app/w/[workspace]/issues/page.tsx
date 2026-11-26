@@ -44,7 +44,7 @@ export default async function IssuesPage({
           </Link>
         ) : null}
       </header>
-      <div className="filters" role="navigation" aria-label="Filter by type">
+      <div className="filters" role="group" aria-label="Filter by type">
         {filters.map((filter) => {
           const href = filter === "all" ? `${base}/issues` : `${base}/issues?type=${filter}`;
           const label = filter === "all" ? "All" : typeLabel[filter];
@@ -55,8 +55,18 @@ export default async function IssuesPage({
           );
         })}
       </div>
-      {issues.length === 0 ? <p className="muted">No issues of that type.</p> : null}
-      <IssueTable workspace={workspace} issues={issues} base={base} />
+      {issues.length === 0 ? (
+        <div className="empty-state">
+          <strong>{selected === "all" ? "No issues yet." : `No ${typeLabel[selected]} issues.`}</strong>
+          <p>
+            {selected === "all"
+              ? "Create the first issue and it will appear on the board and in this list."
+              : "Pick another filter to see the rest of the workspace."}
+          </p>
+        </div>
+      ) : (
+        <IssueTable workspace={workspace} issues={issues} base={base} label="Issues" />
+      )}
     </section>
   );
 }

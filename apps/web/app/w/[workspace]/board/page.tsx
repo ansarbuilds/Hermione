@@ -49,7 +49,6 @@ export default async function BoardPage({
         ) : null}
       </header>
       <Board
-        key={columns.map((column) => column.issues.map((issue) => issue.id).join()).join("|")}
         columns={columns}
         basePath={base}
         workspaceSlug={workspace.slug}

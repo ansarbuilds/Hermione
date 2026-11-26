@@ -35,10 +35,15 @@ export function formatDay(isoDate: string): string {
 }
 
 export function formatTimestamp(iso: string): string {
-  return new Intl.DateTimeFormat("en", {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const options: Intl.DateTimeFormatOptions = {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(iso));
+  };
+  // Version history stays readable once a saved date crosses into a new year.
+  if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+  return new Intl.DateTimeFormat("en", options).format(date);
 }

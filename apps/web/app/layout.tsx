@@ -20,7 +20,7 @@ const mono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
-const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance-v2")||"{}");var r=document.documentElement;r.dataset.theme=s.theme==="dark"?"dark":"light";r.dataset.accent=["violet","teal","orange","blue"].indexOf(s.accent)>=0?s.accent:"blue";r.dataset.font=["plex","system","mono","inter"].indexOf(s.font)>=0?s.font:"plex";}catch(e){}})();`;
+const appearanceScript = `(function(){try{var s=JSON.parse(localStorage.getItem("hermione-appearance-v2")||"{}");var r=document.documentElement;if(s.theme==="dark"||s.theme==="light")r.dataset.theme=s.theme;if(["violet","teal","orange","blue"].indexOf(s.accent)>=0)r.dataset.accent=s.accent;if(["plex","system","mono","inter"].indexOf(s.font)>=0)r.dataset.font=s.font;}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {
@@ -31,12 +31,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4f5f7",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f5f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#161b20" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plex.variable} ${mono.variable}`} data-theme="light" data-accent="blue" data-font="plex" suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${plex.variable} ${mono.variable}`} data-theme="light" data-accent="blue" data-font="system" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
       </head>

@@ -58,23 +58,23 @@ export function AppShell({
               <ul className="avatar-row" aria-label="Also in this workspace">
                 {others.map((user) => (
                   <li key={user.id}>
-                    <span className="avatar" title={user.name}>
+                    <span className="avatar">
                       <span className="sr-only">{user.name}</span>
-                      {initials(user.name)}
+                      <span aria-hidden="true">{initials(user.name)}</span>
                     </span>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <span />
-            )}
+            ) : null}
             <p className="side-foot">Saved on this machine</p>
           </div>
           <AppearanceControl />
         </div>
       </aside>
       <div className="workspace-main">
-        <div id="content">{children}</div>
+        <div id="content" tabIndex={-1}>
+          {children}
+        </div>
       </div>
     </div>
   );

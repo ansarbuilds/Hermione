@@ -53,6 +53,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
           <Comments comments={issue.comments} users={workspace.users} />
         </div>
         <aside className="meta">
+          <h2>Details</h2>
           <dl>
             <div>
               <dt>Type</dt>
@@ -65,7 +66,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
             <div>
               <dt>Status</dt>
               <dd>
-                <span className="status" data-status={status?.key} data-category={status?.category}>
+                <span className="status" data-status={status?.key}>
                   {status?.name ?? "Unknown"}
                 </span>
               </dd>

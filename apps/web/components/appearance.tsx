@@ -28,9 +28,21 @@ type Font = (typeof fonts)[number]["id"];
 type Appearance = { theme: Theme; accent: Accent; font: Font };
 
 const storageKey = "hermione-appearance-v2";
-const fallback: Appearance = { theme: "light", accent: "blue", font: "plex" };
+const fallback: Appearance = { theme: "light", accent: "blue", font: "system" };
+
+// The server renders the chosen attributes on <html>. Read them only after
+// mount; calling document during render crashes the server pass.
+function rendered(): Appearance {
+  if (typeof document === "undefined") return fallback;
+  const root = document.documentElement;
+  const theme = themes.find((item) => item.id === root.dataset.theme)?.id ?? fallback.theme;
+  const accent = accents.find((item) => item.id === root.dataset.accent)?.id ?? fallback.accent;
+  const font = fonts.find((item) => item.id === root.dataset.font)?.id ?? "system";
+  return { theme, accent, font };
+}
 
 function readAppearance(): Appearance {
+  const fallback = rendered();
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<Appearance>;
     return {
@@ -48,11 +60,15 @@ function applyAppearance(next: Appearance) {
   root.dataset.theme = next.theme;
   root.dataset.accent = next.accent;
   root.dataset.font = next.font;
-  localStorage.setItem(storageKey, JSON.stringify(next));
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    // Storage can be unavailable in private mode; the change still applies.
+  }
 }
 
 export function AppearanceControl() {
-  const [appearance, setAppearance] = useState<Appearance>(fallback);
+  const [appearance, setAppearance] = useState<Appearance | null>(null);
 
   useEffect(() => {
     const saved = readAppearance();
@@ -61,22 +77,24 @@ export function AppearanceControl() {
   }, []);
 
   function update(patch: Partial<Appearance>) {
-    const next = { ...appearance, ...patch };
+    const next = { ...(appearance ?? rendered()), ...patch };
     setAppearance(next);
     applyAppearance(next);
   }
+
+  const pressed = appearance ?? fallback;
 
   return (
     <details className="appearance">
       <summary>Appearance</summary>
       <div className="appearance-group">
-        <span>Theme</span>
-        <div className="appearance-choices">
+        <span id="appearance-theme">Theme</span>
+        <div className="appearance-choices" role="group" aria-labelledby="appearance-theme">
           {themes.map((theme) => (
             <button
               key={theme.id}
               type="button"
-              aria-pressed={appearance.theme === theme.id}
+              aria-pressed={pressed.theme === theme.id}
               onClick={() => update({ theme: theme.id })}
             >
               {theme.label}
@@ -85,8 +103,8 @@ export function AppearanceControl() {
         </div>
       </div>
       <div className="appearance-group">
-        <span>Color</span>
-        <div className="appearance-swatches">
+        <span id="appearance-color">Color</span>
+        <div className="appearance-swatches" role="group" aria-labelledby="appearance-color">
           {accents.map((accent) => (
             <button
               key={accent.id}
@@ -94,20 +112,20 @@ export function AppearanceControl() {
               className="swatch"
               data-accent={accent.id}
               aria-label={accent.label}
-              aria-pressed={appearance.accent === accent.id}
+              aria-pressed={pressed.accent === accent.id}
               onClick={() => update({ accent: accent.id })}
             />
           ))}
         </div>
       </div>
       <div className="appearance-group">
-        <span>Type</span>
-        <div className="appearance-choices">
+        <span id="appearance-type">Type</span>
+        <div className="appearance-choices" role="group" aria-labelledby="appearance-type">
           {fonts.map((font) => (
             <button
               key={font.id}
               type="button"
-              aria-pressed={appearance.font === font.id}
+              aria-pressed={pressed.font === font.id}
               onClick={() => update({ font: font.id })}
             >
               {font.label}

@@ -25,8 +25,19 @@ export default async function BacklogPage({
           <p className="lede">These issues are ranked and waiting. The board shows only the active sprint.</p>
         </div>
       </header>
-      {issues.length === 0 ? <p className="muted">The backlog is empty.</p> : null}
-      <IssueTable workspace={workspace} issues={issues} base={`/w/${workspace.slug}`} />
+      {issues.length === 0 ? (
+        <div className="empty-state">
+          <strong>The backlog is empty.</strong>
+          <p>Issues that are not planned into the active sprint will wait here.</p>
+        </div>
+      ) : (
+        <IssueTable
+          workspace={workspace}
+          issues={issues}
+          base={`/w/${workspace.slug}`}
+          label="Backlog"
+        />
+      )}
     </section>
   );
 }

@@ -73,7 +73,10 @@ export function WorkspaceNav({
               <Icon id={section.id} />
               {section.label}
             </span>
-            <span className="count">{counts[section.id]}</span>
+            <span className="count">
+              <span aria-hidden="true">{counts[section.id]}</span>
+              <span className="sr-only">{counts[section.id]} items</span>
+            </span>
           </Link>
         );
       })}

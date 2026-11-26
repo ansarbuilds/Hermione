@@ -28,16 +28,16 @@ function BlockView({ block }: { block: MarkdownBlock }) {
     case "ul":
       return (
         <ul>
-          {block.items.map((item) => (
-            <li key={item}>{richText(item)}</li>
+          {block.items.map((item, index) => (
+            <li key={`${index}-${item}`}>{richText(item)}</li>
           ))}
         </ul>
       );
     case "ol":
       return (
         <ol>
-          {block.items.map((item) => (
-            <li key={item}>{richText(item)}</li>
+          {block.items.map((item, index) => (
+            <li key={`${index}-${item}`}>{richText(item)}</li>
           ))}
         </ol>
       );

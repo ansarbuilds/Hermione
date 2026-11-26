@@ -58,9 +58,8 @@ export default async function HandbookPage({
 
   return (
     <article className="page">
-      <div className="page-layout">
-        <PageTree pages={workspace.pages} base={base} active={page.slug} />
-        <div className="prose">
+      <header className="page-header">
+        <div>
           <p className="crumbs">
             <Link href={`${base}/pages`}>{workspace.space.name}</Link>
             {trail.map((item) => (
@@ -70,19 +69,22 @@ export default async function HandbookPage({
               </span>
             ))}
           </p>
-          <div className="page-title-row">
-            <h1>{shown ? shown.title : page.title}</h1>
-            {editable && !shown ? (
-              <div className="page-actions">
-                <Link href={`${pageHref}/edit`} className="button button-ghost">
-                  Edit
-                </Link>
-                <Link href={`${base}/pages/new?parent=${page.slug}`} className="button button-ghost">
-                  New subpage
-                </Link>
-              </div>
-            ) : null}
+          <h1>{shown ? shown.title : page.title}</h1>
+        </div>
+        {editable && !shown ? (
+          <div className="page-actions">
+            <Link href={`${pageHref}/edit`} className="button button-ghost">
+              Edit
+            </Link>
+            <Link href={`${base}/pages/new?parent=${page.slug}`} className="button button-ghost">
+              New subpage
+            </Link>
           </div>
+        ) : null}
+      </header>
+      <div className="page-layout">
+        <PageTree pages={workspace.pages} base={base} active={page.slug} />
+        <div className="prose">
           {shown ? (
             <p className="version-note" role="status">
               You are looking at version {versionNumber} of {versions.length + 1}, saved by {nameOf(shown.authorId)}{" "}

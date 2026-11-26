@@ -27,7 +27,7 @@ export function PageForm({
   const pick = (name: string, fallback: string | null | undefined) => (typed ? typed[name] ?? "" : fallback ?? "");
 
   return (
-    <form action={formAction} className="issue-form" key={state.attempt ?? 0}>
+    <form action={formAction} className="form-grid" key={state.attempt ?? 0}>
       {state.error ? (
         <p className="form-error" role="alert">
           {state.error}

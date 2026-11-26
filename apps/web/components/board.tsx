@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { moveIssue } from "@/app/w/[workspace]/board/actions";
 import type { IssueType, Priority, Status } from "@hermione/domain";
 import { initials, priorityLabel, typeLabel } from "@/lib/format";
@@ -40,16 +40,41 @@ export function Board({
   const [settledId, setSettledId] = useState<string | null>(null);
   const [landedColumn, setLandedColumn] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const settleTimer = useRef<number | null>(null);
   const [, startTransition] = useTransition();
+
+  useEffect(
+    () => () => {
+      if (settleTimer.current) window.clearTimeout(settleTimer.current);
+    },
+    [],
+  );
+
+  // The server sends fresh columns after every saved move. Re-sync on that
+  // change rather than remounting the board, which would cut the settle
+  // animation short. remoteSignature only changes when the board does.
+  const remoteSignature = columns
+    .map(
+      (column) =>
+        `${column.status.id}:${column.issues.map((issue) => `${issue.id}=${issue.statusId}`).join(",")}`,
+    )
+    .join("|");
+
+  useEffect(() => {
+    setState(columns);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteSignature]);
 
   function move(issueId: string, statusId: string) {
     const before = state;
     const current = before.flatMap((column) => column.issues).find((issue) => issue.id === issueId);
     if (!current || current.statusId === statusId) return;
+    const destination = before.find((column) => column.status.id === statusId);
     place(issueId, statusId);
     setSettledId(issueId);
     setLandedColumn(statusId);
+    setAnnouncement(`${current.key} moved to ${destination?.status.name ?? "another column"}.`);
     if (settleTimer.current) window.clearTimeout(settleTimer.current);
     settleTimer.current = window.setTimeout(() => {
       setSettledId((current) => (current === issueId ? null : current));
@@ -62,6 +87,7 @@ export function Board({
         await moveIssue(workspaceSlug, issueId, statusId);
       } catch {
         setState(before);
+        setAnnouncement("");
         setError(`Couldn't save the move for ${current.key}. It has been put back.`);
       }
     });
@@ -88,6 +114,9 @@ export function Board({
 
   return (
     <div className="board-scroll">
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
       {error ? (
         <p className="board-error" role="alert">
           {error}
@@ -98,8 +127,6 @@ export function Board({
           <section
             key={column.status.id}
             className="column"
-            data-status={column.status.key}
-            data-category={column.status.category}
             data-over={over === column.status.id}
             data-landed={landedColumn === column.status.id ? "true" : undefined}
             aria-label={column.status.name}
@@ -170,18 +197,20 @@ export function Board({
                   </span>
                   <span className="points">{issue.storyPoints ?? "–"}</span>
                   {issue.assigneeName ? (
-                    <span className="avatar" title={issue.assigneeName}>
-                      {initials(issue.assigneeName)}
+                    <span className="avatar" title={`Assigned to ${issue.assigneeName}`}>
+                      <span aria-hidden="true">{initials(issue.assigneeName)}</span>
+                      <span className="sr-only">Assigned to {issue.assigneeName}</span>
                     </span>
                   ) : (
                     <span className="avatar avatar-empty" title="Unassigned">
-                      –
+                      <span aria-hidden="true">–</span>
+                      <span className="sr-only">Unassigned</span>
                     </span>
                   )}
-                  <label className="move">
-                    <span className="sr-only">Move {issue.key}</span>
+                  <span className="move">
                     <select
-                      aria-label={`Move ${issue.key}`}
+                      aria-label={`Move ${issue.key} to another status`}
+                      title={`Move ${issue.key}`}
                       value={issue.statusId}
                       onChange={(event) => move(issue.id, event.target.value)}
                     >
@@ -191,7 +220,7 @@ export function Board({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </span>
                 </footer>
               </article>
             ))}
