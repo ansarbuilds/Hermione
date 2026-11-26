@@ -1,7 +1,7 @@
 /** Shown while a workspace page loads: the page's shape, shimmering. */
 export default function Loading() {
   return (
-    <div className="skeleton-page" aria-busy="true" aria-label="Loading">
+    <div className="skeleton-page" role="status" aria-busy="true" aria-label="Loading">
       <div className="sk sk-eyebrow" />
       <div className="sk sk-title" />
       <div className="sk sk-line" />
