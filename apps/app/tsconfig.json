@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@/lib/local-store": ["./src/data.ts"],
+      "@/lib/commit": ["./src/commit.ts"],
+      "@/lib/workspace": ["./src/shims/workspace.ts"],
+      "next/link": ["./src/shims/link.tsx"],
+      "next/navigation": ["./src/shims/navigation.ts"],
+      "next/cache": ["./src/shims/cache.ts"],
+      "@/*": ["../web/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

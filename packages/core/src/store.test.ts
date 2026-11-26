@@ -68,3 +68,16 @@ test("the Tauri store forwards calls to the Rust commands", async () => {
   ]);
   await assert.rejects(store.write("../x", ""), /valid document name/);
 });
+
+test("the library runs on any store: sample, commit, undo", async () => {
+  const { createLibrary } = await import("./library");
+  const library = createLibrary(new MemoryStore());
+  const before = (await library.readWorkspace("hermione"))!;
+  assert.ok(before.issues.length > 0);
+  const { key } = await library.commit("hermione", { type: "issue.create", fields: { summary: "From a browser" } });
+  const after = (await library.readWorkspace("hermione"))!;
+  assert.equal(after.issues.find((issue) => issue.key === key)!.summary, "From a browser");
+  assert.equal(await library.readRevision(), 1);
+  assert.equal(await library.stepHistory("hermione", "undo"), true);
+  assert.ok(!(await library.readWorkspace("hermione"))!.issues.some((issue) => issue.key === key));
+});

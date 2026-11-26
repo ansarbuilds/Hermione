@@ -1,0 +1,53 @@
+import { useRouterState } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { refreshData } from "../data";
+import { router } from "../router";
+
+// next/navigation for the Vite app, on TanStack Router.
+
+export function useRouter() {
+  return useMemo(
+    () => ({
+      push: (href: string, _options?: { scroll?: boolean }) => void router.history.push(href),
+      replace: (href: string, _options?: { scroll?: boolean }) => void router.history.replace(href),
+      back: () => router.history.back(),
+      forward: () => router.history.forward(),
+      refresh: () => refreshData(),
+      prefetch: () => {},
+    }),
+    [],
+  );
+}
+
+export function usePathname(): string {
+  return useRouterState({ select: (state) => state.location.pathname });
+}
+
+export function useSearchParams(): URLSearchParams {
+  const search = useRouterState({ select: (state) => state.location.searchStr });
+  return useMemo(() => new URLSearchParams(search), [search]);
+}
+
+export function useParams<T extends Record<string, string>>(): T {
+  const params = useRouterState<typeof router, Record<string, string>>({ select: (state) => (state.matches.at(-1)?.params ?? {}) as Record<string, string> });
+  return params as T;
+}
+
+class NavigationSignal extends Error {
+  constructor(readonly href: string | null) {
+    super(href ? "NEXT_REDIRECT" : "NEXT_HTTP_ERROR_FALLBACK;404");
+  }
+  get digest() {
+    return this.message;
+  }
+}
+
+/** Like Next's redirect: stop here and go to `href`. */
+export function redirect(href: string): never {
+  queueMicrotask(() => void router.history.push(href));
+  throw new NavigationSignal(href);
+}
+
+export function notFound(): never {
+  throw new NavigationSignal(null);
+}

@@ -75,3 +75,25 @@ opens on the first command, so it never competes with the bundled Node server,
 which still owns the folder until the single-page app (B8) replaces it.
 Attachments cross the bridge as number arrays for now; raw binary responses
 are a later speed-up.
+
+## The Vite app (in progress)
+
+`apps/app` is the single-page app (Vite, TanStack Router). It reuses apps/web
+without copies:
+
+- The data layer moved into the core: `createLibrary(store)` in
+  `packages/core/src/library.ts` does what `local-store.ts` did (reads,
+  upgrades, commits, undo, backups, settings) on any `Store`.
+  `apps/web/lib/local-store.ts` is now that library on a `FileStore`; the Vite
+  app uses it on the Rust store in Tauri, or IndexedDB in a browser.
+- Page bodies move into shared views (`apps/web/views/`), rendered by a thin
+  Next.js page or a TanStack route.
+- In the Vite build, `next/link`, `next/navigation` and `next/cache` become
+  small stand-ins (`apps/app/src/shims`), and `lib/local-store`, `lib/commit`
+  and `lib/workspace` become browser versions with the same exports. Server
+  actions that only call `commit()` run unchanged in the browser. Actions
+  that need Node (the model server, file dialogs, diagnostics) are stubs until
+  they move to Rust (B10).
+
+Ported so far: the shell (sidebar, palette, shortcuts, undo) and the board.
+Other routes show a short "not here yet" note.

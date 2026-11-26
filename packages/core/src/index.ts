@@ -8,3 +8,6 @@ export * from "./pages";
 export * from "./project";
 export * from "./records";
 export * from "./store";
+export * from "./undo-patch";
+export * from "./member";
+export * from "./library";

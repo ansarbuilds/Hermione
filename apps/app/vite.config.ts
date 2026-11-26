@@ -1,0 +1,94 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+// The Vite app reuses apps/web's components and actions unchanged. Next.js
+// modules are swapped for small stand-ins (src/shims), and the Node data
+// layer for the same library on browser storage (src/data.ts). Actions that
+// truly need Node (the model server, file dialogs, diagnostics) become stubs
+// that say so, until later B8 slices move them to Rust.
+
+const web = path.resolve(__dirname, "../web");
+const shims = path.resolve(__dirname, "src/shims");
+
+/** Modules from apps/web that only work in Node. Their exports become "not here yet" stubs. */
+const nodeOnly = [
+  "app/assistant-actions",
+  "app/desktop-actions",
+  "app/diagnostics-actions",
+  "app/plan-actions",
+  "app/palette-actions",
+  "lib/diagnostics",
+  "lib/models",
+  "lib/license",
+  "lib/manifest",
+];
+
+/** apps/web files replaced by Vite-app versions with the same exports, however they are imported. */
+const replaced: Record<string, string> = {
+  "lib/local-store.ts": path.resolve(__dirname, "src/data.ts"),
+  "lib/commit.ts": path.resolve(__dirname, "src/commit.ts"),
+  "lib/workspace.ts": path.join(shims, "workspace.ts"),
+};
+
+function swapWebModules(): Plugin {
+  const prefix = "\0node-only:";
+  return {
+    name: "hermione-swap-web-modules",
+    enforce: "pre",
+    async resolveId(id, importer, options) {
+      if (id.startsWith("\0") || !importer) return null;
+      const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
+      if (!resolved || !resolved.id.startsWith(`${web}/`)) return null;
+      const rel = path.relative(web, resolved.id.split("?")[0]!);
+      if (replaced[rel]) return replaced[rel];
+      if (nodeOnly.includes(rel.replace(/\.tsx?$/, ""))) return prefix + rel;
+      return null;
+    },
+    load(id) {
+      if (!id.startsWith(prefix)) return null;
+      const rel = id.slice(prefix.length);
+      const source = readFileSync(path.join(web, rel), "utf8");
+      const names = new Set<string>();
+      for (const match of source.matchAll(/^export (?:async )?(?:function|const|let|class) (\w+)/gm)) names.add(match[1]!);
+      const stubs = [...names].map(
+        (name) => `export async function ${name}() { return { ok: false, error: "This part of Hermione isn't in the new app yet." }; }`,
+      );
+      return `// Stub for ${rel}: needs Node, not available in the Vite app yet.\n${stubs.join("\n")}\n`;
+    },
+  };
+}
+
+/** The same before-first-paint script as apps/web/app/layout.tsx (theme, accent, density). */
+function bootScript(): Plugin {
+  return {
+    name: "hermione-boot-script",
+    async transformIndexHtml() {
+      const source = readFileSync(path.join(web, "lib/boot-script.ts"), "utf8");
+      // The module is plain string constants; evaluate them without importing Next-only code.
+      const body = source.replace(/export const bootScript = .*$/m, "").replace(/^const /gm, "var ");
+      const script = new Function(`${body}; return appearanceScript + transitionGuard;`)() as string;
+      return [{ tag: "script", children: script, injectTo: "head-prepend" }];
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [swapWebModules(), bootScript(), react()],
+  resolve: {
+    alias: [
+      { find: /^next\/link$/, replacement: path.join(shims, "link.tsx") },
+      { find: /^next\/navigation$/, replacement: path.join(shims, "navigation.ts") },
+      { find: /^next\/cache$/, replacement: path.join(shims, "cache.ts") },
+      { find: /^server-only$/, replacement: path.join(shims, "empty.ts") },
+      { find: /^node:crypto$/, replacement: path.join(shims, "crypto.ts") },
+      { find: /^@\//, replacement: `${web}/` },
+    ],
+  },
+  define: {
+    "process.env.HERMIONE_VERSION": JSON.stringify(null),
+  },
+  server: { fs: { allow: [path.resolve(__dirname, "../..")] } },
+  build: { outDir: "dist", sourcemap: true },
+});

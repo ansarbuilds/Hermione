@@ -1,0 +1,28 @@
+{
+  "name": "@hermione/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hermione as a static single-page app (Vite + TanStack Router). Runs in a browser on IndexedDB, or inside Tauri on the Rust store.",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5173",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@hermione/core": "workspace:*",
+    "@hermione/domain": "workspace:*",
+    "@tanstack/react-router": "^1.170.46",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.7",
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  }
+}
