@@ -94,3 +94,14 @@ test("a page starts from a template", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Decision: keep data local" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Consequences" })).toBeVisible();
 });
+
+test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
+  await page.goto(W);
+  await settle(page);
+  await page.keyboard.press("ControlOrMeta+j");
+  await page.getByLabel("Message the assistant").fill("create a bug: export button does nothing, high priority, for @noah");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".bubble.bot").last()).toContainText("Export button does nothing");
+  await page.getByRole("button", { name: /^Undo this/ }).click();
+  await expect(page.locator(".bubble.bot").last()).toContainText("Undone");
+});

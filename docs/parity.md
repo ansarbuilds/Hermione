@@ -72,6 +72,15 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 | Labels on pages | | planned |
 | Blogs | | planned |
 
+## Assistant
+
+| Capability | Hermione | Status |
+| --- | --- | --- |
+| Plain-English commands | ⌘J: built-in engine, offline | landed |
+| Your own model | Any OpenAI-compatible local server; training kit in `ml/` | landed |
+| Bundled on-device model | llama.cpp sidecar and GGUF download | planned |
+| Drafting pages, multi-step plans | | planned |
+
 ## Desktop
 
 | Capability | Hermione | Status |

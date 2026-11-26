@@ -1,0 +1,162 @@
+# Installing Hermione
+
+Hermione runs as a Mac app or in your browser from the source code. Your work is
+saved in a file on your own machine either way: no account, no server.
+
+- [Install the Mac app](#install-the-mac-app)
+- [First launch](#first-launch)
+- [Where your data lives](#where-your-data-lives)
+- [Update](#update) · [Uninstall](#uninstall)
+- [Run from source (browser)](#run-from-source)
+- [Build the Mac app yourself](#build-the-mac-app-yourself)
+- [Set up the AI assistant](#set-up-the-ai-assistant)
+- [Troubleshooting](#troubleshooting)
+
+## Install the Mac app
+
+Requirements: macOS 11 (Big Sur) or later, Apple Silicon (M1 or newer).
+
+1. Download `Hermione_<version>_aarch64.dmg` from the
+   [Releases page](https://github.com/ansarbuilds/Hermione/releases).
+2. Open the `.dmg` and drag **Hermione** into **Applications**.
+3. Eject the disk image.
+
+### Opening it the first time
+
+Until the app is signed with an Apple Developer ID, macOS blocks it the first
+time with "Hermione can't be opened because Apple cannot check it for malicious
+software". To open it anyway:
+
+1. In **Applications**, **right-click Hermione → Open**, then click **Open** in the dialog.
+2. If there's no Open button: go to **System Settings → Privacy & Security**,
+   scroll to the message about Hermione and click **Open Anyway**.
+
+You only do this once. (Signed builds skip this step; see
+[desktop-release.md](desktop-release.md).)
+
+## First launch
+
+Hermione asks four things the first time:
+
+1. **Your name and nickname.** Your name goes on what you create; the nickname is
+   your @mention.
+2. **What you do and what you'll use it for.** This shapes the suggestions you see.
+3. **Your look.** Light, dark, or match your Mac, and an accent colour.
+4. **Where to start.** Explore the sample project (a sprint in progress, a
+   backlog and a handbook, with you as the owner), or start a blank project.
+
+Change any of it later under **Settings → You** and **Appearance** at the bottom
+of the sidebar.
+
+## Where your data lives
+
+| Running as | Folder |
+| --- | --- |
+| Mac app | `~/Library/Application Support/com.ansarbuilds.hermione/` (or a folder you chose) |
+| From source | `apps/web/.hermione/` in the repository |
+
+Inside it:
+
+- `workspace.json` — all your projects, issues, sprints and pages
+- `backups/` — a copy from the first change of each day, kept for 14 days
+- `attachments/` — files attached to issues
+- `undo.json` — the last 30 changes per project, for ⌘Z
+
+**Back up or move:** Settings → Your data → *Export everything (JSON)*. In the
+Mac app you can also point Hermione at a folder in iCloud Drive or Dropbox to
+use the same workspace on several Macs (only open it on one at a time).
+
+**Restore:** Settings → Your data → Daily backups → Restore.
+
+**Start over:** quit Hermione and delete the folder, or use
+Settings → Your data → *Reset the sample workspace*.
+
+## Update
+
+Use **Hermione → Check for Updates…** in the menu bar. If there's a new version,
+download its `.dmg` and drag it into Applications, replacing the old app. Your
+data is untouched because it lives outside the app.
+
+## Uninstall
+
+1. Quit Hermione and drag it from Applications to the Bin.
+2. To remove your data too, delete
+   `~/Library/Application Support/com.ansarbuilds.hermione/`.
+
+## Run from source
+
+Requirements: [Node.js](https://nodejs.org) 20.9 or later and
+[pnpm](https://pnpm.io) (`npm install -g pnpm`).
+
+```bash
+git clone https://github.com/ansarbuilds/Hermione.git
+cd Hermione
+pnpm install
+pnpm dev
+```
+
+Open <http://localhost:3000>. The first visit asks who you are, then opens your
+workspace.
+
+Useful commands:
+
+```bash
+pnpm test         # unit tests
+pnpm typecheck
+pnpm e2e          # browser tests + accessibility scan (uses your installed Chrome; stop pnpm dev first)
+pnpm build        # production build of the web app
+```
+
+## Build the Mac app yourself
+
+Also needs [Rust](https://rustup.rs) (`curl https://sh.rustup.rs -sSf | sh`) and
+the Xcode command-line tools (`xcode-select --install`).
+
+```bash
+pnpm desktop        # run the desktop window against the dev server
+pnpm desktop:build  # make Hermione.app and the .dmg
+```
+
+The build downloads the official Node.js runtime once (checksum-verified) and
+bundles it, so the app runs on Macs without Node installed. Output:
+`apps/desktop/src-tauri/target/release/bundle/` (`macos/Hermione.app` and
+`dmg/Hermione_<version>_aarch64.dmg`).
+
+Signing, notarizing, publishing releases and Windows builds:
+[desktop-release.md](desktop-release.md).
+
+## Set up the AI assistant
+
+Press **⌘J** anywhere in a project and type what you want: "create a bug: export
+fails, high priority, for @priya", "plan the next sprint with 20 points", "make
+the text bigger". It works out of the box with the built-in engine.
+
+To add your own model for everything else, run a local model server and connect it:
+
+```bash
+brew install llama.cpp
+llama-server -m hermione-3b-Q4_K_M.gguf --jinja --port 8080
+```
+
+Then **Settings → Assistant → Your model**, address `http://127.0.0.1:8080`,
+**Test connection**, **Save**. Ollama works too (`http://127.0.0.1:11434`).
+Training your own model: [ai-assistant.md](ai-assistant.md).
+
+## Troubleshooting
+
+**The window says "The workspace did not start."** Another program may be using
+ports 47321–47339, or the data folder isn't writable. Quit and reopen; if it
+persists, check the folder's permissions.
+
+**"Hermione is damaged and can't be opened."** The download was quarantined.
+Run `xattr -dr com.apple.quarantine /Applications/Hermione.app` in Terminal,
+then open it again.
+
+**My changes from another window don't show.** They appear within a few seconds;
+switch back to the window to refresh immediately.
+
+**The assistant says it can't reach my model.** Check the server is running
+(`curl http://127.0.0.1:8080/v1/models`) and the address in Settings matches.
+
+**`pnpm dev` says the port is in use.** Something else is on 3000; stop it or run
+`pnpm --filter @hermione/web exec next dev --port 3001`.

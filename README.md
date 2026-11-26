@@ -11,6 +11,13 @@ The GitHub repository is private while this foundation is in progress: https://g
   <img src="docs/screenshots/board-dark.jpg" alt="The sprint board in dark mode" width="49%">
 </p>
 
+## Install
+
+- **Mac app:** download the `.dmg` from [Releases](https://github.com/ansarbuilds/Hermione/releases), drag Hermione into Applications, and right-click → **Open** the first time. Full steps: [docs/install.md](docs/install.md).
+- **From source:** `pnpm install && pnpm dev`, then open http://localhost:3000.
+
+New here? Read the [user guide](docs/user-guide.md).
+
 ## What you can use today
 
 **Planning.** A sprint board you can drag, reorder and drive from the keyboard, with filters, swimlanes, WIP limits, quick add and a side panel for any card. A ranked backlog. Sprints you plan, start and complete, with a burndown, velocity and a report for each one. A roadmap of epics you can drag on a timeline. Releases.
@@ -20,6 +27,8 @@ The GitHub repository is private while this foundation is in progress: https://g
 **Pages.** A handbook with templates, a Markdown editor with a toolbar and a `/` menu, tables and to-do lists, a table of contents, version history you can compare and restore, comments on selected text, icons and covers, and a tree you rearrange by dragging.
 
 **Getting around.** A Home page with your work, an Inbox, ⌘K to search every issue, page and comment, and keyboard shortcuts for everything (press `?`). Light, dark or follow-the-system, seven colours plus your own, and a compact density.
+
+**An assistant (⌘J).** Type what you want, like "create a bug for @priya due friday" or "plan the next sprint with 20 points", and Hermione does it, with Undo. It works offline and never touches the web; connect a model you trained to make it smarter ([docs/ai-assistant.md](docs/ai-assistant.md)).
 
 **Your data.** Several projects. Everything is saved in one file on your machine, with a daily backup, undo and redo (⌘Z), CSV import and export, and a full JSON export. Settings for the workflow, people, labels and fields.
 
@@ -66,6 +75,10 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `packages/db` | Schema left in the repo. The app does not use it. |
 | `docs/parity.md` | Capability list and what is still open |
 | `DESIGN.md` | Tokens, type, motion and components |
+| `docs/install.md` | Installing, data, updating, troubleshooting |
+| `docs/user-guide.md` | A tour of the app |
+| `docs/ai-assistant.md` | The assistant, training your own model, RunPod budget |
+| `ml/` | Dataset generator, fine-tuning, evaluation, GGUF export |
 | `docs/roadmap.md` | Build order |
 
 ## Checks
@@ -73,7 +86,7 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 ```bash
 pnpm test        # domain rules and web helpers
 pnpm typecheck
-pnpm e2e         # browser tests and an accessibility scan; uses your installed Chrome
+pnpm e2e         # browser tests and an accessibility scan; uses your installed Chrome (stop pnpm dev first)
 pnpm screenshots # refreshes the images in docs/screenshots
 ```
 
