@@ -46,6 +46,20 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
 
+  rust:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --manifest-path crates/hermione-store/Cargo.toml
+      - name: TypeScript bindings match the Rust commands
+        run: |
+          # The real Node and server are bundled only for releases; empty stand-ins let the crate build.
+          mkdir -p apps/desktop/src-tauri/resources/server apps/desktop/src-tauri/resources/llama
+          touch apps/desktop/src-tauri/resources/node apps/desktop/src-tauri/resources/node.exe
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml export_bindings
+          git diff --exit-code packages/core/src/stores/tauri-bindings.ts
+
   desktop:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.desktop
     needs: check

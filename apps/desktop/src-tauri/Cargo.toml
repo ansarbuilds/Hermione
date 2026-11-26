@@ -20,3 +20,8 @@ tauri = { version = "2", features = [] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
+hermione-store = { path = "../../../crates/hermione-store" }
+# Typed Rust <-> TypeScript commands. Still in release-candidate, so pinned exactly.
+specta = "=2.0.0-rc.28"
+specta-typescript = "0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["typescript"] }

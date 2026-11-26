@@ -16,6 +16,8 @@ use tauri::{
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
+mod store_commands;
+
 const PORTS: std::ops::Range<u16> = 47321..47340;
 const USER_AGENT: &str =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.2.0 Tauri";
@@ -44,7 +46,8 @@ const UPDATER_PUBKEY: Option<&str> = option_env!("HERMIONE_UPDATER_PUBKEY");
 const UPDATER_ENDPOINT: &str = "https://github.com/ansarbuilds/Hermione/releases/latest/download/latest.json";
 
 pub fn run() {
-    let mut builder = tauri::Builder::default();
+    let commands = store_commands::builder();
+    let mut builder = tauri::Builder::default().invoke_handler(commands.invoke_handler());
     if let Some(key) = UPDATER_PUBKEY.filter(|key| !key.trim().is_empty()) {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key.trim()).build());
     }
@@ -52,6 +55,7 @@ pub fn run() {
         .manage(ServerProcess(Mutex::new(None)))
         .manage(ServerPort(Mutex::new(None)))
         .manage(Notified(Mutex::new(HashSet::new())))
+        .manage(store_commands::DataStore::default())
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -405,7 +409,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 // ------------------------------------------------------------------ server
 
 /// Where the workspace file lives: the app's data folder, unless the person picked another.
-fn data_dir(app: &AppHandle) -> Option<PathBuf> {
+pub(crate) fn data_dir(app: &AppHandle) -> Option<PathBuf> {
     let base = app.path().app_data_dir().ok()?;
     let chosen = std::fs::read_to_string(base.join("location.json"))
         .ok()

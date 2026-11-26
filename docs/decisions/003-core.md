@@ -58,5 +58,20 @@ first time v3 is saved.
 `packages/core/src/store.ts` defines a `Store`: named text documents plus
 binary attachments. Adapters: `FileStore` (Node, `apps/web/lib/file-store.ts`,
 writes a temp file, fsyncs, then renames), `MemoryStore` (tests),
-`BrowserStore` (IndexedDB) and `TauriStore` (forwards to Rust commands that
-B6 adds). `apps/web/lib/local-store.ts` only talks to a `Store`.
+`BrowserStore` (IndexedDB) and `TauriStore` (forwards to Rust commands). `apps/web/lib/local-store.ts` only talks to a `Store`.
+
+## Rust storage (done)
+
+`crates/hermione-store` implements the same `Store` contract in Rust with
+only the standard library: temporary file, `sync_all`, rename, then a sync of
+the folder; a daily copy of `workspace` in `backups/` (14 kept); and a lock on
+`.lock` so only one process writes. Undo stays a document written by the
+TypeScript core, so undo behaves the same everywhere.
+
+`apps/desktop/src-tauri/src/store_commands.rs` exposes it as Tauri commands.
+tauri-specta generates `packages/core/src/stores/tauri-bindings.ts`
+(`cargo test export_bindings`); CI fails if the file is out of date. The store
+opens on the first command, so it never competes with the bundled Node server,
+which still owns the folder until the single-page app (B8) replaces it.
+Attachments cross the bridge as number arrays for now; raw binary responses
+are a later speed-up.

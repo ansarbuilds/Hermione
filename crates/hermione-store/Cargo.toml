@@ -1,0 +1,10 @@
+[package]
+name = "hermione-store"
+version = "0.1.0"
+description = "Where Hermione keeps its data: safe, atomic saves in one folder."
+authors = ["Mohamed Ansar"]
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.89"
+
+[dependencies]

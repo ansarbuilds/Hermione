@@ -41,15 +41,30 @@ test("the memory store keeps documents and blobs, and refuses odd names", async 
 });
 
 test("the Tauri store forwards calls to the Rust commands", async () => {
-  const calls: [string, unknown][] = [];
-  const store = new TauriStore(async <T,>(command: string, args?: Record<string, unknown>) => {
-    calls.push([command, args]);
-    return (command === "store_read_blob" ? [7, 8] : null) as T;
+  const calls: unknown[][] = [];
+  const fake = (name: string, answer: unknown = null) => async (...args: unknown[]) => {
+    calls.push([name, ...args]);
+    return answer as never;
+  };
+  const store = new TauriStore({
+    storeRead: fake("read", "{}"),
+    storeWrite: fake("write"),
+    storeRemove: fake("remove"),
+    storeList: fake("list", []),
+    storeSize: fake("size", 2),
+    storeReadBlob: fake("readBlob", [7, 8]),
+    storeWriteBlob: fake("writeBlob"),
+    storeRemoveBlob: fake("removeBlob"),
   });
   await store.write("workspace", "{}");
+  assert.equal(await store.read("workspace"), "{}");
   assert.deepEqual([...(await store.readBlob("a"))!], [7, 8]);
+  await store.writeBlob("a", new Uint8Array([1]));
   assert.deepEqual(calls, [
-    ["store_write", { name: "workspace", text: "{}" }],
-    ["store_read_blob", { id: "a" }],
+    ["write", "workspace", "{}"],
+    ["read", "workspace"],
+    ["readBlob", "a"],
+    ["writeBlob", "a", [1]],
   ]);
+  await assert.rejects(store.write("../x", ""), /valid document name/);
 });
