@@ -314,6 +314,10 @@ const settingsRoute = createRoute({
     const data: SettingsData = { dataDir: desktop ? await tauriCommands.dataFolder().catch(() => "") : "", desktop, version: null, llama: null };
     if (deps.section === "you") data.profile = await readProfile();
     if (deps.section === "plan" || deps.section === "assistant") data.plan = await planStatus();
+    if (deps.section === "about" && desktop) {
+      const system = await tauriCommands.systemInfo();
+      Object.assign(data, { version: system.version, llama: system.runtimeVersion ?? null });
+    }
     if (deps.section === "assistant") data.assistant = { config: await readAssistantConfig(), models: await modelsView() };
     if (deps.section === "data") data.backups = await listBackups();
     return data;

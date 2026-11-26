@@ -113,12 +113,14 @@ Also needs [Rust](https://rustup.rs) (`curl https://sh.rustup.rs -sSf | sh`) and
 the Xcode command-line tools (`xcode-select --install`).
 
 ```bash
-pnpm desktop        # run the desktop window against the dev server
+pnpm desktop        # the desktop window on the app's dev server (apps/app, port 5173)
 pnpm desktop:build  # make Hermione.app and the .dmg
 ```
 
-The build downloads the official Node.js runtime once (checksum-verified) and
-bundles it, so the app runs on Macs without Node installed. Output:
+The app is the single-page app in `apps/app`, bundled inside; your data is
+saved by Rust, so nothing else runs in the background. The build downloads
+llama.cpp's `llama-server` once (checksum-verified) for Hermione AI; set
+`HERMIONE_SKIP_LLAMA=1` to build without it. Output:
 `apps/desktop/src-tauri/target/release/bundle/` (`macos/Hermione.app` and
 `dmg/Hermione_<version>_aarch64.dmg`).
 

@@ -6,9 +6,9 @@ const repo = "https://github.com/ansarbuilds/Hermione";
 /** Open-source software inside Hermione, with the licences their terms ask us to show. */
 const credits: { name: string; what: string; license: string; url: string }[] = [
   { name: "Tauri", what: "The Mac window and menus", license: "MIT or Apache-2.0", url: "https://tauri.app" },
-  { name: "Next.js", what: "The app framework", license: "MIT", url: "https://nextjs.org" },
   { name: "React", what: "The interface", license: "MIT", url: "https://react.dev" },
-  { name: "Node.js", what: "Runs the app's server inside the Mac app", license: "MIT", url: "https://nodejs.org" },
+  { name: "TanStack Router", what: "Moving between pages", license: "MIT", url: "https://tanstack.com/router" },
+  { name: "Vite", what: "Builds the app", license: "MIT", url: "https://vite.dev" },
   { name: "llama.cpp", what: "Runs Hermione AI on your Mac", license: "MIT", url: "https://github.com/ggml-org/llama.cpp" },
   { name: "Qwen3.5 and Qwen3", what: "The base models Hermione AI is trained from", license: "Apache-2.0", url: "https://huggingface.co/Qwen" },
   { name: "Inter", what: "Typeface", license: "SIL Open Font License 1.1", url: "https://rsms.me/inter" },

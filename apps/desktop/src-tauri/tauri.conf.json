@@ -4,26 +4,23 @@
   "version": "0.2.0",
   "identifier": "com.ansarbuilds.hermione",
   "build": {
-    "beforeDevCommand": "sh scripts/dev-web.sh",
-    "devUrl": "http://localhost:3000",
-    "beforeBuildCommand": "node scripts/stage-server.mjs",
-    "frontendDist": "../frontend"
+    "beforeDevCommand": "pnpm --filter @hermione/app dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "node scripts/stage-llama.mjs && pnpm --filter @hermione/app build",
+    "frontendDist": "../../app/dist"
   },
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self' http://127.0.0.1:*; script-src 'self' 'unsafe-inline' http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; base-uri 'self'",
-      "devCsp": "default-src 'self' http://127.0.0.1:* http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:* http://localhost:*; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:* http://localhost:*; font-src 'self' data:; object-src 'none'; base-uri 'self'"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'",
+      "devCsp": "default-src 'self' http://localhost:5173; script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173; connect-src 'self' ipc: http://ipc.localhost http://localhost:5173 ws://localhost:5173; style-src 'self' 'unsafe-inline' http://localhost:5173; img-src 'self' data: blob: http://localhost:5173; font-src 'self' data: http://localhost:5173; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "resources": {
-      "resources/server/": "server/",
-      "resources/llama/": "llama/",
-      "resources/node": "node",
-      "resources/node.exe": "node.exe"
+      "resources/llama/": "llama/"
     },
     "icon": [
       "icons/32x32.png",

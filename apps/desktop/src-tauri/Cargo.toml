@@ -10,12 +10,6 @@ edition = "2021"
 name = "hermione_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
-[features]
-# Open the new single-page app (apps/app) on the Rust store instead of starting
-# the bundled Node server. Used by `pnpm dev:spa` and `pnpm build:spa` until the
-# Node-only features move over (docs/plan.md, B10 to B12).
-spa = []
-
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

@@ -8,9 +8,7 @@
     "dev": "tauri dev",
     "prebuild": "node scripts/ensure-resources.mjs",
     "build": "tauri build",
-    "icon": "node scripts/icon.mjs && tauri icon icon-source.png",
-    "dev:spa": "tauri dev --features spa --config src-tauri/tauri.spa.conf.json",
-    "build:spa": "tauri build --features spa --config src-tauri/tauri.spa.conf.json"
+    "icon": "node scripts/icon.mjs && tauri icon icon-source.png"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.1.0"

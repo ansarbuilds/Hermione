@@ -106,6 +106,9 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::desktop_commands::data_folder,
         crate::desktop_commands::data_folder_move,
         crate::desktop_commands::data_folder_default,
+        crate::desktop_commands::log_append,
+        crate::desktop_commands::log_recent,
+        crate::desktop_commands::system_info,
     ]
 }
 

@@ -3,6 +3,7 @@
 //! versions with GitHub, and keeping the data in another folder.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -221,6 +222,136 @@ fn write_location(app: &AppHandle, value: &serde_json::Value) -> Result<(), Stri
     std::fs::write(base.join("location.json"), value.to_string()).map_err(|error| format!("Couldn't save the folder choice: {error}"))
 }
 
+// ---------------------------------------------------------------- diagnostics
+
+/// Hermione's own log: errors and a few lifecycle events, never project content.
+fn log_file(app: &AppHandle) -> Option<PathBuf> {
+    crate::data_dir(app).map(|dir| dir.join("logs").join("hermione.log"))
+}
+
+const LOG_LIMIT: u64 = 512 * 1024;
+
+/// Replace the home folder and licence keys, so logs are safe to share.
+fn scrub(app: &AppHandle, text: &str) -> String {
+    let home = app.path().home_dir().map(|home| home.to_string_lossy().into_owned()).unwrap_or_default();
+    scrub_text(text, &home)
+}
+
+fn scrub_text(text: &str, home: &str) -> String {
+    let text = if home.is_empty() { text.to_string() } else { text.replace(home, "~") };
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(start) = rest.find("HERMIONE-") {
+        out.push_str(&rest[..start]);
+        let key = &rest[start..];
+        let end = key.find(|c: char| c.is_whitespace() || c == '"' || c == '\'').unwrap_or(key.len());
+        out.push_str(if key[..end].contains('.') { "HERMIONE-…" } else { &key[..end] });
+        rest = &key[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Add a line to the log, keeping it under 512 KB.
+#[tauri::command]
+#[specta::specta]
+pub fn log_append(app: AppHandle, level: String, place: String, message: String) {
+    let Some(file) = log_file(&app) else { return };
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let level = if level == "error" { "ERROR" } else { "INFO" };
+    let message: String = scrub(&app, &message).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(600).collect();
+    let now = time_now();
+    let line = format!("{now} {level} [{}] {message}\n", place.chars().take(60).collect::<String>());
+    use std::io::Write;
+    if let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = out.write_all(line.as_bytes());
+    }
+    if std::fs::metadata(&file).map(|meta| meta.len() > LOG_LIMIT).unwrap_or(false) {
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            let keep = &text[text.len() - (LOG_LIMIT as usize / 2).min(text.len())..];
+            let keep = keep.split_once('\n').map_or(keep, |(_, rest)| rest);
+            let _ = std::fs::write(&file, keep);
+        }
+    }
+}
+
+/// The last lines of the log.
+#[tauri::command]
+#[specta::specta]
+pub fn log_recent(app: AppHandle, lines: u32) -> Vec<String> {
+    let Some(text) = log_file(&app).and_then(|file| std::fs::read_to_string(file).ok()) else { return Vec::new() };
+    let all: Vec<&str> = text.lines().filter(|line| !line.is_empty()).collect();
+    all[all.len().saturating_sub(lines as usize)..].iter().map(|line| line.to_string()).collect()
+}
+
+/// UTC time as 2026-11-26T09:30:00Z, without a date library.
+fn time_now() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let (days, rest) = (secs / 86_400, secs % 86_400);
+    // Days to a civil date (Howard Hinnant's algorithm).
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", rest / 3600, rest % 3600 / 60, rest % 60)
+}
+
+/// The machine, for the diagnostics report. No names, paths outside the home folder are kept.
+#[derive(Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemInfo {
+    pub version: String,
+    pub system: String,
+    pub data_folder: String,
+    pub free_disk: String,
+    pub runtime: String,
+    /// The bundled llama.cpp release, when there is one.
+    pub runtime_version: Option<String>,
+}
+
+fn command_text(program: &str, args: &[&str]) -> Option<String> {
+    let out = Command::new(program).args(args).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn system_info(app: AppHandle) -> SystemInfo {
+    let os = if cfg!(target_os = "macos") {
+        format!("macOS {}", command_text("/usr/bin/sw_vers", &["-productVersion"]).unwrap_or_else(|| "unknown".into()))
+    } else {
+        std::env::consts::OS.to_string()
+    };
+    let cpu = command_text("/usr/sbin/sysctl", &["-n", "machdep.cpu.brand_string"]).unwrap_or_else(|| "unknown CPU".into());
+    let memory = crate::models::memory_gb().map_or("unknown memory".into(), |gb| format!("{} GB memory", gb.round()));
+    let folder = crate::data_dir(&app).unwrap_or_default();
+    SystemInfo {
+        version: app.package_info().version.to_string(),
+        system: format!("{os} {}, {cpu}, {memory}", std::env::consts::ARCH),
+        data_folder: scrub(&app, &folder.to_string_lossy()),
+        free_disk: crate::models::free_disk_gb(&folder).map_or("unknown".into(), |gb| format!("{gb} GB")),
+        runtime: match crate::models::find_runtime(&app) {
+            Some((_, source)) => serde_json::to_value(source).ok().and_then(|value| value.as_str().map(str::to_string)).unwrap_or_default(),
+            None => "not found".into(),
+        },
+        runtime_version: app
+            .path()
+            .resource_dir()
+            .ok()
+            .and_then(|dir| std::fs::read_to_string(dir.join("llama").join("VERSION")).ok())
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -241,6 +372,19 @@ mod tests {
         assert_eq!(free_path(&dir, "a.csv"), dir.join("a 2.csv"));
         assert_eq!(free_path(&dir, "b.csv"), dir.join("b.csv"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn logs_hide_home_and_licence_keys() {
+        let line = scrub_text("saved /Users/ada/x.json with HERMIONE-abc.def and HERMIONE-AI", "/Users/ada");
+        assert_eq!(line, "saved ~/x.json with HERMIONE-… and HERMIONE-AI");
+    }
+
+    #[test]
+    fn log_times_are_utc_dates() {
+        let now = time_now();
+        assert_eq!(now.len(), 20, "{now}");
+        assert!(now.starts_with("20") && now.ends_with('Z'), "{now}");
     }
 
     #[test]

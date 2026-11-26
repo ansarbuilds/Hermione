@@ -18,9 +18,9 @@ export APPLE_TEAM_ID="TEAMID"
 pnpm desktop:build
 ```
 
-The build script signs the bundled Node with the hardened runtime and
-`src-tauri/Entitlements.plist` (V8 needs JIT). Tauri signs the app, submits it
-for notarization and staples the ticket when these variables are set.
+The build script signs the bundled `llama-server` and its libraries. Tauri
+signs the app with `src-tauri/Entitlements.plist`, submits it for notarization
+and staples the ticket when these variables are set.
 
 ## 2. Updates
 
@@ -68,5 +68,5 @@ fall back to comparing versions with the latest GitHub release and linking to it
 ## 3. Windows
 
 Build on Windows (or in CI on `windows-latest`): `pnpm install` then
-`pnpm desktop:build` makes an `.msi` and an `.exe` installer. The build bundles
-the Node that runs the build, so use the official Node installer there.
+`pnpm desktop:build` makes an `.msi` and an `.exe` installer. Hermione AI's
+bundled runtime is Mac-only for now; on Windows it uses a model server you run.

@@ -1,11 +1,7 @@
 use std::collections::HashSet;
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Mutex;
-use std::thread;
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::menu::{AboutMetadata, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
@@ -20,12 +16,9 @@ mod models;
 mod net_commands;
 mod store_commands;
 
-const PORTS: std::ops::Range<u16> = 47321..47340;
 const USER_AGENT: &str =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.2.0 Tauri";
 
-struct ServerProcess(Mutex<Option<Child>>);
-struct ServerPort(Mutex<Option<u16>>);
 pub(crate) struct Notified(pub(crate) Mutex<HashSet<String>>);
 
 #[derive(Serialize, Deserialize, Default, Clone, Copy)]
@@ -54,8 +47,6 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key.trim()).build());
     }
     builder
-        .manage(ServerProcess(Mutex::new(None)))
-        .manage(ServerPort(Mutex::new(None)))
         .manage(Notified(Mutex::new(HashSet::new())))
         .manage(store_commands::DataStore::default())
         .manage(models::Models::default())
@@ -77,12 +68,6 @@ pub fn run() {
             build_menu(&handle)?;
             let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
             let _ = app.global_shortcut().register(quick);
-            // In development the dev server is already running; the new app
-            // needs no server at all.
-            if cfg!(debug_assertions) || cfg!(feature = "spa") {
-                return Ok(());
-            }
-            thread::spawn(move || open_workspace(handle));
             Ok(())
         })
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
@@ -95,11 +80,6 @@ pub fn run() {
             if matches!(event, RunEvent::Exit) {
                 if let Some(models) = app.try_state::<models::Models>() {
                     models.stop();
-                }
-                if let Some(server) = app.try_state::<ServerProcess>() {
-                    if let Some(child) = server.0.lock().ok().and_then(|mut slot| slot.take()) {
-                        let _ = kill_child(child);
-                    }
                 }
             }
         });
@@ -152,23 +132,19 @@ fn allow_navigation(url: &Url) -> bool {
     }
 }
 
-fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
-    // In development the web app runs on its own dev server; in a build the
-    // splash page shows until the bundled server is ready. The new app (the
-    // `spa` feature) is bundled itself, so it opens straight away; any path
-    // without a file falls back to its index.html, and its router opens /app.
-    let start = if cfg!(feature = "spa") {
-        if cfg!(debug_assertions) {
-            WebviewUrl::External("http://localhost:5173/app".parse().expect("valid dev URL"))
-        } else {
-            WebviewUrl::App("app".into())
-        }
-    } else if cfg!(debug_assertions) {
-        WebviewUrl::External("http://localhost:3000/app".parse().expect("valid dev URL"))
+/// A page of the app (apps/app). It is bundled inside, so it opens straight
+/// away; any path without a file falls back to its index.html, and its router
+/// takes over. In development the Vite dev server serves it.
+fn page(path: &str) -> WebviewUrl {
+    if cfg!(debug_assertions) {
+        WebviewUrl::External(format!("http://localhost:5173/{path}").parse().expect("valid dev URL"))
     } else {
-        WebviewUrl::App("index.html".into())
-    };
-    let mut builder = WebviewWindowBuilder::new(app, "main", start)
+        WebviewUrl::App(path.into())
+    }
+}
+
+fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
+    let mut builder = WebviewWindowBuilder::new(app, "main", page("app"))
         .title("Hermione")
         .inner_size(1280.0, 840.0)
         .min_inner_size(960.0, 640.0)
@@ -229,20 +205,8 @@ fn open_capture(app: &AppHandle) {
         let _ = existing.set_focus();
         return;
     }
-    // The new app (the `spa` feature) has its own /capture page; the Node app serves one.
-    let start = if cfg!(feature = "spa") {
-        if cfg!(debug_assertions) {
-            WebviewUrl::External("http://localhost:5173/capture".parse().expect("valid dev URL"))
-        } else {
-            WebviewUrl::App("capture".into())
-        }
-    } else {
-        let Some(port) = app.state::<ServerPort>().0.lock().ok().and_then(|slot| *slot) else { return };
-        let Ok(url) = format!("http://127.0.0.1:{port}/capture").parse::<Url>() else { return };
-        WebviewUrl::External(url)
-    };
     let handle = app.clone();
-    let built = WebviewWindowBuilder::new(app, "capture", start)
+    let built = WebviewWindowBuilder::new(app, "capture", page("capture"))
         .title("Quick capture")
         .inner_size(520.0, 300.0)
         .resizable(false)
@@ -387,13 +351,11 @@ fn check_for_updates(app: AppHandle) {
     });
 }
 
-/// Stop the server cleanly, then start the new version.
+/// Stop the model server, then start the new version.
 fn restart(app: &AppHandle) {
     save_state(app);
-    if let Some(server) = app.try_state::<ServerProcess>() {
-        if let Some(child) = server.0.lock().ok().and_then(|mut slot| slot.take()) {
-            let _ = kill_child(child);
-        }
+    if let Some(models) = app.try_state::<models::Models>() {
+        models.stop();
     }
     app.restart();
 }
@@ -432,7 +394,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
-// ------------------------------------------------------------------ server
+// ------------------------------------------------------------------ data
 
 /// Where the workspace file lives: the app's data folder, unless the person picked another.
 pub(crate) fn data_dir(app: &AppHandle) -> Option<PathBuf> {
@@ -445,123 +407,12 @@ pub(crate) fn data_dir(app: &AppHandle) -> Option<PathBuf> {
     Some(chosen.unwrap_or(base))
 }
 
-fn open_workspace(app: AppHandle) {
-    let resource_dir = match app.path().resource_dir() {
-        Ok(dir) => dir,
-        Err(error) => return show_error(&app, &format!("Could not find the app resources. {error}")),
-    };
-    let Some(server_js) = find_server(&resource_dir) else {
-        return show_error(&app, "The workspace server is not inside this app.");
-    };
-    let Some(port) = PORTS.into_iter().find(|port| port_is_free(*port)) else {
-        return show_error(&app, "Every local port Hermione tried was already in use.");
-    };
-
-    let node = node_binary(&resource_dir);
-    let config_dir = app.path().app_data_dir().unwrap_or_else(|_| PathBuf::from(".").join("hermione-data"));
-    let data = data_dir(&app).unwrap_or_else(|| config_dir.clone());
-    let _ = std::fs::create_dir_all(&data);
-
-    let mut command = Command::new(&node);
-    command
-        .arg(&server_js)
-        .current_dir(server_js.parent().unwrap_or(Path::new(".")))
-        .env("PORT", port.to_string())
-        .env("HOSTNAME", "127.0.0.1")
-        .env("NODE_ENV", "production")
-        .env("HERMIONE_HOME", &data)
-        .env("HERMIONE_CONFIG_DIR", &config_dir)
-        .env("HERMIONE_VERSION", app.package_info().version.to_string())
-        .env("HERMIONE_RESOURCES", &resource_dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-
-    // Its own process group, so quitting also stops anything the server
-    // started (the llama-server behind Hermione AI).
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => {
-            return show_error(&app, &format!("Could not start the workspace (looked for {}). {error}", node.display()))
-        }
-    };
-
-    if !wait_until_ready(port, &mut child) {
-        let mut detail = String::new();
-        if let Some(stderr) = child.stderr.as_mut() {
-            let _ = stderr.read_to_string(&mut detail);
-        }
-        let _ = child.kill();
-        let extra = if detail.trim().is_empty() { String::new() } else { format!(" {detail}") };
-        return show_error(&app, &format!("The workspace did not start.{extra}"));
-    }
-
-    if let Ok(mut slot) = app.state::<ServerProcess>().0.lock() {
-        *slot = Some(child);
-    }
-    if let Ok(mut slot) = app.state::<ServerPort>().0.lock() {
-        *slot = Some(port);
-    }
-
-    let url: Url = format!("http://127.0.0.1:{port}/app").parse().unwrap();
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.navigate(url);
-    }
-
-    // Remind about work due today, once per issue per day, checking hourly.
-    let handle = app.clone();
-    thread::spawn(move || loop {
-        thread::sleep(Duration::from_secs(20));
-        notify_due(&handle, port);
-        thread::sleep(Duration::from_secs(60 * 60));
-    });
-}
-
-fn notify_due(app: &AppHandle, port: u16) {
-    let Some(body) = http_get(port, "/api/due") else { return };
-    let Ok(items) = serde_json::from_str::<Vec<desktop_commands::DueItem>>(&body) else { return };
-    desktop_commands::show_due(app, items);
-}
-
 /// Today's date as days since 1970, enough to reset reminders daily.
 fn chrono_day() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() / 86_400)
         .unwrap_or(0)
-}
-
-fn http_get(port: u16, path: &str) -> Option<String> {
-    let mut stream = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port)), Duration::from_secs(2)).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(10))).ok()?;
-    write!(stream, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").ok()?;
-    let mut response = String::new();
-    stream.read_to_string(&mut response).ok()?;
-    let (head, body) = response.split_once("\r\n\r\n")?;
-    if !head.starts_with("HTTP/1.1 200") {
-        return None;
-    }
-    // Next may answer with chunked encoding; join the chunks.
-    if head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
-        let mut out = String::new();
-        let mut rest = body;
-        while let Some((size, after)) = rest.split_once("\r\n") {
-            let n = usize::from_str_radix(size.trim(), 16).ok()?;
-            if n == 0 {
-                break;
-            }
-            out.push_str(after.get(..n)?);
-            rest = after.get(n + 2..)?;
-        }
-        return Some(out);
-    }
-    Some(body.to_string())
 }
 
 /// Open a URL or folder with the system's default app.
@@ -572,58 +423,4 @@ fn open_external(target: &str) {
     let _ = Command::new("cmd").args(["/C", "start", "", target]).status();
     #[cfg(all(unix, not(target_os = "macos")))]
     let _ = Command::new("xdg-open").arg(target).status();
-}
-
-fn find_server(resource_dir: &Path) -> Option<PathBuf> {
-    let root = resource_dir.join("server");
-    [root.join("apps/web/server.js"), root.join("server.js")]
-        .into_iter()
-        .find(|path| path.exists())
-}
-
-fn node_binary(resource_dir: &Path) -> PathBuf {
-    let name = if cfg!(windows) { "node.exe" } else { "node" };
-    let bundled = resource_dir.join(name);
-    if bundled.exists() { bundled } else { PathBuf::from(name) }
-}
-
-fn port_is_free(port: u16) -> bool {
-    std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
-}
-
-fn wait_until_ready(port: u16, child: &mut Child) -> bool {
-    let address = SocketAddr::from(([127, 0, 0, 1], port));
-    for _ in 0..80 {
-        if child.try_wait().ok().flatten().is_some() {
-            return false;
-        }
-        if let Ok(mut stream) = TcpStream::connect_timeout(&address, Duration::from_millis(200)) {
-            let _ = stream.write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
-            let mut buf = [0; 16];
-            if stream.read(&mut buf).ok().unwrap_or(0) > 0 {
-                return true;
-            }
-        }
-        thread::sleep(Duration::from_millis(250));
-    }
-    false
-}
-
-fn show_error(app: &AppHandle, message: &str) {
-    let script = format!(
-        "const node = document.getElementById('status'); if (node) node.textContent = {};",
-        serde_json::to_string(message).unwrap_or_else(|_| "\"Hermione could not start.\"".into())
-    );
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.eval(&script);
-    }
-}
-
-fn kill_child(mut child: Child) -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        // Negative pid: the whole group (Node and its children).
-        let _ = Command::new("kill").args(["-TERM", "--", &format!("-{}", child.id())]).status();
-    }
-    child.kill()
 }

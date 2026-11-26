@@ -55,13 +55,10 @@ jobs:
       - run: cargo test --manifest-path crates/hermione-store/Cargo.toml
       - name: TypeScript bindings match the Rust commands
         run: |
-          # The real Node and server are bundled only for releases; empty stand-ins let the crate build.
-          mkdir -p apps/desktop/src-tauri/resources/server apps/desktop/src-tauri/resources/llama
-          touch apps/desktop/src-tauri/resources/node apps/desktop/src-tauri/resources/node.exe
-          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml export_bindings
+          # The llama.cpp runtime and the built app are added only for releases; stand-ins let the crate build.
+          node apps/desktop/scripts/ensure-resources.mjs
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
           git diff --exit-code packages/core/src/stores/tauri-bindings.ts
-      - name: The desktop app builds on the new single-page app too
-        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --features spa
 
   desktop:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.desktop

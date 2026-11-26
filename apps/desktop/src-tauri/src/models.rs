@@ -216,7 +216,7 @@ fn models_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Total memory in GB (macOS; elsewhere unknown, so every model "fits").
-fn memory_gb() -> Option<f64> {
+pub(crate) fn memory_gb() -> Option<f64> {
     if !cfg!(target_os = "macos") {
         return None;
     }
@@ -226,7 +226,7 @@ fn memory_gb() -> Option<f64> {
 }
 
 /// Free space where the models go, in GB, one decimal.
-fn free_disk_gb(dir: &Path) -> Option<f64> {
+pub(crate) fn free_disk_gb(dir: &Path) -> Option<f64> {
     let out = Command::new("df").arg("-k").arg(dir).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let available: f64 = text.lines().nth(1)?.split_whitespace().nth(3)?.parse().ok()?;
@@ -238,7 +238,7 @@ fn fits(model: &ModelInfo, memory: Option<f64>) -> bool {
 }
 
 /// llama-server from a setting, the app bundle, or Homebrew.
-fn find_runtime(app: &AppHandle) -> Option<(PathBuf, RuntimeSource)> {
+pub(crate) fn find_runtime(app: &AppHandle) -> Option<(PathBuf, RuntimeSource)> {
     let mut candidates: Vec<(PathBuf, RuntimeSource)> = Vec::new();
     if let Ok(custom) = std::env::var("HERMIONE_LLAMA_SERVER") {
         candidates.push((PathBuf::from(custom), RuntimeSource::Custom));

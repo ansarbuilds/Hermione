@@ -13,10 +13,7 @@ const web = path.resolve(__dirname, "../web");
 const shims = path.resolve(__dirname, "src/shims");
 
 /** Modules from apps/web that only work in Node. Their exports become "not here yet" stubs. */
-const nodeOnly = [
-  "app/diagnostics-actions",
-  "lib/diagnostics",
-];
+const nodeOnly: string[] = [];
 
 /** apps/web files replaced by Vite-app versions with the same exports, however they are imported. */
 const replaced: Record<string, string> = {
@@ -31,6 +28,8 @@ const replaced: Record<string, string> = {
   "app/palette-actions.ts": path.join(shims, "palette-actions.ts"),
   "components/file-links.tsx": path.join(shims, "file-links.tsx"),
   "lib/update-check.ts": path.join(shims, "update-check.ts"),
+  "lib/diagnostics.ts": path.join(shims, "diagnostics.ts"),
+  "app/diagnostics-actions.ts": path.join(shims, "diagnostics-actions.ts"),
 };
 
 function swapWebModules(): Plugin {

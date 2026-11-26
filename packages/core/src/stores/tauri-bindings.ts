@@ -60,6 +60,11 @@ export const commands = {
 	dataFolderMove: (target: string, options?: InvokeOptions) => __TAURI_INVOKE<MovedFolder>("data_folder_move", { target }, options),
 	/**  Go back to the standard folder from the next launch. */
 	dataFolderDefault: (options?: InvokeOptions) => __TAURI_INVOKE<null>("data_folder_default", undefined, options),
+	/**  Add a line to the log, keeping it under 512 KB. */
+	logAppend: (level: string, place: string, message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_append", { level, place, message }, options),
+	/**  The last lines of the log. */
+	logRecent: (lines: number, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("log_recent", { lines }, options),
+	systemInfo: (options?: InvokeOptions) => __TAURI_INVOKE<SystemInfo_Serialize>("system_info", undefined, options),
 };
 
 /* Types */
@@ -201,6 +206,31 @@ export type ServerView_Serialize = {
 	modelId: string | null,
 	memoryMb: number | null,
 	error?: string,
+};
+
+/**  The machine, for the diagnostics report. No names, paths outside the home folder are kept. */
+export type SystemInfo = SystemInfo_Serialize | SystemInfo_Deserialize;
+
+/**  The machine, for the diagnostics report. No names, paths outside the home folder are kept. */
+export type SystemInfo_Deserialize = {
+	version: string,
+	system: string,
+	dataFolder: string,
+	freeDisk: string,
+	runtime: string,
+	/**  The bundled llama.cpp release, when there is one. */
+	runtimeVersion?: string | null,
+};
+
+/**  The machine, for the diagnostics report. No names, paths outside the home folder are kept. */
+export type SystemInfo_Serialize = {
+	version: string,
+	system: string,
+	dataFolder: string,
+	freeDisk: string,
+	runtime: string,
+	/**  The bundled llama.cpp release, when there is one. */
+	runtimeVersion: string | null,
 };
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;

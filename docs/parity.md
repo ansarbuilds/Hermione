@@ -96,7 +96,7 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 
 | Capability | Hermione | Status |
 | --- | --- | --- |
-| Runs offline as a Mac app | Bundles its own Node; data in the app's folder or one you pick | landed |
+| Runs offline as a Mac app | A 16 MB app with no server inside; data in the app's folder or one you pick | landed |
 | Native menus and shortcuts | File, Edit, View, Window, Help | landed |
 | Quick capture | Shift-Cmd-Space from anywhere | landed |
 | Reminders | macOS notifications for work due today or late | landed |
