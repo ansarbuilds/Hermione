@@ -1,0 +1,5 @@
+# Training (on a RunPod GPU pod). Unsloth pins compatible torch/transformers/trl.
+unsloth
+datasets>=2.20
+# Evaluation and serving checks
+vllm; platform_system == "Linux"

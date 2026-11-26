@@ -1,0 +1,533 @@
+{
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "navigate",
+        "description": "Open a view of the current project.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "type": "string",
+              "enum": [
+                "home",
+                "board",
+                "backlog",
+                "issues",
+                "sprints",
+                "roadmap",
+                "releases",
+                "pages",
+                "inbox",
+                "settings"
+              ]
+            },
+            "issue": {
+              "type": "string",
+              "description": "Open this issue key instead"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_theme",
+        "description": "Switch light, dark, or follow the system.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "theme": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark",
+                "system"
+              ]
+            }
+          },
+          "required": [
+            "theme"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_accent",
+        "description": "Change the accent colour.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "accent": {
+              "type": "string",
+              "enum": [
+                "blue",
+                "violet",
+                "teal",
+                "orange",
+                "rose",
+                "amber",
+                "slate"
+              ]
+            }
+          },
+          "required": [
+            "accent"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_density",
+        "description": "Compact or comfortable spacing.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "density": {
+              "type": "string",
+              "enum": [
+                "compact",
+                "comfortable"
+              ]
+            }
+          },
+          "required": [
+            "density"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_text_size",
+        "description": "Make text smaller or larger.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "type": "string",
+              "enum": [
+                "small",
+                "normal",
+                "large",
+                "larger"
+              ]
+            }
+          },
+          "required": [
+            "size"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "toggle_sidebar",
+        "description": "Collapse or expand the sidebar.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_issues",
+        "description": "Find issues by text and filters, and list them.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "description": "A status name from the workflow, e.g. To do, In progress, In review, Done"
+            },
+            "assignee": {
+              "type": "string",
+              "description": "A person's @handle or name, 'me', or 'nobody'"
+            },
+            "priority": {
+              "type": "string",
+              "enum": [
+                "highest",
+                "high",
+                "medium",
+                "low",
+                "lowest"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "epic",
+                "story",
+                "task",
+                "bug",
+                "subtask"
+              ]
+            },
+            "overdue": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "summarize",
+        "description": "Describe the state of the sprint, my work, or the whole project.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "sprint",
+                "mine",
+                "project"
+              ]
+            }
+          },
+          "required": [
+            "scope"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_issue",
+        "description": "Create one issue.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "epic",
+                "story",
+                "task",
+                "bug",
+                "subtask"
+              ]
+            },
+            "priority": {
+              "type": "string",
+              "enum": [
+                "highest",
+                "high",
+                "medium",
+                "low",
+                "lowest"
+              ]
+            },
+            "assignee": {
+              "type": "string",
+              "description": "A person's @handle or name, 'me', or 'nobody'"
+            },
+            "points": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "due": {
+              "type": "string",
+              "description": "YYYY-MM-DD, or empty to clear"
+            },
+            "labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "sprint": {
+              "type": "string",
+              "description": "'current', 'next', 'backlog', or a sprint name"
+            },
+            "parent": {
+              "type": "string",
+              "description": "Parent issue key"
+            },
+            "status": {
+              "type": "string",
+              "description": "A status name from the workflow, e.g. To do, In progress, In review, Done"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "summary"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "update_issues",
+        "description": "Change fields on one or more issues by key.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Issue keys like HER-5"
+            },
+            "status": {
+              "type": "string",
+              "description": "A status name from the workflow, e.g. To do, In progress, In review, Done"
+            },
+            "priority": {
+              "type": "string",
+              "enum": [
+                "highest",
+                "high",
+                "medium",
+                "low",
+                "lowest"
+              ]
+            },
+            "assignee": {
+              "type": "string",
+              "description": "A person's @handle or name, 'me', or 'nobody'"
+            },
+            "points": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "due": {
+              "type": "string",
+              "description": "YYYY-MM-DD, or empty to clear"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "epic",
+                "story",
+                "task",
+                "bug",
+                "subtask"
+              ]
+            },
+            "sprint": {
+              "type": "string",
+              "description": "'current', 'next', 'backlog', or a sprint name"
+            },
+            "add_labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "remove_labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "keys"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "comment",
+        "description": "Add a comment to an issue.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_sprint",
+        "description": "Plan a new sprint after the last one.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "goal": {
+              "type": "string"
+            },
+            "weeks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "plan_sprint",
+        "description": "Fill a sprint from the backlog: by keys, or automatically by priority up to a points budget.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sprint": {
+              "type": "string",
+              "description": "'current', 'next', 'backlog', or a sprint name"
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "points": {
+              "type": "integer",
+              "description": "Points budget for automatic planning"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "start_sprint",
+        "description": "Start the next planned sprint.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sprint": {
+              "type": "string",
+              "description": "'current', 'next', 'backlog', or a sprint name"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "complete_sprint",
+        "description": "Complete the active sprint; unfinished issues go to the backlog or the next sprint.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "unfinished": {
+              "type": "string",
+              "enum": [
+                "backlog",
+                "next"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_page",
+        "description": "Write a new handbook page.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string",
+              "description": "Markdown"
+            },
+            "parent": {
+              "type": "string",
+              "description": "Parent page title"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "archive_issues",
+        "description": "Archive issues (hidden, can be restored).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "keys"
+          ]
+        }
+      }
+    }
+  ],
+  "kinds": {
+    "navigate": "ui",
+    "set_theme": "ui",
+    "set_accent": "ui",
+    "set_density": "ui",
+    "set_text_size": "ui",
+    "toggle_sidebar": "ui",
+    "search_issues": "read",
+    "summarize": "read",
+    "create_issue": "write",
+    "update_issues": "write",
+    "comment": "write",
+    "create_sprint": "write",
+    "plan_sprint": "write",
+    "start_sprint": "write",
+    "complete_sprint": "write",
+    "create_page": "write",
+    "archive_issues": "write"
+  }
+}

@@ -1,0 +1,5 @@
+data/
+runs/
+llama.cpp/
+*.gguf
+Modelfile

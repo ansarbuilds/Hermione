@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "e2e": "playwright test e2e/app.spec.ts",
-    "screenshots": "SCREENSHOTS=1 playwright test e2e/screenshots.spec.ts"
+    "screenshots": "SCREENSHOTS=1 playwright test e2e/screenshots.spec.ts",
+    "ai:schema": "node --import tsx scripts/ai-schema.ts"
   },
   "dependencies": {
     "@hermione/domain": "workspace:*",

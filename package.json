@@ -20,6 +20,7 @@
     "db:push": "pnpm --filter @hermione/db push",
     "db:seed": "pnpm --filter @hermione/db seed",
     "e2e": "pnpm --filter @hermione/web e2e",
-    "screenshots": "pnpm --filter @hermione/web screenshots"
+    "screenshots": "pnpm --filter @hermione/web screenshots",
+    "ai:schema": "pnpm --filter @hermione/web ai:schema"
   }
 }
