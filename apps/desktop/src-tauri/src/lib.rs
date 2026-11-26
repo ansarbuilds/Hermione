@@ -74,7 +74,9 @@ pub fn run() {
             build_menu(&handle)?;
             let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
             let _ = app.global_shortcut().register(quick);
-            if cfg!(debug_assertions) {
+            // In development the dev server is already running; the new app
+            // needs no server at all.
+            if cfg!(debug_assertions) || cfg!(feature = "spa") {
                 return Ok(());
             }
             thread::spawn(move || open_workspace(handle));
@@ -146,8 +148,16 @@ fn allow_navigation(url: &Url) -> bool {
 
 fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
     // In development the web app runs on its own dev server; in a build the
-    // splash page shows until the bundled server is ready.
-    let start = if cfg!(debug_assertions) {
+    // splash page shows until the bundled server is ready. The new app (the
+    // `spa` feature) is bundled itself, so it opens straight away; any path
+    // without a file falls back to its index.html, and its router opens /app.
+    let start = if cfg!(feature = "spa") {
+        if cfg!(debug_assertions) {
+            WebviewUrl::External("http://localhost:5173/app".parse().expect("valid dev URL"))
+        } else {
+            WebviewUrl::App("app".into())
+        }
+    } else if cfg!(debug_assertions) {
         WebviewUrl::External("http://localhost:3000/app".parse().expect("valid dev URL"))
     } else {
         WebviewUrl::App("index.html".into())

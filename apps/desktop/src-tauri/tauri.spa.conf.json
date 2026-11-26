@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @hermione/app dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "pnpm --filter @hermione/app build",
+    "frontendDist": "../../app/dist"
+  },
+  "bundle": {
+    "resources": []
+  }
+}

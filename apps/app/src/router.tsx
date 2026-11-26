@@ -28,6 +28,8 @@ const WikiPageView = lazy(() => import("@/views/wiki-page-view").then((m) => ({ 
 const EditPageView = lazy(() => import("@/views/edit-page-view").then((m) => ({ default: m.EditPageView })));
 const ComparePagesView = lazy(() => import("@/views/compare-pages-view").then((m) => ({ default: m.ComparePagesView })));
 const NewPageView = lazy(() => import("@/views/new-page-view").then((m) => ({ default: m.NewPageView })));
+const WelcomeView = lazy(() => import("@/views/welcome-view").then((m) => ({ default: m.WelcomeView })));
+const NewProjectView = lazy(() => import("@/views/new-project-view").then((m) => ({ default: m.NewProjectView })));
 const SettingsView = lazy(() => import("@/views/settings-view").then((m) => ({ default: m.SettingsView })));
 
 function NotFound() {
@@ -70,12 +72,40 @@ function useWorkspace() {
   return cached ?? loaded;
 }
 
-const indexRoute = createRoute({
+/** Where the app opens (as /app does in apps/web): first-run setup, the project used last, or a new one. */
+async function openApp(): Promise<never> {
+  if (!(await readProfile())) throw redirect({ to: "/welcome" });
+  const slug = await lastOpenedWorkspace();
+  if (slug) throw redirect({ to: "/w/$workspace", params: { workspace: slug } });
+  throw redirect({ to: "/new" });
+}
+
+const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", loader: openApp });
+const appRoute = createRoute({ getParentRoute: () => rootRoute, path: "/app", loader: openApp });
+
+const welcomeRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/",
-  loader: async () => {
-    const slug = await lastOpenedWorkspace();
-    throw redirect({ to: "/w/$workspace/board", params: { workspace: slug ?? "hermione" }, search: { peek: undefined } });
+  path: "/welcome",
+  loader: async () => ({ profile: await readProfile() }),
+  component: function Welcome() {
+    return (
+      <Suspense fallback={null}>
+        <WelcomeView profile={welcomeRoute.useLoaderData().profile} />
+      </Suspense>
+    );
+  },
+});
+
+const newProjectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/new",
+  loader: async () => ({ workspaces: await listWorkspaces() }),
+  component: function NewProject() {
+    return (
+      <Suspense fallback={null}>
+        <NewProjectView workspaces={newProjectRoute.useLoaderData().workspaces} />
+      </Suspense>
+    );
   },
 });
 
@@ -119,7 +149,7 @@ const boardRoute = createRoute({
 });
 
 /** A page that only needs the workspace. */
-function simpleRoute(path: string, View: ComponentType<WorkspaceProps>) {
+function simpleRoute<P extends string>(path: P, View: ComponentType<WorkspaceProps>) {
   return createRoute({
     getParentRoute: () => workspaceRoute,
     path,
@@ -262,7 +292,7 @@ const notYetRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, workspaceRoute.addChildren([
+const routeTree = rootRoute.addChildren([indexRoute, appRoute, welcomeRoute, newProjectRoute, workspaceRoute.addChildren([
     homeRoute,
     boardRoute,
     issuesRoute,
