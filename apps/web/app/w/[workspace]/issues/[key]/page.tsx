@@ -217,6 +217,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
           editable={editable}
           watching={Boolean(me && (issue.watcherIds ?? []).includes(me.user.id))}
           watcherCount={(issue.watcherIds ?? []).length}
+          customFields={(workspace.customFields ?? []).map((field) => ({ ...field, value: issue.customFields?.[field.id] ?? null }))}
           statuses={options.statuses}
           users={options.users}
           parents={options.parents}

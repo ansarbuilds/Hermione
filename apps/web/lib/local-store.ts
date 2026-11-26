@@ -37,6 +37,10 @@ export const dataDir = process.env.HERMIONE_HOME
 const storeFile = path.join(dataDir, "workspace.json");
 const legacyMovesFile = path.join(dataDir, "board-moves.json");
 const backupDir = path.join(dataDir, "backups");
+const undoFile = path.join(dataDir, "undo.json");
+const undoDepth = 30;
+
+type UndoStore = Record<string, { undo: Workspace[]; redo: Workspace[] }>;
 export const attachmentDir = path.join(dataDir, "attachments");
 const keepBackups = 14;
 
@@ -182,6 +186,52 @@ function write<T>(change: (store: StoreV2) => T): Promise<T> {
   return run;
 }
 
+async function readUndo(): Promise<UndoStore> {
+  return ((await readJson(undoFile)) as UndoStore | null) ?? {};
+}
+
+async function writeUndo(stacks: UndoStore) {
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(undoFile, JSON.stringify(stacks));
+}
+
+/** Remember `before` so the next undo can bring it back. A new change clears redo. */
+async function pushUndo(slug: string, before: Workspace) {
+  const stacks = await readUndo();
+  const entry = (stacks[slug] ??= { undo: [], redo: [] });
+  entry.undo = [...entry.undo, before].slice(-undoDepth);
+  entry.redo = [];
+  await writeUndo(stacks);
+}
+
+export async function undoDepthFor(slug: string): Promise<{ undo: number; redo: number }> {
+  const entry = (await readUndo())[slug];
+  return { undo: entry?.undo.length ?? 0, redo: entry?.redo.length ?? 0 };
+}
+
+/** Step back (or forward, with `redo`) one saved change. Resolves false when there is nothing to do. */
+export function stepHistory(slug: string, direction: "undo" | "redo"): Promise<boolean> {
+  const run = queue.then(async () => {
+    const stacks = await readUndo();
+    const entry = stacks[slug];
+    const from = direction === "undo" ? entry?.undo : entry?.redo;
+    if (!entry || !from?.length) return false;
+    const store = await readStore();
+    const current = workspaceIn(store, slug);
+    const target = from.pop()!;
+    if (current) (direction === "undo" ? entry.redo : entry.undo).push(current);
+    store.workspaces[slug] = normalizeWorkspace(target);
+    store.revision += 1;
+    const temp = `${storeFile}.tmp`;
+    await writeFile(temp, JSON.stringify(store, null, 2));
+    await rename(temp, storeFile);
+    await writeUndo(stacks);
+    return true;
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
 /**
  * Change one workspace. `change` gets a normalized copy and returns the next
  * version (or mutates and returns nothing). Resolves with what was saved.
@@ -194,6 +244,9 @@ export function mutateWorkspace(slug: string, change: (workspace: Workspace) => 
     const next = normalizeWorkspace(change(draft) ?? draft);
     store.workspaces[slug] = next;
     if (!store.order.includes(slug)) store.order.push(slug);
+    return { next, before: current };
+  }).then(async ({ next, before }) => {
+    await pushUndo(slug, before).catch(() => {});
     return next;
   });
 }
@@ -208,9 +261,11 @@ export function saveIssue(slug: string, issue: Issue): Promise<Workspace> {
 
 /** Saves a page. When `previous` is given, it is kept in the page's history. */
 export function savePage(slug: string, page: Page, previous: Page | null): Promise<Workspace> {
+  let before: Workspace | null = null;
   return write((store) => {
     const current = workspaceIn(store, slug);
     if (!current) throw new Error(`Workspace ${slug} not found`);
+    before = structuredClone(current);
     const index = current.pages.findIndex((item) => item.id === page.id);
     if (index >= 0) current.pages[index] = page;
     else current.pages.push(page);
@@ -226,6 +281,9 @@ export function savePage(slug: string, page: Page, previous: Page | null): Promi
       });
     }
     return current;
+  }).then(async (saved) => {
+    if (before) await pushUndo(slug, before).catch(() => {});
+    return saved;
   });
 }
 

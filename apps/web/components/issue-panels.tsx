@@ -22,6 +22,7 @@ import {
   updateIssueField,
   type EditableField,
 } from "@/app/w/[workspace]/issues/work-actions";
+import { setCustomValue } from "@/app/w/[workspace]/settings/actions";
 import { formatDay, formatTimestamp, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
@@ -94,6 +95,7 @@ export function IssueFields({
   editable,
   watching,
   watcherCount,
+  customFields = [],
 }: {
   slug: string;
   issue: {
@@ -118,6 +120,7 @@ export function IssueFields({
   editable: boolean;
   watching: boolean;
   watcherCount: number;
+  customFields?: { id: string; name: string; type: "text" | "number" | "select" | "date"; options?: string[]; value: string | number | null }[];
 }) {
   const { run } = useAction();
   const save = (field: EditableField) => (value: string) => run(() => updateIssueField(slug, issue.id, field, value));
@@ -231,6 +234,29 @@ export function IssueFields({
         {row("Points", <InlineValue label="Story points" value={issue.storyPoints?.toString() ?? ""} type="number" onSave={save("storyPoints")} editable={editable} />)}
         {row("Due", <InlineValue label="Due date" value={issue.dueOn ?? ""} type="date" display={issue.dueOn ? formatDay(issue.dueOn) : ""} onSave={save("dueOn")} editable={editable} />)}
         {row("Labels", <InlineValue label="Labels" value={issue.labels.join(", ")} placeholder="design, api" onSave={save("labels")} editable={editable} />)}
+        {customFields.map((field) =>
+          row(
+            field.name,
+            field.type === "select" ? (
+              <Select
+                className="field-select"
+                label={field.name}
+                value={field.value === null ? "" : String(field.value)}
+                onChange={(value) => run(() => setCustomValue(slug, issue.id, field.id, value))}
+                options={[{ value: "", label: "None" }, ...(field.options ?? []).map((option) => ({ value: option, label: option }))]}
+              />
+            ) : (
+              <InlineValue
+                label={field.name}
+                value={field.value === null ? "" : String(field.value)}
+                type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+                display={field.type === "date" && field.value ? formatDay(String(field.value)) : undefined}
+                onSave={(value) => run(() => setCustomValue(slug, issue.id, field.id, value))}
+                editable={editable}
+              />
+            ),
+          ),
+        )}
       </dl>
       {userName(issue.assigneeId) === null && editable ? <p className="meta-hint">Tip: press an empty field to fill it.</p> : null}
     </aside>

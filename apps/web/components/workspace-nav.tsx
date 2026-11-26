@@ -88,6 +88,17 @@ export function WorkspaceNav({ slug, counts, unread }: { slug: string; counts: R
           })}
         </div>
       ))}
+      <div className="side-group">
+        <p className="side-group-label">Workspace</p>
+        <Link href={`${home}/settings`} aria-current={pathname.startsWith(`${home}/settings`) ? "page" : undefined} title="Settings">
+          <span className="nav-label">
+            <span className="nav-icon" data-section="settings">
+              <Icon name="palette" size={15} />
+            </span>
+            <span className="side-label">Settings</span>
+          </span>
+        </Link>
+      </div>
     </nav>
   );
 }

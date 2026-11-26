@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { can } from "@hermione/domain";
+import { can, labelColor } from "@hermione/domain";
 import { Icon } from "@/components/icons";
 import { IssueBrowser } from "@/components/issue-browser";
 import { issueFormOptions } from "@/lib/issue-form-options";
@@ -47,6 +47,7 @@ export default async function IssuesPage({ params }: { params: Promise<{ workspa
         views={workspace.savedViews ?? []}
         label="Issues"
         defaultSort="key"
+        labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}
         editable={editable}
       />
     </section>

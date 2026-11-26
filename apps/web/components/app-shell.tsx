@@ -10,9 +10,11 @@ import { Toaster } from "./toaster";
 import { Shortcuts } from "./shortcuts";
 import { SidebarToggle } from "./sidebar-toggle";
 import { unreadCount } from "@/lib/inbox";
+import { listWorkspaces } from "@/lib/local-store";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import { WorkspaceNav } from "./workspace-nav";
 
-export function AppShell({
+export async function AppShell({
   workspace,
   children,
 }: {
@@ -36,6 +38,8 @@ export function AppShell({
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
     { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
+    { kind: "nav", id: "nav-settings", label: "Settings", href: `${base}/settings`, icon: "palette" },
+    { kind: "nav", id: "nav-new", label: "New project", href: "/new", icon: "plus" },
     ...workspace.issues
       .slice()
       .sort((a, b) => a.number - b.number)
@@ -83,17 +87,10 @@ export function AppShell({
           <SidebarToggle />
         </div>
 
-        <div className="side-project">
-          <span className="project-badge" aria-hidden="true">
-            {workspace.project.key.slice(0, 2)}
-          </span>
-          <span className="project-text">
-            <strong>{workspace.project.name}</strong>
-            <span>
-              <span className="mono">{workspace.project.key}</span> · Software project
-            </span>
-          </span>
-        </div>
+        <WorkspaceSwitcher
+          current={{ slug: workspace.slug, name: workspace.project.name, key: workspace.project.key }}
+          workspaces={await listWorkspaces()}
+        />
 
         <PaletteTrigger />
 

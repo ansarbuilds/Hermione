@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { boardColumns, can } from "@hermione/domain";
+import { boardColumns, can, labelColor } from "@hermione/domain";
 import { IssuePeek } from "@/components/issue-peek";
 import { epicOf } from "@/lib/epics";
 import { Board, type BoardCard } from "@/components/board";
@@ -142,6 +142,7 @@ export default async function BoardPage({
         canManage={Boolean(me && can(me.membership, "board.manage"))}
         users={workspace.users.map((user) => ({ id: user.id, name: user.name }))}
         meId={me?.user.id ?? null}
+        labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}
       />
       )}
       {peeked ? <IssuePeek issue={peeked} workspace={workspace} closeHref={`${base}/board`} /> : null}

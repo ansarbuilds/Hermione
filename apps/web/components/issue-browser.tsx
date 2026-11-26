@@ -76,6 +76,7 @@ export function IssueBrowser({
   defaultSort,
   rankable = false,
   editable,
+  labelColors = {},
 }: {
   slug: string;
   rows: IssueRow[];
@@ -87,6 +88,7 @@ export function IssueBrowser({
   defaultSort: Sort;
   rankable?: boolean;
   editable: boolean;
+  labelColors?: Record<string, string>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -377,7 +379,7 @@ export function IssueBrowser({
                     {row.labels.length ? (
                       <span className="row-labels">
                         {row.labels.map((item) => (
-                          <span key={item} className="row-label">
+                          <span key={item} className="row-label" style={labelColors[item.toLowerCase()] ? ({ "--label": labelColors[item.toLowerCase()] } as React.CSSProperties) : undefined}>
                             {item}
                           </span>
                         ))}

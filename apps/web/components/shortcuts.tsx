@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { undoLast } from "@/app/w/[workspace]/settings/actions";
 import { Icon } from "./icons";
+import { toast } from "./toaster";
 
 const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = [
   {
@@ -12,6 +14,8 @@ const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = 
       { combo: ["/"], label: "Search" },
       { combo: ["C"], label: "Create an issue" },
       { combo: ["["], label: "Collapse or expand the sidebar" },
+      { combo: ["⌘", "Z"], label: "Undo the last change" },
+      { combo: ["⇧", "⌘", "Z"], label: "Redo" },
       { combo: ["?"], label: "This list" },
     ],
   },
@@ -87,6 +91,20 @@ export function Shortcuts({ slug }: { slug: string }) {
         event.preventDefault();
         if (event.key === "[") history.back();
         else history.forward();
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !typing(event.target)) {
+        event.preventDefault();
+        const direction = event.shiftKey ? "redo" : "undo";
+        void undoLast(slug, direction).then((result) => {
+          if (result.ok) {
+            toast({
+              message: direction === "undo" ? "Undid the last change." : "Redid the change.",
+              action: { label: direction === "undo" ? "Redo" : "Undo", run: () => void undoLast(slug, direction === "undo" ? "redo" : "undo").then(() => router.refresh()) },
+            });
+            router.refresh();
+          } else toast({ message: result.error });
+        });
         return;
       }
       if (event.key === "Escape" && document.querySelector(".shortcuts-backdrop")) {

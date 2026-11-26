@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { backlogIssues, can } from "@hermione/domain";
+import { backlogIssues, can, labelColor } from "@hermione/domain";
 import { Icon } from "@/components/icons";
 import { IssueBrowser } from "@/components/issue-browser";
 import { issueFormOptions } from "@/lib/issue-form-options";
@@ -44,6 +44,7 @@ export default async function BacklogPage({ params }: { params: Promise<{ worksp
         label="Backlog"
         defaultSort="rank"
         rankable
+        labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}
         editable={Boolean(me && can(me.membership, "issue.edit"))}
       />
     </section>

@@ -1,0 +1,285 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { CustomField, CustomFieldType, StatusCategory } from "@hermione/domain";
+import {
+  deleteCustomField,
+  deleteLabel,
+  deleteStatus,
+  importIssues,
+  moveStatus,
+  removePerson,
+  removeWorkspace,
+  resetSampleWorkspace,
+  saveCustomField,
+  saveLabel,
+  savePerson,
+  saveStatus,
+  updateProject,
+} from "@/app/w/[workspace]/settings/actions";
+import { Avatar } from "./avatar";
+import { Icon } from "./icons";
+import { Select } from "./select";
+import { useAction } from "./use-action";
+
+const categories: { value: StatusCategory; label: string }[] = [
+  { value: "todo", label: "To do" },
+  { value: "in_progress", label: "In progress" },
+  { value: "done", label: "Done" },
+];
+
+const swatches = ["#6366f1", "#0ea5e9", "#10b981", "#84cc16", "#f59e0b", "#f97316", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b", "#a16207"];
+
+function Section({ id, title, description, children }: { id: string; title: string; description: string; children: React.ReactNode }) {
+  return (
+    <section className="settings-section" id={id} aria-labelledby={`${id}-title`}>
+      <div className="settings-intro">
+        <h2 id={`${id}-title`}>{title}</h2>
+        <p className="muted">{description}</p>
+      </div>
+      <div className="settings-body">{children}</div>
+    </section>
+  );
+}
+
+export function ProjectSettings({ slug, name, description, projectKey }: { slug: string; name: string; description: string; projectKey: string }) {
+  const { run } = useAction();
+  const [value, setValue] = useState({ name, description });
+  return (
+    <Section id="project" title="Project" description="The name shows in the sidebar and the window title. The key prefixes every issue and can't change once issues exist.">
+      <form className="settings-form" onSubmit={(event) => { event.preventDefault(); void run(() => updateProject(slug, value), "Project saved."); }}>
+        <label className="field">
+          <span>Name</span>
+          <input value={value.name} onChange={(event) => setValue({ ...value, name: event.target.value })} />
+        </label>
+        <label className="field">
+          <span>Key</span>
+          <input value={projectKey} disabled />
+        </label>
+        <label className="field field-wide">
+          <span>Description</span>
+          <input value={value.description} placeholder="What the project is for" onChange={(event) => setValue({ ...value, description: event.target.value })} />
+        </label>
+        <div className="form-actions field-wide">
+          <button type="submit" className="button button-sm">Save</button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+export function WorkflowSettings({ slug, statuses }: { slug: string; statuses: { id: string; name: string; key: string; category: StatusCategory; count: number }[] }) {
+  const { run } = useAction();
+  const [adding, setAdding] = useState({ name: "", category: "in_progress" as StatusCategory });
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [target, setTarget] = useState("");
+  return (
+    <Section id="workflow" title="Workflow" description="Statuses become board columns, in this order. The category decides what counts as started and done for progress and reports.">
+      <ol className="settings-list">
+        {statuses.map((status, index) => (
+          <li key={status.id}>
+            <span className="dot" data-status={status.key} aria-hidden="true" />
+            <input className="inline-field small wide" defaultValue={status.name} aria-label={`Name of ${status.name}`} onBlur={(event) => event.target.value.trim() !== status.name && run(() => saveStatus(slug, { id: status.id, name: event.target.value, category: status.category }), "Status renamed.")} />
+            <Select className="mini-select" label={`Category of ${status.name}`} value={status.category} onChange={(value) => run(() => saveStatus(slug, { id: status.id, name: status.name, category: value as StatusCategory }), "Category saved.")} options={categories} />
+            <span className="muted">{status.count} issues</span>
+            <span className="row-tools">
+              <button type="button" className="icon-button small" aria-label={`Move ${status.name} left`} disabled={index === 0} onClick={() => run(() => moveStatus(slug, status.id, -1))}>
+                <Icon name="chevron-down" size={14} style={{ transform: "rotate(180deg)" }} />
+              </button>
+              <button type="button" className="icon-button small" aria-label={`Move ${status.name} right`} disabled={index === statuses.length - 1} onClick={() => run(() => moveStatus(slug, status.id, 1))}>
+                <Icon name="chevron-down" size={14} />
+              </button>
+              <button type="button" className="icon-button small" aria-label={`Remove ${status.name}`} onClick={() => { setRemoving(status.id); setTarget(statuses.find((item) => item.id !== status.id)?.id ?? ""); }}>
+                <Icon name="plus" size={14} style={{ transform: "rotate(45deg)" }} />
+              </button>
+            </span>
+            {removing === status.id ? (
+              <span className="confirm wide-confirm">
+                Move its {status.count} issues to
+                <Select className="mini-select" label="Move issues to" value={target} onChange={setTarget} options={statuses.filter((item) => item.id !== status.id).map((item) => ({ value: item.id, label: item.name }))} />
+                <button type="button" className="button button-sm button-danger" onClick={async () => { const ok = await run(() => deleteStatus(slug, status.id, target), "Status removed."); if (ok) setRemoving(null); }}>Remove</button>
+                <button type="button" className="button button-sm button-ghost" onClick={() => setRemoving(null)}>Keep</button>
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      <form className="inline-add" onSubmit={async (event) => { event.preventDefault(); const ok = await run(() => saveStatus(slug, adding), "Status added."); if (ok) setAdding({ ...adding, name: "" }); }}>
+        <input value={adding.name} placeholder="New status, e.g. Blocked" aria-label="New status name" onChange={(event) => setAdding({ ...adding, name: event.target.value })} />
+        <Select className="mini-select" label="Category" value={adding.category} onChange={(value) => setAdding({ ...adding, category: value as StatusCategory })} options={categories} />
+        <button type="submit" className="button button-sm" disabled={!adding.name.trim()}>Add status</button>
+      </form>
+    </Section>
+  );
+}
+
+export function PeopleSettings({ slug, people, meId }: { slug: string; people: { id: string; name: string; handle: string; email: string; role: string; assigned: number }[]; meId: string | null }) {
+  const { run } = useAction();
+  const [draft, setDraft] = useState({ name: "", handle: "", email: "" });
+  const [confirm, setConfirm] = useState<string | null>(null);
+  return (
+    <Section id="people" title="People" description="Everyone who can be assigned work or mentioned. Hermione runs on this machine, so these are names, not accounts.">
+      <ul className="settings-list">
+        {people.map((person) => (
+          <li key={person.id}>
+            <Avatar name={person.name} size={28} label="" />
+            <input className="inline-field small wide" defaultValue={person.name} aria-label={`Name of ${person.name}`} onBlur={(event) => event.target.value.trim() !== person.name && run(() => savePerson(slug, { id: person.id, name: event.target.value, handle: person.handle, email: person.email }), "Saved.")} />
+            <input className="inline-field small" defaultValue={person.handle} aria-label={`Handle of ${person.name}`} onBlur={(event) => event.target.value.trim() !== person.handle && run(() => savePerson(slug, { id: person.id, name: person.name, handle: event.target.value, email: person.email }), "Handle saved.")} />
+            <span className="muted">{person.id === meId ? "You · " : ""}{person.role} · {person.assigned} assigned</span>
+            {person.id !== meId ? (
+              confirm === person.id ? (
+                <span className="confirm">
+                  Remove? Their issues become unassigned.
+                  <button type="button" className="button button-sm button-danger" onClick={() => run(() => removePerson(slug, person.id), "Removed.")}>Remove</button>
+                  <button type="button" className="button button-sm button-ghost" onClick={() => setConfirm(null)}>Keep</button>
+                </span>
+              ) : (
+                <button type="button" className="icon-button small" aria-label={`Remove ${person.name}`} onClick={() => setConfirm(person.id)}>
+                  <Icon name="plus" size={14} style={{ transform: "rotate(45deg)" }} />
+                </button>
+              )
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <form className="inline-add" onSubmit={async (event) => { event.preventDefault(); const ok = await run(() => savePerson(slug, draft), `${draft.name} added.`); if (ok) setDraft({ name: "", handle: "", email: "" }); }}>
+        <input value={draft.name} placeholder="Name" aria-label="New person's name" onChange={(event) => setDraft({ ...draft, name: event.target.value, handle: draft.handle || "" })} />
+        <input className="narrow" value={draft.handle} placeholder="handle" aria-label="Handle for mentions" onChange={(event) => setDraft({ ...draft, handle: event.target.value })} />
+        <input value={draft.email} placeholder="Email (optional)" aria-label="Email" onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
+        <button type="submit" className="button button-sm" disabled={!draft.name.trim() || draft.handle.trim().length < 2}>Add person</button>
+      </form>
+    </Section>
+  );
+}
+
+export function LabelSettings({ slug, labels }: { slug: string; labels: { name: string; color: string; count: number }[] }) {
+  const { run } = useAction();
+  const [picking, setPicking] = useState<string | null>(null);
+  return (
+    <Section id="labels" title="Labels" description="Colours show on cards and in lists. Renaming a label changes it on every issue.">
+      {labels.length === 0 ? <p className="muted">No labels yet. Add them on issues; they appear here.</p> : null}
+      <ul className="settings-list">
+        {labels.map((label) => (
+          <li key={label.name}>
+            <span className="label-pill" style={{ "--label": label.color } as React.CSSProperties}>{label.name}</span>
+            <input className="inline-field small" defaultValue={label.name} aria-label={`Rename ${label.name}`} onBlur={(event) => event.target.value.trim() && event.target.value.trim() !== label.name && run(() => saveLabel(slug, { name: label.name, rename: event.target.value, color: label.color }), "Label renamed.")} />
+            <span className="muted">{label.count} issues</span>
+            <span className="row-tools">
+              <button type="button" className="swatch-button" style={{ background: label.color }} aria-label={`Colour of ${label.name}`} onClick={() => setPicking(picking === label.name ? null : label.name)} />
+              <button type="button" className="icon-button small" aria-label={`Delete ${label.name}`} onClick={() => run(() => deleteLabel(slug, label.name), `${label.name} removed from every issue.`)}>
+                <Icon name="plus" size={14} style={{ transform: "rotate(45deg)" }} />
+              </button>
+            </span>
+            {picking === label.name ? (
+              <span className="swatch-row">
+                {swatches.map((color) => (
+                  <button key={color} type="button" style={{ background: color }} aria-label={color} aria-pressed={color === label.color} onClick={() => { setPicking(null); void run(() => saveLabel(slug, { name: label.name, color })); }} />
+                ))}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+export function FieldSettings({ slug, fields }: { slug: string; fields: CustomField[] }) {
+  const { run } = useAction();
+  const [draft, setDraft] = useState({ name: "", type: "text" as CustomFieldType, options: "" });
+  return (
+    <Section id="fields" title="Custom fields" description="Extra details on every issue, edited from its Details panel.">
+      <ul className="settings-list">
+        {fields.map((field) => (
+          <li key={field.id}>
+            <Icon name="hash" size={15} />
+            <strong>{field.name}</strong>
+            <span className="muted">{field.type}{field.options?.length ? `: ${field.options.join(", ")}` : ""}</span>
+            <span className="row-tools">
+              <button type="button" className="icon-button small" aria-label={`Delete ${field.name}`} onClick={() => run(() => deleteCustomField(slug, field.id), "Field removed.")}>
+                <Icon name="plus" size={14} style={{ transform: "rotate(45deg)" }} />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form className="inline-add" onSubmit={async (event) => { event.preventDefault(); const ok = await run(() => saveCustomField(slug, draft), "Field added."); if (ok) setDraft({ name: "", type: "text", options: "" }); }}>
+        <input value={draft.name} placeholder="Field name, e.g. Customer" aria-label="Field name" onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+        <Select className="mini-select" label="Field type" value={draft.type} onChange={(value) => setDraft({ ...draft, type: value as CustomFieldType })} options={[{ value: "text", label: "Text" }, { value: "number", label: "Number" }, { value: "select", label: "Choice" }, { value: "date", label: "Date" }]} />
+        {draft.type === "select" ? <input value={draft.options} placeholder="Choices, comma separated" aria-label="Choices" onChange={(event) => setDraft({ ...draft, options: event.target.value })} /> : null}
+        <button type="submit" className="button button-sm" disabled={!draft.name.trim()}>Add field</button>
+      </form>
+    </Section>
+  );
+}
+
+export function DataSettings({ slug, dataDir, isSample }: { slug: string; dataDir: string; isSample: boolean }) {
+  const { run, pending } = useAction();
+  const file = useRef<HTMLInputElement>(null);
+  const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
+  return (
+    <Section id="data" title="Your data" description="Everything is saved in one file on this machine, with a daily backup kept for two weeks.">
+      <div className="data-grid">
+        <div className="data-card">
+          <Icon name="hard-drive" size={18} />
+          <strong>Saved in</strong>
+          <code className="path">{dataDir}</code>
+          <span className="muted">workspace.json, plus backups/ and attachments/</span>
+        </div>
+        <div className="data-card">
+          <Icon name="arrow-right" size={18} style={{ transform: "rotate(90deg)" }} />
+          <strong>Export</strong>
+          <span className="data-actions">
+            <a className="button button-sm button-ghost" href={`/w/${slug}/export?format=json`} download>Everything (JSON)</a>
+            <a className="button button-sm button-ghost" href={`/w/${slug}/export?format=csv`} download>Issues (CSV)</a>
+          </span>
+        </div>
+        <div className="data-card">
+          <Icon name="arrow-right" size={18} style={{ transform: "rotate(-90deg)" }} />
+          <strong>Import issues from CSV</strong>
+          <span className="muted">First row names the columns: summary, type, priority, status, assignee, points, labels, description, due.</span>
+          <input
+            ref={file}
+            type="file"
+            accept=".csv,text/csv"
+            className="sr-only"
+            id="csv-import"
+            onChange={async (event) => {
+              const chosen = event.target.files?.[0];
+              if (!chosen) return;
+              const form = new FormData();
+              form.append("file", chosen);
+              const result = await run(() => importIssues(slug, form));
+              if (result && result.ok) window.dispatchEvent(new CustomEvent("hermione:toast", { detail: { message: `Imported ${result.value} issues.`, tone: "success" } }));
+              if (file.current) file.current.value = "";
+            }}
+          />
+          <label htmlFor="csv-import" className="button button-sm button-ghost">{pending ? "Importing…" : "Choose a CSV file"}</label>
+        </div>
+      </div>
+      <div className="danger-zone">
+        <h3>Danger zone</h3>
+        {isSample ? (
+          confirm === "reset" ? (
+            <span className="confirm">
+              Put the sample back the way it ships? Your changes to it are lost (a backup stays in backups/).
+              <button type="button" className="button button-sm button-danger" onClick={() => run(() => resetSampleWorkspace(slug))}>Reset</button>
+              <button type="button" className="button button-sm button-ghost" onClick={() => setConfirm(null)}>Keep my changes</button>
+            </span>
+          ) : (
+            <button type="button" className="button button-ghost danger-text" onClick={() => setConfirm("reset")}>Reset the sample workspace</button>
+          )
+        ) : null}
+        {confirm === "delete" ? (
+          <span className="confirm">
+            Delete this whole project — issues, pages and history? This can't be undone from inside the app.
+            <button type="button" className="button button-sm button-danger" onClick={() => run(() => removeWorkspace(slug))}>Delete project</button>
+            <button type="button" className="button button-sm button-ghost" onClick={() => setConfirm(null)}>Keep it</button>
+          </span>
+        ) : (
+          <button type="button" className="button button-ghost danger-text" onClick={() => setConfirm("delete")}>Delete this project</button>
+        )}
+      </div>
+    </Section>
+  );
+}

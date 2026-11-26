@@ -62,6 +62,7 @@ export function Board({
   canManage,
   users,
   meId,
+  labelColors = {},
 }: {
   columns: BoardColumnModel[];
   basePath: string;
@@ -70,6 +71,7 @@ export function Board({
   canManage: boolean;
   users: { id: string; name: string }[];
   meId: string | null;
+  labelColors?: Record<string, string>;
 }) {
   const router = useRouter();
   const statuses = useMemo(() => columns.map((column) => column.status), [columns]);
@@ -379,7 +381,9 @@ export function Board({
         {card.labels.length > 0 ? (
           <ul className="labels">
             {card.labels.map((label) => (
-              <li key={label}>{label}</li>
+              <li key={label} style={labelColors[label.toLowerCase()] ? ({ "--label": labelColors[label.toLowerCase()] } as React.CSSProperties) : undefined}>
+                {label}
+              </li>
             ))}
           </ul>
         ) : null}
