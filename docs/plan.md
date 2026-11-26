@@ -225,7 +225,7 @@ paying for.
 | --- | --- | --- | --- |
 | E1 ✅ | Sync design and threat model ([`docs/decisions/004-sync.md`](decisions/004-sync.md)): Automerge documents in Rust with `workspace.json` as a projection, a repair step for merges, sealed and signed envelopes, keys and pairing, the relay's API, and what each attacker can and can't do. Three open questions for the owner at the end | Get security right first | S |
 | E2 ✅ | Automerge document per project and per page in the Rust core: `crates/hermione-sync` turns a v3 file into a vault document, one per project and one per page body, writes only what changed, merges copies and gives the v3 file back; `packages/core/src/repair.ts` settles what two merged devices leave inconsistent. Tests merge three simulated devices in every order. The app switches to the documents when sync is turned on (E13) | Merging without conflicts | L |
-| E3 | Encrypted change format: per-vault key, Ed25519 device signatures | The relay can't read anything | L |
+| E3 ✅ | Encrypted change format: per-vault key, Ed25519 device signatures. `envelope.rs` seals each change with XChaCha20-Poly1305 under a per-document key and signs it; `exchange.rs` sends only what's new, numbered without gaps, and refuses tampered, foreign, revoked or forged envelopes one by one. Keys are kept in memory for now; the keychain comes with pairing (E5) | The relay can't read anything | L |
 | E4 | Relay server (small Rust service), plus a Docker image for self-hosting | Pro service; self-hostable for trust | L |
 | E5 | Pair a device by QR code; 12-word recovery phrase; keys in the Keychain | Easy and private | M |
 | E6 | Devices list with revoke | Lost laptop | S |

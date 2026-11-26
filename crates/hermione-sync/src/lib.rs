@@ -10,13 +10,18 @@
 //! the documents (merged with other devices) back into that file. Merging is
 //! Automerge's: changes to different fields all survive, and two writes to the
 //! same field settle on the same value everywhere.
+//!
+//! Between devices, changes travel as sealed, signed [`envelope`]s;
+//! [`exchange`] turns a replica's new changes into envelopes and back.
 
+pub mod envelope;
+pub mod exchange;
 mod reconcile;
 mod schema;
 
 use std::collections::BTreeMap;
 
-use automerge::{ActorId, AutoCommit, ROOT};
+use automerge::{ActorId, AutoCommit, Change, ChangeHash, ROOT};
 use serde_json::{json, Map, Value};
 
 pub use reconcile::to_json;
@@ -26,6 +31,8 @@ pub enum Error {
     Automerge(automerge::AutomergeError),
     /// The input wasn't a v3 store, or a document didn't have the expected shape.
     Shape(String),
+    /// An envelope didn't check out, or held a change it shouldn't.
+    Envelope(envelope::EnvelopeError),
 }
 
 impl std::fmt::Display for Error {
@@ -33,6 +40,7 @@ impl std::fmt::Display for Error {
         match self {
             Error::Automerge(error) => write!(f, "{error}"),
             Error::Shape(message) => f.write_str(message),
+            Error::Envelope(error) => write!(f, "{error}"),
         }
     }
 }
@@ -42,6 +50,12 @@ impl std::error::Error for Error {}
 impl From<automerge::AutomergeError> for Error {
     fn from(error: automerge::AutomergeError) -> Self {
         Error::Automerge(error)
+    }
+}
+
+impl From<envelope::EnvelopeError> for Error {
+    fn from(error: envelope::EnvelopeError) -> Self {
+        Error::Envelope(error)
     }
 }
 
@@ -298,5 +312,112 @@ impl Replica {
             }
         }
         Ok(replica)
+    }
+
+    /// Every document by name, for walking all of them.
+    fn named_mut(&mut self) -> Vec<(String, &mut AutoCommit)> {
+        let mut out = vec![("vault".to_string(), &mut self.vault)];
+        out.extend(
+            self.projects
+                .iter_mut()
+                .map(|(id, doc)| (format!("project/{id}"), doc)),
+        );
+        out.extend(
+            self.pages
+                .iter_mut()
+                .map(|(id, doc)| (format!("page/{id}"), doc)),
+        );
+        out
+    }
+
+    /// The document called `name`, made empty if this copy hasn't got it yet.
+    fn named(&mut self, name: &str) -> Result<&mut AutoCommit> {
+        let fresh = self.doc();
+        if name == "vault" {
+            Ok(&mut self.vault)
+        } else if let Some(id) = name.strip_prefix("project/") {
+            Ok(self.projects.entry(id.to_string()).or_insert(fresh))
+        } else if let Some(id) = name.strip_prefix("page/") {
+            Ok(self.pages.entry(id.to_string()).or_insert(fresh))
+        } else {
+            Err(Error::Shape(format!("Unknown document {name}.")))
+        }
+    }
+
+    /// Where every document is now, as hex change hashes: what to remember
+    /// after sending, so the next send starts from here.
+    pub fn heads(&mut self) -> BTreeMap<String, Vec<String>> {
+        self.named_mut()
+            .into_iter()
+            .map(|(name, doc)| {
+                (
+                    name,
+                    doc.get_heads().iter().map(ChangeHash::to_string).collect(),
+                )
+            })
+            .collect()
+    }
+
+    /// This device's own changes since `since` (from [`Replica::heads`]), per
+    /// document, each as length-prefixed Automerge change bytes. Changes from
+    /// other devices are theirs to send, so they're left out.
+    pub fn local_changes(
+        &mut self,
+        since: &BTreeMap<String, Vec<String>>,
+    ) -> Result<Vec<(String, Vec<u8>)>> {
+        let actor = self.actor.clone();
+        let mut out = Vec::new();
+        for (name, doc) in self.named_mut() {
+            let heads = since
+                .get(&name)
+                .into_iter()
+                .flatten()
+                .map(|hash| {
+                    hash.parse::<ChangeHash>()
+                        .map_err(|_| Error::Shape(format!("{hash} isn't a change hash.")))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let mut payload = Vec::new();
+            for change in doc
+                .get_changes(&heads)
+                .into_iter()
+                .filter(|change| *change.actor_id() == actor)
+            {
+                let bytes = change.raw_bytes();
+                payload.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+                payload.extend_from_slice(bytes);
+            }
+            if !payload.is_empty() {
+                out.push((name, payload));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Merge changes that arrived for document `name` from device `from`.
+    /// Every change inside must be that device's own: a device can't pass off
+    /// changes as another's.
+    pub fn receive(&mut self, name: &str, from: &[u8], payload: &[u8]) -> Result<()> {
+        let mut changes = Vec::new();
+        let mut rest = payload;
+        while !rest.is_empty() {
+            let malformed = || Error::Shape("The changes in an envelope are cut short.".into());
+            let length = u32::from_be_bytes(
+                rest.get(..4)
+                    .ok_or_else(malformed)?
+                    .try_into()
+                    .expect("4 bytes"),
+            ) as usize;
+            let bytes = rest.get(4..4 + length).ok_or_else(malformed)?;
+            let change = Change::try_from(bytes)
+                .map_err(|error| Error::Shape(format!("A change didn't load: {error}")))?;
+            if change.actor_id().to_bytes() != from {
+                return Err(Error::Envelope(envelope::EnvelopeError::BadSignature));
+            }
+            changes.push(change);
+            rest = &rest[4 + length..];
+        }
+        self.named(name)?.apply_changes(changes)?;
+        Ok(())
     }
 }

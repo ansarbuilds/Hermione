@@ -145,6 +145,17 @@ Each envelope carries:
   the relay can't tell a status change from a renamed issue by length.
 - **Sequence numbers** are per device and must have no gaps. A gap means the
   relay (or the network) held something back, and the app says so.
+- **A device's id is its public key**, and also its Automerge actor, so
+  every change names the device that made it. A device opening an envelope
+  checks that each change inside is the signer's own: a paired device can't
+  pass off changes as another's.
+- **Built (E3):** `crates/hermione-sync/src/envelope.rs` (the format, sealing,
+  signing, padding to 256 B, 1, 4, 16 or 64 KiB and then 64 KiB steps, and
+  sequence tracking) and `exchange.rs` (an outbox that seals only this
+  device's changes since its last send, and a receiver that refuses a bad
+  envelope on its own without stopping the rest). Changes are sealed
+  uncompressed. The first device's import travels as a snapshot, not as
+  envelopes, so sequence numbers start after it.
 - **Attachments** are not in the documents. Each file is sealed with a key
   derived from the vault key and stored under the keyed hash
   (HMAC-SHA256) of its contents, so the relay can't recognise a known file by
