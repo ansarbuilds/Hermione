@@ -14,6 +14,7 @@ export function PageForm({
   page,
   parents,
   defaultParentId,
+  template,
   cancelHref,
   submitLabel,
 }: {
@@ -21,6 +22,7 @@ export function PageForm({
   page?: Page;
   parents: { id: string; label: string }[];
   defaultParentId?: string | null;
+  template?: { title: string; body: string; icon: string | null };
   cancelHref: string;
   submitLabel: string;
 }) {
@@ -36,9 +38,10 @@ export function PageForm({
           {state.error}
         </p>
       ) : null}
+      {template?.icon ? <input type="hidden" name="icon" value={template.icon} /> : null}
       <label className="field field-wide">
         <span>Title</span>
-        <input name="title" required maxLength={200} defaultValue={pick("title", page?.title)} autoFocus />
+        <input name="title" required maxLength={200} defaultValue={pick("title", page?.title ?? template?.title)} autoFocus />
       </label>
       <div className="field field-wide">
         <span>Parent page</span>
@@ -54,7 +57,7 @@ export function PageForm({
       </div>
       <div className="field field-wide">
         <span>Content</span>
-        <MarkdownEditor name="body" label="Content" defaultValue={pick("body", page?.body)} rows={22} allowSplit />
+        <MarkdownEditor name="body" label="Content" defaultValue={pick("body", page?.body ?? template?.body)} rows={22} allowSplit />
       </div>
       <div className="form-actions field-wide">
         <button type="submit" className="button" disabled={pending}>

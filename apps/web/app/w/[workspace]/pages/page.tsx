@@ -41,8 +41,9 @@ export default async function PagesIndex({
   const { workspace } = result;
   const base = `/w/${workspace.slug}`;
 
+  const archived = workspace.pages.filter((page) => page.status === "archived");
   const pages = workspace.pages
-    .slice()
+    .filter((page) => page.status !== "archived")
     .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
 
   return (
@@ -78,8 +79,8 @@ export default async function PagesIndex({
             return (
               <li key={page.id} style={{ "--i": index } as React.CSSProperties}>
                 <Link href={`${base}/pages/${page.slug}`}>
-                  <span className="page-index-icon" aria-hidden="true">
-                    <Icon name={children > 0 ? "book" : "file"} size={18} />
+                  <span className="page-index-icon" data-emoji={Boolean(page.icon)} aria-hidden="true">
+                    {page.icon ? page.icon : <Icon name={children > 0 ? "book" : "file"} size={18} />}
                   </span>
                   <span className="page-index-title">{page.title}</span>
                   {summary ? <span className="page-index-excerpt">{summary}</span> : null}
@@ -99,7 +100,12 @@ export default async function PagesIndex({
                         {under}
                       </span>
                     ) : null}
-                    {page.status === "archived" ? <span>Archived</span> : null}
+                    {page.comments.length ? (
+                      <span>
+                        <Icon name="message" size={12} />
+                        {page.comments.length}
+                      </span>
+                    ) : null}
                   </span>
                 </Link>
               </li>
@@ -107,6 +113,24 @@ export default async function PagesIndex({
           })}
         </ul>
       )}
+      {archived.length ? (
+        <details className="archived-pages">
+          <summary>
+            <Icon name="folder" size={14} /> Archived ({archived.length})
+          </summary>
+          <ul className="plain-list">
+            {archived.map((page) => (
+              <li key={page.id}>
+                <Link href={`${base}/pages/${page.slug}`}>
+                  <strong>{page.title}</strong>
+                  <span className="muted">Updated {formatTimestamp(page.updatedAt)}</span>
+                  <Icon name="chevron-right" size={14} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </section>
   );
 }
