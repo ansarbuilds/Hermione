@@ -1,0 +1,890 @@
+{
+  "version": 2,
+  "revision": 7,
+  "workspaces": {
+    "hermione": {
+      "id": "018f1000-0000-4000-8000-000000000001",
+      "slug": "hermione",
+      "name": "Hermione",
+      "project": {
+        "id": "018f2000-0000-4000-8000-000000000001",
+        "key": "HER",
+        "name": "Hermione",
+        "description": "Build the open-source workspace for issues, boards, sprints, and pages.",
+        "type": "software"
+      },
+      "workflow": {
+        "id": "018f3000-0000-4000-8000-000000000001",
+        "name": "Software default",
+        "statuses": [
+          {
+            "id": "018f4000-0000-4000-8000-000000000001",
+            "key": "todo",
+            "name": "To do",
+            "category": "todo",
+            "position": 0
+          },
+          {
+            "id": "018f4000-0000-4000-8000-000000000002",
+            "key": "in_progress",
+            "name": "In progress",
+            "category": "in_progress",
+            "position": 1
+          },
+          {
+            "id": "018f4000-0000-4000-8000-000000000003",
+            "key": "in_review",
+            "name": "In review",
+            "category": "in_progress",
+            "position": 2
+          },
+          {
+            "id": "018f4000-0000-4000-8000-000000000004",
+            "key": "done",
+            "name": "Done",
+            "category": "done",
+            "position": 3
+          }
+        ]
+      },
+      "users": [
+        {
+          "id": "018f0000-0000-4000-8000-000000000001",
+          "name": "Mina Calder",
+          "handle": "mina",
+          "email": "mina@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000002",
+          "name": "Jules Okonkwo",
+          "handle": "jules",
+          "email": "jules@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000003",
+          "name": "Samir Rahman",
+          "handle": "samir",
+          "email": "samir@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000004",
+          "name": "Priya Nair",
+          "handle": "priya",
+          "email": "priya@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000005",
+          "name": "Noah Berg",
+          "handle": "noah",
+          "email": "noah@hermione.dev"
+        }
+      ],
+      "memberships": [
+        {
+          "userId": "018f0000-0000-4000-8000-000000000001",
+          "orgRole": "owner",
+          "projectRole": "admin"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000002",
+          "orgRole": "admin",
+          "projectRole": "admin"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000003",
+          "orgRole": "member",
+          "projectRole": "contributor"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000004",
+          "orgRole": "member",
+          "projectRole": "contributor"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000005",
+          "orgRole": "member",
+          "projectRole": "viewer"
+        }
+      ],
+      "sprint": {
+        "id": "018f5000-0000-4000-8000-000000000001",
+        "name": "Foundation",
+        "goal": "Give the product a domain model, a database, and a workspace you can click through.",
+        "state": "active",
+        "startsOn": "2026-11-17",
+        "endsOn": "2026-11-28"
+      },
+      "issues": [
+        {
+          "storyPoints": 8,
+          "parentId": null,
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "foundation"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-000000000001",
+          "number": 1,
+          "type": "epic",
+          "summary": "Foundation of the workspace",
+          "description": "The foundation covers the domain model, the permission policy, the Postgres schema, and this sample workspace.\n\nAccounts, saved edits, and enforced transitions sit outside this epic.",
+          "statusId": "018f4000-0000-4000-8000-000000000002",
+          "priority": "high",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000001",
+          "rank": 10,
+          "createdAt": "2026-11-17T15:00:00.000Z",
+          "updatedAt": "2026-11-24T15:00:00.000Z",
+          "key": "HER-1",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000001"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 5,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "domain"
+          ],
+          "comments": [
+            {
+              "id": "018f9000-0000-4000-8000-000000000001",
+              "authorId": "018f0000-0000-4000-8000-000000000003",
+              "body": "Issue keys are `HER-2`. The formatter rejects a lowercase project key and a number below 1.",
+              "createdAt": "2026-11-21T11:00:00.000Z"
+            }
+          ],
+          "id": "018f8000-0000-4000-8000-000000000002",
+          "number": 2,
+          "type": "story",
+          "summary": "Model an issue (edited in v2-undo)",
+          "description": "An issue needs a stable key, a type, a status, a priority, an optional parent, and labels.\n\nThose types live in the domain package. The database schema mirrors them. This workspace is the shared fixture.",
+          "statusId": "018f4000-0000-4000-8000-000000000003",
+          "priority": "high",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000002",
+          "rank": 20,
+          "createdAt": "2026-11-18T15:00:00.000Z",
+          "updatedAt": "2026-11-22T15:00:00.000Z",
+          "key": "HER-2",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000002"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 5,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "board"
+          ],
+          "comments": [
+            {
+              "id": "018f9000-0000-4000-8000-000000000002",
+              "authorId": "018f0000-0000-4000-8000-000000000002",
+              "body": "Columns are statuses on the default workflow. Swimlanes and WIP limits can wait until a board has saved configuration.",
+              "createdAt": "2026-11-22T14:10:00.000Z"
+            },
+            {
+              "id": "018f9000-0000-4000-8000-000000000003",
+              "authorId": "018f0000-0000-4000-8000-000000000001",
+              "body": "Local moves are enough to judge the layout. Do not persist a transition until `can()` is in the write path.",
+              "createdAt": "2026-11-23T18:40:00.000Z"
+            }
+          ],
+          "id": "018f8000-0000-4000-8000-000000000003",
+          "number": 3,
+          "type": "story",
+          "summary": "Kanban board for the active sprint",
+          "description": "The board is the active sprint, split into one column per status.\n\nMoves update this tab only. Saving a transition comes next, and it has to ask the permission policy first.",
+          "statusId": "018f4000-0000-4000-8000-000000000002",
+          "priority": "high",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000001",
+          "rank": 30,
+          "createdAt": "2026-11-18T16:00:00.000Z",
+          "updatedAt": "2026-11-23T18:40:00.000Z",
+          "key": "HER-3",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000001"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 2,
+          "parentId": "018f8000-0000-4000-8000-000000000002",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "domain"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-000000000004",
+          "number": 4,
+          "type": "subtask",
+          "summary": "Issue keys and rank",
+          "description": "Keys look like `HER-4`. The formatter rejects a short or lowercase project key and a number below 1. Rank is an integer so a later ordering pass can insert between items.",
+          "statusId": "018f4000-0000-4000-8000-000000000004",
+          "priority": "medium",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000003",
+          "rank": 40,
+          "createdAt": "2026-11-19T15:00:00.000Z",
+          "updatedAt": "2026-11-21T15:00:00.000Z",
+          "key": "HER-4",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000003"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 3,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": "2026-11-26",
+          "labels": [
+            "permissions"
+          ],
+          "comments": [
+            {
+              "id": "018f9000-0000-4000-8000-000000000004",
+              "authorId": "018f0000-0000-4000-8000-000000000004",
+              "body": "A viewer is refused `issue.transition` in the policy tests. The board never asks, because a move is still only React state.",
+              "createdAt": "2026-11-24T15:05:00.000Z"
+            },
+            {
+              "id": "018f9000-0000-4000-8000-000000000005",
+              "authorId": "018f0000-0000-4000-8000-000000000005",
+              "body": "I can reproduce the gap from the sample board. I should not be able to do that once status changes are saved.",
+              "createdAt": "2026-11-24T16:20:00.000Z"
+            }
+          ],
+          "id": "018f8000-0000-4000-8000-000000000005",
+          "number": 5,
+          "type": "bug",
+          "summary": "A viewer can move a card",
+          "description": "The policy refuses `issue.transition` for a viewer. The board does not ask yet, because a move is still local React state.\n\nWhen a status change is saved, a viewer must not be able to make it.",
+          "statusId": "018f4000-0000-4000-8000-000000000003",
+          "priority": "high",
+          "reporterId": "018f0000-0000-4000-8000-000000000004",
+          "assigneeId": "018f0000-0000-4000-8000-000000000004",
+          "rank": 50,
+          "createdAt": "2026-11-20T15:00:00.000Z",
+          "updatedAt": "2026-11-24T16:20:00.000Z",
+          "key": "HER-5",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000004",
+            "018f0000-0000-4000-8000-000000000004"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 5,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": null,
+          "dueOn": null,
+          "labels": [
+            "pages"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-000000000006",
+          "number": 6,
+          "type": "story",
+          "summary": "Create and edit pages in the space",
+          "description": "Pages already render from the sample space. Still open: create, edit, reorder, and restrict a page.",
+          "statusId": "018f4000-0000-4000-8000-000000000001",
+          "priority": "medium",
+          "reporterId": "018f0000-0000-4000-8000-000000000002",
+          "assigneeId": "018f0000-0000-4000-8000-000000000002",
+          "rank": 60,
+          "createdAt": "2026-11-20T16:00:00.000Z",
+          "updatedAt": "2026-11-20T16:00:00.000Z",
+          "key": "HER-6",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000002",
+            "018f0000-0000-4000-8000-000000000002"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 3,
+          "parentId": "018f8000-0000-4000-8000-000000000006",
+          "sprintId": null,
+          "dueOn": null,
+          "labels": [
+            "pages"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-000000000007",
+          "number": 7,
+          "type": "task",
+          "summary": "Show page version history",
+          "description": "Every save should append a page version. The table exists. The history view does not.",
+          "statusId": "018f4000-0000-4000-8000-000000000001",
+          "priority": "low",
+          "reporterId": "018f0000-0000-4000-8000-000000000002",
+          "assigneeId": "018f0000-0000-4000-8000-000000000002",
+          "rank": 70,
+          "createdAt": "2026-11-20T17:00:00.000Z",
+          "updatedAt": "2026-11-20T17:00:00.000Z",
+          "key": "HER-7",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000002",
+            "018f0000-0000-4000-8000-000000000002"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 5,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "permissions"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-000000000008",
+          "number": 8,
+          "type": "story",
+          "summary": "Enforce the permission matrix on writes",
+          "description": "`can()` is the first policy: organization role, then project role. The sample workspace does not enforce it on clicks yet.",
+          "statusId": "018f4000-0000-4000-8000-000000000001",
+          "priority": "high",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000004",
+          "rank": 80,
+          "createdAt": "2026-11-21T15:00:00.000Z",
+          "updatedAt": "2026-11-21T15:00:00.000Z",
+          "key": "HER-8",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000004"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 3,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "data"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-000000000009",
+          "number": 9,
+          "type": "task",
+          "summary": "Postgres schema and sample seed",
+          "description": "The Drizzle schema covers issues, workflows, sprints, boards, spaces, and pages. The seed loads this workspace into Postgres.",
+          "statusId": "018f4000-0000-4000-8000-000000000004",
+          "priority": "medium",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000003",
+          "rank": 90,
+          "createdAt": "2026-11-19T18:00:00.000Z",
+          "updatedAt": "2026-11-24T17:00:00.000Z",
+          "key": "HER-9",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000003"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 8,
+          "parentId": null,
+          "sprintId": null,
+          "dueOn": null,
+          "labels": [
+            "search"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-00000000000a",
+          "number": 10,
+          "type": "story",
+          "summary": "Search issues and pages",
+          "description": "Find an issue or a page by words in the summary, description, title, and body. Postgres full text is enough for the first search.",
+          "statusId": "018f4000-0000-4000-8000-000000000001",
+          "priority": "medium",
+          "reporterId": "018f0000-0000-4000-8000-000000000003",
+          "assigneeId": "018f0000-0000-4000-8000-000000000003",
+          "rank": 100,
+          "createdAt": "2026-11-22T15:00:00.000Z",
+          "updatedAt": "2026-11-22T15:00:00.000Z",
+          "key": "HER-10",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000003",
+            "018f0000-0000-4000-8000-000000000003"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 5,
+          "parentId": "018f8000-0000-4000-8000-000000000001",
+          "sprintId": null,
+          "dueOn": null,
+          "labels": [
+            "agile"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-00000000000b",
+          "number": 11,
+          "type": "story",
+          "summary": "Plan a sprint and read its outcome",
+          "description": "Start a sprint from the backlog, finish it, and show how much landed. Estimation already has a story-point field.",
+          "statusId": "018f4000-0000-4000-8000-000000000001",
+          "priority": "medium",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000001",
+          "rank": 110,
+          "createdAt": "2026-11-22T16:00:00.000Z",
+          "updatedAt": "2026-11-22T16:00:00.000Z",
+          "key": "HER-11",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000001"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 2,
+          "parentId": "018f8000-0000-4000-8000-000000000006",
+          "sprintId": null,
+          "dueOn": null,
+          "labels": [
+            "pages"
+          ],
+          "comments": [],
+          "id": "018f8000-0000-4000-8000-00000000000c",
+          "number": 12,
+          "type": "task",
+          "summary": "Thread comments on a page",
+          "description": "Page comments exist in the schema and on the workflow note. Threads, resolve, and inline anchors are still open.",
+          "statusId": "018f4000-0000-4000-8000-000000000001",
+          "priority": "low",
+          "reporterId": "018f0000-0000-4000-8000-000000000004",
+          "assigneeId": "018f0000-0000-4000-8000-000000000004",
+          "rank": 120,
+          "createdAt": "2026-11-23T15:00:00.000Z",
+          "updatedAt": "2026-11-23T15:00:00.000Z",
+          "key": "HER-12",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000004",
+            "018f0000-0000-4000-8000-000000000004"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        },
+        {
+          "storyPoints": 2,
+          "parentId": "018f8000-0000-4000-8000-000000000002",
+          "sprintId": "018f5000-0000-4000-8000-000000000001",
+          "dueOn": null,
+          "labels": [
+            "domain"
+          ],
+          "comments": [],
+          "id": "0190a000-0000-4000-8000-000000000013",
+          "number": 13,
+          "type": "subtask",
+          "summary": "An issue created in v2-undo",
+          "description": "Written by v2-undo.",
+          "statusId": "018f4000-0000-4000-8000-000000000004",
+          "priority": "medium",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000003",
+          "rank": 40,
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "updatedAt": "2026-11-20T10:00:00.000Z",
+          "key": "HER-13",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000003"
+          ],
+          "releaseId": null,
+          "customFields": {},
+          "archived": false
+        }
+      ],
+      "space": {
+        "id": "018f6000-0000-4000-8000-000000000001",
+        "key": "HAND",
+        "name": "Handbook",
+        "description": "The notes that explain how Hermione is built."
+      },
+      "pages": [
+        {
+          "id": "018f7000-0000-4000-8000-000000000001",
+          "title": "Getting started",
+          "slug": "getting-started",
+          "parentId": null,
+          "status": "current",
+          "position": 0,
+          "authorId": "018f0000-0000-4000-8000-000000000001",
+          "updatedAt": "2026-11-21T09:30:00.000Z",
+          "comments": [],
+          "body": "This is a sample workspace you can actually use. Issues, board moves, and pages are saved on this machine.\n\n## Try this\n\n- Open the board and drag a card. The move is still there after you reload.\n- Create an issue, or open one and edit it.\n- Use the page tree to move from this note to the engineering handbook.\n\nThe same sample world is the fixture in the domain package and the seed for Postgres.\n\nAdded in v2-undo.",
+          "icon": null,
+          "cover": null
+        },
+        {
+          "id": "018f7000-0000-4000-8000-000000000002",
+          "title": "Product principles",
+          "slug": "product-principles",
+          "parentId": null,
+          "status": "current",
+          "position": 1,
+          "authorId": "018f0000-0000-4000-8000-000000000001",
+          "updatedAt": "2026-11-24T15:10:00.000Z",
+          "comments": [],
+          "body": "## Work and the reason for it stay together\n\nAn issue says what is changing. A page says why the system works that way. Hermione keeps both in one workspace.\n\n## Rules live in the domain\n\nA status, a permission, and an issue key are TypeScript. The interface and the database follow that model.\n\n## The workflows are familiar, the code is ours\n\nProjects, issues, sprints, boards, spaces, and pages are the workflows teams already use. Hermione implements them in original code.",
+          "icon": null,
+          "cover": null
+        },
+        {
+          "id": "018f7000-0000-4000-8000-000000000003",
+          "title": "Engineering handbook",
+          "slug": "engineering-handbook",
+          "parentId": null,
+          "status": "current",
+          "position": 2,
+          "authorId": "018f0000-0000-4000-8000-000000000002",
+          "updatedAt": "2026-11-24T15:20:00.000Z",
+          "comments": [],
+          "body": "## Where the code lives\n\n- `apps/web` is the interface.\n- `packages/domain` holds types, permissions, and this sample workspace.\n- `packages/db` holds the Postgres schema and the seed.\n- `docs/parity.md` is the capability list.\n\n## How a change should land\n\nPick a row in the capability list. Extend the domain or the schema first, then show it in the interface. Add a test when the behavior is a rule.",
+          "icon": null,
+          "cover": null
+        },
+        {
+          "id": "018f7000-0000-4000-8000-000000000004",
+          "title": "Workflow notes",
+          "slug": "workflow-notes",
+          "parentId": "018f7000-0000-4000-8000-000000000003",
+          "status": "current",
+          "position": 0,
+          "authorId": "018f0000-0000-4000-8000-000000000002",
+          "updatedAt": "2026-11-24T15:30:00.000Z",
+          "comments": [
+            {
+              "id": "018fe000-0000-4000-8000-000000000001",
+              "authorId": "018f0000-0000-4000-8000-000000000001",
+              "body": "When the engine lands, a move should be a named transition, and a viewer should fail `issue.transition` before anything is written.",
+              "createdAt": "2026-11-24T16:00:00.000Z"
+            }
+          ],
+          "body": "A software project starts with four statuses.\n\n- **To do** is a to-do status.\n- **In progress** and **In review** are in-progress statuses.\n- **Done** is a done status.\n\nThe board renders one column per status. Transitions are stored on the workflow. The engine that will enforce them is still ahead. Today a card can move to any column.",
+          "icon": null,
+          "cover": null
+        }
+      ],
+      "sprints": [
+        {
+          "id": "018f5000-0000-4000-8000-000000000001",
+          "name": "Foundation",
+          "goal": "Give the product a domain model, a database, and a workspace you can click through.",
+          "state": "active",
+          "startsOn": "2026-11-17",
+          "endsOn": "2026-11-28"
+        }
+      ],
+      "releases": [],
+      "labels": [],
+      "customFields": [],
+      "savedViews": [],
+      "inboxReadAt": null
+    },
+    "side-project": {
+      "id": "0190b000-0000-4000-8000-0000000000aa",
+      "slug": "side-project",
+      "name": "Side project",
+      "project": {
+        "id": "0190b000-0000-4000-8000-0000000000ab",
+        "key": "SIDE",
+        "name": "Side project",
+        "description": "Build the open-source workspace for issues, boards, sprints, and pages.",
+        "type": "software"
+      },
+      "workflow": {
+        "id": "018f3000-0000-4000-8000-000000000001",
+        "name": "Software default",
+        "statuses": [
+          {
+            "id": "018f4000-0000-4000-8000-000000000001",
+            "key": "todo",
+            "name": "To do",
+            "category": "todo",
+            "position": 0
+          },
+          {
+            "id": "018f4000-0000-4000-8000-000000000002",
+            "key": "in_progress",
+            "name": "In progress",
+            "category": "in_progress",
+            "position": 1
+          },
+          {
+            "id": "018f4000-0000-4000-8000-000000000003",
+            "key": "in_review",
+            "name": "In review",
+            "category": "in_progress",
+            "position": 2
+          },
+          {
+            "id": "018f4000-0000-4000-8000-000000000004",
+            "key": "done",
+            "name": "Done",
+            "category": "done",
+            "position": 3
+          }
+        ]
+      },
+      "users": [
+        {
+          "id": "018f0000-0000-4000-8000-000000000001",
+          "name": "Mina Calder",
+          "handle": "mina",
+          "email": "mina@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000002",
+          "name": "Jules Okonkwo",
+          "handle": "jules",
+          "email": "jules@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000003",
+          "name": "Samir Rahman",
+          "handle": "samir",
+          "email": "samir@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000004",
+          "name": "Priya Nair",
+          "handle": "priya",
+          "email": "priya@hermione.dev"
+        },
+        {
+          "id": "018f0000-0000-4000-8000-000000000005",
+          "name": "Noah Berg",
+          "handle": "noah",
+          "email": "noah@hermione.dev"
+        }
+      ],
+      "memberships": [
+        {
+          "userId": "018f0000-0000-4000-8000-000000000001",
+          "orgRole": "owner",
+          "projectRole": "admin"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000002",
+          "orgRole": "admin",
+          "projectRole": "admin"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000003",
+          "orgRole": "member",
+          "projectRole": "contributor"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000004",
+          "orgRole": "member",
+          "projectRole": "contributor"
+        },
+        {
+          "userId": "018f0000-0000-4000-8000-000000000005",
+          "orgRole": "member",
+          "projectRole": "viewer"
+        }
+      ],
+      "sprint": null,
+      "issues": [
+        {
+          "storyPoints": 8,
+          "parentId": null,
+          "sprintId": null,
+          "dueOn": null,
+          "labels": [
+            "foundation"
+          ],
+          "comments": [],
+          "id": "0190b000-0000-4000-8000-0000000000c1",
+          "number": 1,
+          "type": "epic",
+          "summary": "First side issue",
+          "description": "The foundation covers the domain model, the permission policy, the Postgres schema, and this sample workspace.\n\nAccounts, saved edits, and enforced transitions sit outside this epic.",
+          "statusId": "018f4000-0000-4000-8000-000000000002",
+          "priority": "high",
+          "reporterId": "018f0000-0000-4000-8000-000000000001",
+          "assigneeId": "018f0000-0000-4000-8000-000000000001",
+          "rank": 10,
+          "createdAt": "2026-11-17T15:00:00.000Z",
+          "updatedAt": "2026-11-24T15:00:00.000Z",
+          "key": "SIDE-1",
+          "links": [],
+          "worklogs": [],
+          "estimateMinutes": null,
+          "attachments": [
+            {
+              "id": "0190b000-0000-4000-8000-000000000001",
+              "name": "notes.txt",
+              "size": 5,
+              "contentType": "text/plain",
+              "addedAt": "2026-11-21T10:00:00.000Z",
+              "authorId": "018f0000-0000-4000-8000-000000000001"
+            }
+          ],
+          "activity": [],
+          "watcherIds": [
+            "018f0000-0000-4000-8000-000000000001",
+            "018f0000-0000-4000-8000-000000000001"
+          ],
+          "releaseId": null,
+          "customFields": {
+            "0190b000-0000-4000-8000-0000000000f1": "Mac"
+          },
+          "archived": false
+        }
+      ],
+      "space": {
+        "id": "018f6000-0000-4000-8000-000000000001",
+        "key": "HAND",
+        "name": "Handbook",
+        "description": "The notes that explain how Hermione is built."
+      },
+      "pages": [],
+      "sprints": [],
+      "releases": [],
+      "labels": [],
+      "customFields": [
+        {
+          "id": "0190b000-0000-4000-8000-0000000000f1",
+          "name": "Area",
+          "type": "select",
+          "options": [
+            "Web",
+            "Mac"
+          ]
+        }
+      ],
+      "savedViews": [],
+      "inboxReadAt": null
+    }
+  },
+  "pageVersions": {
+    "hermione": {
+      "018f7000-0000-4000-8000-000000000001": [
+        {
+          "title": "Getting started",
+          "body": "This is a sample workspace you can actually use. Issues, board moves, and pages are saved on this machine.\n\n## Try this\n\n- Open the board and drag a card. The move is still there after you reload.\n- Create an issue, or open one and edit it.\n- Use the page tree to move from this note to the engineering handbook.\n\nThe same sample world is the fixture in the domain package and the seed for Postgres.",
+          "authorId": "018f0000-0000-4000-8000-000000000001",
+          "savedAt": "2026-11-24T15:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "order": [
+    "hermione",
+    "side-project"
+  ],
+  "removed": [],
+  "lastOpened": "side-project"
+}

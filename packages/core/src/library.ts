@@ -148,6 +148,8 @@ export function createLibrary(store: Store) {
     const parsed = (await readJson(storeDoc)) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== "object") {
       fileVersion = null;
+      // The very first version saved only board moves, in board-moves.json.
+      if ((await store.size("board-moves")) !== null) return migrate({});
       return emptyStore();
     }
     fileVersion = typeof parsed.version === "number" ? parsed.version : 1;
