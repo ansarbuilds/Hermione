@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { boardColumns } from "@hermione/domain";
+import { boardColumns, can } from "@hermione/domain";
+import { IssuePeek } from "@/components/issue-peek";
+import { epicOf } from "@/lib/epics";
 import { Board, type BoardCard } from "@/components/board";
 import { formatDay } from "@/lib/format";
-import { getWorkspace } from "@/lib/workspace";
+import { currentMember, getWorkspace } from "@/lib/workspace";
 import { sprintStats } from "@/lib/sprint";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/avatar";
@@ -12,15 +14,21 @@ export const metadata: Metadata = { title: "Board" };
 
 export default async function BoardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspace: string }>;
+  searchParams: Promise<{ peek?: string }>;
 }) {
   const { workspace: slug } = await params;
+  const { peek } = await searchParams;
   const result = await getWorkspace(slug);
   if (!result) notFound();
   const { workspace, source } = result;
   const base = `/w/${workspace.slug}`;
   const users = new Map(workspace.users.map((user) => [user.id, user.name]));
+  const byId = new Map(workspace.issues.map((issue) => [issue.id, issue]));
+  const me = currentMember(workspace);
+  const peeked = peek ? workspace.issues.find((issue) => issue.key === peek) : undefined;
   const columns = boardColumns(workspace).map((column) => ({
     status: column.status,
     issues: column.issues.map(
@@ -32,8 +40,15 @@ export default async function BoardPage({
         priority: issue.priority,
         storyPoints: issue.storyPoints,
         statusId: issue.statusId,
+        rank: issue.rank,
+        assigneeId: issue.assigneeId,
         assigneeName: issue.assigneeId ? users.get(issue.assigneeId) ?? null : null,
         labels: issue.labels,
+        dueOn: issue.dueOn,
+        ...(() => {
+          const epic = epicOf(issue, byId);
+          return { epicId: epic?.id ?? null, epicLabel: epic ? epic.summary : null };
+        })(),
       }),
     ),
   }));
@@ -112,7 +127,11 @@ export default async function BoardPage({
         basePath={base}
         workspaceSlug={workspace.slug}
         canSave={source === "local"}
+        canManage={Boolean(me && can(me.membership, "board.manage"))}
+        users={workspace.users.map((user) => ({ id: user.id, name: user.name }))}
+        meId={me?.user.id ?? null}
       />
+      {peeked ? <IssuePeek issue={peeked} workspace={workspace} closeHref={`${base}/board`} /> : null}
     </section>
   );
 }

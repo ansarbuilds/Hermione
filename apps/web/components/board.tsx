@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { moveIssue } from "@/app/w/[workspace]/board/actions";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { moveIssue, quickCreateIssue, setWipLimit } from "@/app/w/[workspace]/board/actions";
 import type { IssueType, Priority, Status } from "@hermione/domain";
-import { priorityLabel, typeLabel } from "@/lib/format";
+import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
 import { Select } from "./select";
+import { toast } from "./toaster";
 
 export interface BoardCard {
   id: string;
@@ -17,8 +19,13 @@ export interface BoardCard {
   priority: Priority;
   storyPoints: number | null;
   statusId: string;
+  rank: number;
+  assigneeId: string | null;
   assigneeName: string | null;
   labels: string[];
+  dueOn: string | null;
+  epicId: string | null;
+  epicLabel: string | null;
 }
 
 export interface BoardColumnModel {
@@ -26,211 +33,662 @@ export interface BoardColumnModel {
   issues: BoardCard[];
 }
 
+type GroupBy = "none" | "assignee" | "epic";
+type Drop = { statusId: string; beforeId: string | null } | null;
+
+const typeOrder: IssueType[] = ["epic", "story", "task", "bug", "subtask"];
+
+function dueState(dueOn: string | null): "overdue" | "soon" | null {
+  if (!dueOn) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  if (dueOn < today) return "overdue";
+  const soon = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  return dueOn <= soon ? "soon" : null;
+}
+
+function readCollapsed(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem("hermione-collapsed-columns") ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
 export function Board({
   columns,
   basePath,
   workspaceSlug,
   canSave,
+  canManage,
+  users,
+  meId,
 }: {
   columns: BoardColumnModel[];
   basePath: string;
   workspaceSlug: string;
   canSave: boolean;
+  canManage: boolean;
+  users: { id: string; name: string }[];
+  meId: string | null;
 }) {
-  const [state, setState] = useState(columns);
-  const [over, setOver] = useState<string | null>(null);
+  const router = useRouter();
+  const statuses = useMemo(() => columns.map((column) => column.status), [columns]);
+  const [cards, setCards] = useState(() => columns.flatMap((column) => column.issues));
+  const [drop, setDrop] = useState<Drop>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [settledId, setSettledId] = useState<string | null>(null);
-  const [landedColumn, setLandedColumn] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [burstId, setBurstId] = useState<string | null>(null);
+  const [grab, setGrab] = useState<{ id: string; statusId: string; rank: number; beforeId: string | null } | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const settleTimer = useRef<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<Set<string>>(new Set());
+  const [types, setTypes] = useState<Set<IssueType>>(new Set());
+  const [labelFilter, setLabelFilter] = useState<Set<string>>(new Set());
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [groupBy, setGroupBy] = useState<GroupBy>("none");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [adding, setAdding] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [editingWip, setEditingWip] = useState<string | null>(null);
+  const timers = useRef<number[]>([]);
   const [, startTransition] = useTransition();
 
-  useEffect(
-    () => () => {
-      if (settleTimer.current) window.clearTimeout(settleTimer.current);
-    },
-    [],
-  );
-
-  // The server sends fresh columns after every saved move. Re-sync on that
-  // change rather than remounting the board, which would cut the settle
-  // animation short. remoteSignature only changes when the board does.
-  const remoteSignature = columns
-    .map(
-      (column) =>
-        `${column.status.id}:${column.issues.map((issue) => `${issue.id}=${issue.statusId}`).join(",")}`,
-    )
-    .join("|");
-
   useEffect(() => {
-    setState(columns);
+    setCollapsed(readCollapsed());
+    try {
+      const saved = localStorage.getItem("hermione-board-group") as GroupBy | null;
+      if (saved === "assignee" || saved === "epic") setGroupBy(saved);
+    } catch {}
+    return () => timers.current.forEach((id) => window.clearTimeout(id));
+  }, []);
+
+  // The server sends fresh columns after each saved change; re-sync without remounting.
+  const remoteSignature = columns
+    .map((column) => `${column.status.id}:${column.status.wipLimit ?? ""}:${column.issues.map((issue) => `${issue.id}=${issue.rank}`).join(",")}`)
+    .join("|");
+  useEffect(() => {
+    setCards(columns.flatMap((column) => column.issues));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remoteSignature]);
 
-  function move(issueId: string, statusId: string) {
-    const before = state;
-    const current = before.flatMap((column) => column.issues).find((issue) => issue.id === issueId);
-    if (!current || current.statusId === statusId) return;
-    const destination = before.find((column) => column.status.id === statusId);
-    place(issueId, statusId);
-    setSettledId(issueId);
-    setLandedColumn(statusId);
-    setAnnouncement(`${current.key} moved to ${destination?.status.name ?? "another column"}.`);
-    if (settleTimer.current) window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(() => {
-      setSettledId((current) => (current === issueId ? null : current));
-      setLandedColumn((current) => (current === statusId ? null : current));
-    }, 520);
+  const allLabels = useMemo(() => [...new Set(cards.flatMap((card) => card.labels))].sort(), [cards]);
+  const needle = query.trim().toLowerCase();
+  const matches = (card: BoardCard) =>
+    !needle || card.summary.toLowerCase().includes(needle) || card.key.toLowerCase().includes(needle);
+  const visible = (card: BoardCard) =>
+    (people.size === 0 || people.has(card.assigneeId ?? "none")) &&
+    (types.size === 0 || types.has(card.type)) &&
+    (labelFilter.size === 0 || card.labels.some((label) => labelFilter.has(label))) &&
+    (!onlyMine || card.assigneeId === meId);
+  const filtering = people.size + types.size + labelFilter.size > 0 || onlyMine;
+
+  function later(fn: () => void, ms: number) {
+    timers.current.push(window.setTimeout(fn, ms));
+  }
+
+  function ordered(statusId: string, list = cards) {
+    return list.filter((card) => card.statusId === statusId).sort((a, b) => a.rank - b.rank);
+  }
+
+  function rankFor(list: BoardCard[], id: string, statusId: string, beforeId: string | null) {
+    const column = ordered(statusId, list).filter((card) => card.id !== id);
+    const at = beforeId ? Math.max(0, column.findIndex((card) => card.id === beforeId)) : column.length;
+    const prev = column[at - 1]?.rank;
+    const next = column[at]?.rank;
+    if (prev === undefined && next === undefined) return 10;
+    if (prev === undefined) return next! - 10;
+    if (next === undefined) return prev + 10;
+    return (prev + next) / 2;
+  }
+
+  function commit(id: string, statusId: string, beforeId: string | null, origin: { statusId: string; beforeId: string | null }, quiet = false) {
+    const card = cards.find((item) => item.id === id);
+    if (!card) return;
+    const snapshot = cards;
+    const target = statuses.find((status) => status.id === statusId);
+    setCards((list) =>
+      list.map((item) => (item.id === id ? { ...item, statusId, rank: rankFor(list, id, statusId, beforeId) } : item)),
+    );
+    setSettledId(id);
+    later(() => setSettledId((value) => (value === id ? null : value)), 620);
+    if (target?.category === "done" && origin.statusId !== statusId) {
+      setBurstId(id);
+      later(() => setBurstId((value) => (value === id ? null : value)), 900);
+    }
+    const message = origin.statusId === statusId ? `${card.key} reordered.` : `${card.key} moved to ${target?.name ?? "another column"}.`;
+    setAnnouncement(message);
     if (!canSave) return;
     setError(null);
     startTransition(async () => {
       try {
-        await moveIssue(workspaceSlug, issueId, statusId);
+        await moveIssue(workspaceSlug, id, statusId, beforeId);
+        if (!quiet) {
+          toast({
+            message,
+            action: {
+              label: "Undo",
+              run: () => commit(id, origin.statusId, origin.beforeId, { statusId, beforeId }, true),
+            },
+          });
+        }
       } catch {
-        setState(before);
+        setCards(snapshot);
         setAnnouncement("");
-        setError(`Couldn't save the move for ${current.key}. It has been put back.`);
+        setError(`Couldn't save the move for ${card.key}. It has been put back.`);
+        toast({ message: `Couldn't save ${card.key}. It has been put back.`, tone: "error" });
       }
     });
   }
 
-  function place(issueId: string, statusId: string) {
-    setState((current) => {
-      let moved: BoardCard | undefined;
-      const stripped = current.map((column) => ({
-        ...column,
-        issues: column.issues.filter((issue) => {
-          if (issue.id !== issueId) return true;
-          moved = issue;
-          return false;
-        }),
-      }));
-      if (!moved || moved.statusId === statusId) return current;
-      const next = { ...moved, statusId };
-      return stripped.map((column) =>
-        column.status.id === statusId ? { ...column, issues: [...column.issues, next] } : column,
+  function originOf(id: string) {
+    const card = cards.find((item) => item.id === id)!;
+    const column = ordered(card.statusId);
+    const index = column.findIndex((item) => item.id === id);
+    return { statusId: card.statusId, beforeId: column[index + 1]?.id ?? null };
+  }
+
+  function dropBeforeFromEvent(event: React.DragEvent, statusId: string): string | null {
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-card-id]");
+    if (!target || target.dataset.cardId === draggingId) {
+      return drop?.statusId === statusId ? drop.beforeId : null;
+    }
+    const rect = target.getBoundingClientRect();
+    const id = target.dataset.cardId!;
+    if (event.clientY < rect.top + rect.height / 2) return id;
+    const column = ordered(statusId).filter((card) => card.id !== draggingId);
+    const index = column.findIndex((card) => card.id === id);
+    return column[index + 1]?.id ?? null;
+  }
+
+  // Keyboard moves: Space picks a card up, arrows move it, Space/Enter drops, Escape puts it back.
+  function onCardKey(event: React.KeyboardEvent, card: BoardCard) {
+    if ((event.target as HTMLElement) !== event.currentTarget) return;
+    if (!grab) {
+      if (event.key === " ") {
+        event.preventDefault();
+        setGrab({ id: card.id, statusId: card.statusId, rank: card.rank, beforeId: originOf(card.id).beforeId });
+        setAnnouncement(`Picked up ${card.key}. Use the arrow keys to move it, Space to drop, Escape to cancel.`);
+      } else if (event.key === "Enter") {
+        router.push(`${basePath}/board?peek=${card.key}`, { scroll: false });
+      }
+      return;
+    }
+    if (grab.id !== card.id) return;
+    const statusIndex = statuses.findIndex((status) => status.id === card.statusId);
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      const next = statuses[statusIndex + (event.key === "ArrowRight" ? 1 : -1)];
+      if (!next) return;
+      setCards((list) => list.map((item) => (item.id === card.id ? { ...item, statusId: next.id, rank: rankFor(list, card.id, next.id, null) } : item)));
+      setAnnouncement(`${card.key} over ${next.name}.`);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const column = ordered(card.statusId);
+      const index = column.findIndex((item) => item.id === card.id);
+      const swap = column[index + (event.key === "ArrowUp" ? -1 : 1)];
+      if (!swap) return;
+      setCards((list) =>
+        list.map((item) =>
+          item.id === card.id ? { ...item, rank: swap.rank } : item.id === swap.id ? { ...item, rank: card.rank } : item,
+        ),
       );
+      setAnnouncement(`${card.key} is now ${event.key === "ArrowUp" ? index : index + 2} of ${column.length}.`);
+    } else if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      const column = ordered(card.statusId);
+      const index = column.findIndex((item) => item.id === card.id);
+      const beforeId = column[index + 1]?.id ?? null;
+      const origin = { statusId: grab.statusId, beforeId: grab.beforeId };
+      setGrab(null);
+      if (card.statusId === grab.statusId && card.rank === grab.rank) {
+        setAnnouncement(`${card.key} dropped where it was.`);
+        return;
+      }
+      commit(card.id, card.statusId, beforeId, origin);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`)?.focus());
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setCards((list) => list.map((item) => (item.id === card.id ? { ...item, statusId: grab.statusId, rank: grab.rank } : item)));
+      setGrab(null);
+      setAnnouncement(`${card.key} put back.`);
+    }
+  }
+
+  function toggle<T>(set: Set<T>, value: T, apply: (next: Set<T>) => void) {
+    const next = new Set(set);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    apply(next);
+  }
+
+  function toggleCollapsed(statusId: string) {
+    toggle(collapsed, statusId, (next) => {
+      setCollapsed(next);
+      try {
+        localStorage.setItem("hermione-collapsed-columns", JSON.stringify([...next]));
+      } catch {}
     });
   }
 
+  async function addCard(statusId: string) {
+    const text = draft.trim();
+    if (!text) return;
+    setDraft("");
+    try {
+      const key = await quickCreateIssue(workspaceSlug, statusId, text);
+      toast({ message: `${key} created.`, tone: "success" });
+      router.refresh();
+    } catch {
+      toast({ message: "Couldn't create the issue.", tone: "error" });
+    }
+  }
+
+  async function saveWip(statusId: string, value: string) {
+    setEditingWip(null);
+    const limit = value.trim() === "" ? null : Number(value);
+    try {
+      await setWipLimit(workspaceSlug, statusId, limit);
+      router.refresh();
+    } catch {
+      toast({ message: "Couldn't save the limit.", tone: "error" });
+    }
+  }
+
+  const lanes: { id: string; label: string; avatar?: string | null }[] =
+    groupBy === "assignee"
+      ? [
+          ...users.filter((user) => cards.some((card) => card.assigneeId === user.id)).map((user) => ({ id: user.id, label: user.name, avatar: user.name })),
+          ...(cards.some((card) => !card.assigneeId) ? [{ id: "none", label: "Unassigned", avatar: null }] : []),
+        ]
+      : groupBy === "epic"
+        ? [
+            ...[...new Map(cards.filter((card) => card.epicId).map((card) => [card.epicId!, card.epicLabel!])).entries()].map(([id, label]) => ({ id, label })),
+            ...(cards.some((card) => !card.epicId) ? [{ id: "none", label: "No epic" }] : []),
+          ]
+        : [{ id: "all", label: "" }];
+
+  const inLane = (card: BoardCard, lane: string) =>
+    groupBy === "none" ? true : groupBy === "assignee" ? (card.assigneeId ?? "none") === lane : (card.epicId ?? "none") === lane;
+
+  function renderCard(card: BoardCard, index: number) {
+    const due = dueState(card.dueOn);
+    const showDrop = drop && drop.beforeId === card.id && draggingId && draggingId !== card.id;
+    return (
+      <article
+        key={card.id}
+        data-card-id={card.id}
+        style={{ "--i": index } as React.CSSProperties}
+        className={draggingId === card.id ? "card is-dragging" : "card"}
+        data-settled={settledId === card.id ? "true" : undefined}
+        data-grabbed={grab?.id === card.id ? "true" : undefined}
+        data-dim={needle && !matches(card) ? "true" : undefined}
+        data-drop-before={showDrop ? "true" : undefined}
+        tabIndex={0}
+        aria-label={`${card.key} ${card.summary}`}
+        aria-describedby="board-keyboard-help"
+        draggable={canSave}
+        onKeyDown={(event) => onCardKey(event, card)}
+        onDragStart={(event) => {
+          if ((event.target as HTMLElement).closest(".select")) {
+            event.preventDefault();
+            return;
+          }
+          event.dataTransfer.setData("text/plain", card.id);
+          event.dataTransfer.effectAllowed = "move";
+          setDraggingId(card.id);
+        }}
+        onDragEnd={() => {
+          setDraggingId(null);
+          setDrop(null);
+        }}
+      >
+        {burstId === card.id ? (
+          <span className="burst" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, i) => (
+              <i key={i} style={{ "--a": `${i * 30}deg` } as React.CSSProperties} />
+            ))}
+          </span>
+        ) : null}
+        <div className="card-top">
+          <span className="type" data-type={card.type} title={typeLabel[card.type]}>
+            <TypeIcon type={card.type} />
+            <span className="sr-only">{typeLabel[card.type]}</span>
+          </span>
+          <span className="mono">{card.key}</span>
+          {card.epicLabel && groupBy !== "epic" ? <span className="card-epic">{card.epicLabel}</span> : null}
+          <span className="card-grip" aria-hidden="true" />
+        </div>
+        <Link
+          className="card-title"
+          draggable={false}
+          scroll={false}
+          href={`${basePath}/board?peek=${card.key}`}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey) {
+              event.preventDefault();
+              router.push(`${basePath}/issues/${card.key}`);
+            }
+          }}
+        >
+          {card.summary}
+        </Link>
+        {card.labels.length > 0 ? (
+          <ul className="labels">
+            {card.labels.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+        ) : null}
+        <footer className="card-foot">
+          <span className="priority" data-priority={card.priority} title={`${priorityLabel[card.priority]} priority`}>
+            <PriorityIcon priority={card.priority} />
+            <span className="sr-only">{priorityLabel[card.priority]} priority</span>
+          </span>
+          <span className="points" title="Story points">
+            {card.storyPoints ?? "–"}
+            <span className="sr-only"> points</span>
+          </span>
+          {due ? (
+            <span className="due-badge" data-due={due} title={`Due ${formatDay(card.dueOn!)}`}>
+              <Icon name="calendar" size={12} />
+              {due === "overdue" ? "Overdue" : formatDay(card.dueOn!)}
+            </span>
+          ) : null}
+          <Avatar name={card.assigneeName} size={24} label={card.assigneeName ? `Assigned to ${card.assigneeName}` : undefined} />
+          {canSave ? (
+            <Select
+              className="move"
+              label={`Move ${card.key} to another status`}
+              value={card.statusId}
+              align="end"
+              onChange={(statusId) => commit(card.id, statusId, null, originOf(card.id))}
+              trigger={<Icon name="more" size={16} />}
+              options={statuses.map((status) => ({
+                value: status.id,
+                label: status.name,
+                icon: <span className="dot" data-status={status.key} />,
+              }))}
+            />
+          ) : null}
+        </footer>
+      </article>
+    );
+  }
+
+  function renderColumn(status: Status, lane: string, showHead: boolean) {
+    const all = ordered(status.id).filter((card) => inLane(card, lane));
+    const list = all.filter(visible);
+    const total = ordered(status.id).length;
+    const over = status.wipLimit ? total > status.wipLimit : false;
+    const isCollapsed = collapsed.has(status.id);
+    return (
+      <section
+        key={`${lane}-${status.id}`}
+        className="column"
+        data-status={status.key}
+        data-collapsed={isCollapsed ? "true" : undefined}
+        data-over={drop?.statusId === status.id && draggingId ? "true" : "false"}
+        data-wip-over={over ? "true" : undefined}
+        aria-label={`${status.name}${lane !== "all" ? `, ${lanes.find((item) => item.id === lane)?.label}` : ""}`}
+        onDragOver={(event) => {
+          if (!draggingId) return;
+          event.preventDefault();
+          const beforeId = dropBeforeFromEvent(event, status.id);
+          if (drop?.statusId !== status.id || drop.beforeId !== beforeId) setDrop({ statusId: status.id, beforeId });
+        }}
+        onDragLeave={(event) => {
+          if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) {
+            setDrop((value) => (value?.statusId === status.id ? null : value));
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          const id = event.dataTransfer.getData("text/plain");
+          const target = drop;
+          setDrop(null);
+          setDraggingId(null);
+          if (!id || !target) return;
+          const origin = originOf(id);
+          if (origin.statusId === target.statusId && origin.beforeId === target.beforeId) return;
+          if (target.beforeId === id) return;
+          commit(id, target.statusId, target.beforeId, origin);
+        }}
+      >
+        {showHead ? (
+          <header className="column-head">
+            <button
+              type="button"
+              className="column-toggle"
+              aria-expanded={!isCollapsed}
+              title={isCollapsed ? `Expand ${status.name}` : `Collapse ${status.name}`}
+              onClick={() => toggleCollapsed(status.id)}
+            >
+              <span className="dot" data-status={status.key} aria-hidden="true" />
+              <h2>{status.name}</h2>
+            </button>
+            <span className="column-meta">
+              {editingWip === status.id ? (
+                <input
+                  className="wip-input"
+                  type="number"
+                  min={0}
+                  max={99}
+                  autoFocus
+                  aria-label={`Work in progress limit for ${status.name}`}
+                  defaultValue={status.wipLimit ?? ""}
+                  onBlur={(event) => saveWip(status.id, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+                    if (event.key === "Escape") setEditingWip(null);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="count"
+                  data-wip={over ? "over" : undefined}
+                  disabled={!canManage}
+                  title={canManage ? "Set a work-in-progress limit" : undefined}
+                  onClick={() => setEditingWip(status.id)}
+                >
+                  {total}
+                  {status.wipLimit ? <span className="wip-max">/{status.wipLimit}</span> : null}
+                  <span className="sr-only">
+                    {" "}
+                    issues{status.wipLimit ? `, limit ${status.wipLimit}${over ? ", over the limit" : ""}` : ""}
+                  </span>
+                </button>
+              )}
+            </span>
+          </header>
+        ) : null}
+        {isCollapsed ? null : (
+          <>
+            {list.length === 0 ? (
+              <p className="empty">
+                <Icon name="layers" size={18} />
+                <span className="empty-idle">{filtering && all.length > 0 ? "Hidden by filters" : "Nothing here"}</span>
+                <span className="empty-drop">Drop to move here</span>
+              </p>
+            ) : null}
+            {list.map((card, index) => renderCard(card, index))}
+            {drop?.statusId === status.id && drop.beforeId === null && draggingId && list.length > 0 ? <div className="drop-line" aria-hidden="true" /> : null}
+            {canSave && lane === lanes[lanes.length - 1]?.id ? (
+              adding === status.id ? (
+                <form
+                  className="quick-add"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void addCard(status.id);
+                  }}
+                >
+                  <textarea
+                    autoFocus
+                    value={draft}
+                    rows={2}
+                    maxLength={255}
+                    placeholder="What needs doing?"
+                    aria-label={`New issue in ${status.name}`}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void addCard(status.id);
+                      } else if (event.key === "Escape") {
+                        setAdding(null);
+                        setDraft("");
+                      }
+                    }}
+                  />
+                  <div className="quick-add-actions">
+                    <button type="submit" className="button button-sm">Add</button>
+                    <button type="button" className="button button-sm button-ghost" onClick={() => setAdding(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button type="button" className="add-card" onClick={() => setAdding(status.id)}>
+                  <Icon name="plus" size={14} strokeWidth={2.2} />
+                  Add issue
+                </button>
+              )
+            ) : null}
+          </>
+        )}
+      </section>
+    );
+  }
+
+  const columnTemplate = statuses.map((status) => (collapsed.has(status.id) ? "52px" : "minmax(208px, 1fr)")).join(" ");
+
   return (
-    <div className="board-scroll">
+    <div className="board-wrap">
+      <div className="board-toolbar" role="toolbar" aria-label="Board filters">
+        <label className="board-search">
+          <Icon name="search" size={14} />
+          <input
+            type="search"
+            value={query}
+            placeholder="Search this board"
+            aria-label="Search this board"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <ul className="avatar-filter" aria-label="Filter by assignee">
+          {users.map((user) => (
+            <li key={user.id}>
+              <button
+                type="button"
+                aria-pressed={people.has(user.id)}
+                title={user.name}
+                onClick={() => toggle(people, user.id, setPeople)}
+              >
+                <Avatar name={user.name} size={28} label={`Only ${user.name}`} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="chip" aria-pressed={onlyMine} onClick={() => setOnlyMine((value) => !value)}>
+          Only my issues
+        </button>
+        <Select
+          label="Filter by type"
+          value={types.size === 1 ? [...types][0]! : "all"}
+          onChange={(value) => setTypes(value === "all" ? new Set() : new Set([value as IssueType]))}
+          options={[
+            { value: "all", label: "All types", icon: <Icon name="layers" /> },
+            ...typeOrder.map((type) => ({ value: type, label: typeLabel[type], icon: <TypeIcon type={type} /> })),
+          ]}
+          className="toolbar-select"
+        />
+        {allLabels.length > 0 ? (
+          <Select
+            label="Filter by label"
+            value={labelFilter.size === 1 ? [...labelFilter][0]! : "all"}
+            onChange={(value) => setLabelFilter(value === "all" ? new Set() : new Set([value]))}
+            options={[
+              { value: "all", label: "All labels", icon: <Icon name="hash" /> },
+              ...allLabels.map((label) => ({ value: label, label, icon: <Icon name="hash" /> })),
+            ]}
+            className="toolbar-select"
+          />
+        ) : null}
+        {filtering ? (
+          <button
+            type="button"
+            className="chip"
+            onClick={() => {
+              setPeople(new Set());
+              setTypes(new Set());
+              setLabelFilter(new Set());
+              setOnlyMine(false);
+            }}
+          >
+            Clear filters
+          </button>
+        ) : null}
+        <span className="toolbar-spacer" />
+        <Select
+          label="Group by"
+          value={groupBy}
+          onChange={(value) => {
+            setGroupBy(value as GroupBy);
+            try {
+              localStorage.setItem("hermione-board-group", value);
+            } catch {}
+          }}
+          options={[
+            { value: "none", label: "No swimlanes", icon: <Icon name="board" /> },
+            { value: "assignee", label: "Group by assignee", icon: <Icon name="users" /> },
+            { value: "epic", label: "Group by epic", icon: <Icon name="zap" /> },
+          ]}
+          align="end"
+          className="toolbar-select"
+        />
+      </div>
       <p className="sr-only" role="status">
         {announcement}
+      </p>
+      <p className="sr-only" id="board-keyboard-help">
+        Press Space to pick up the card, arrow keys to move it, Space to drop. Enter opens it.
       </p>
       {error ? (
         <p className="board-error" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="board" data-dragging={draggingId ? "true" : "false"}>
-        {state.map((column) => (
-          <section
-            key={column.status.id}
-            className="column"
-            data-status={column.status.key}
-            data-over={over === column.status.id}
-            data-landed={landedColumn === column.status.id ? "true" : undefined}
-            aria-label={column.status.name}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setOver(column.status.id);
-            }}
-            onDragLeave={() => setOver((current) => (current === column.status.id ? null : current))}
-            onDrop={(event) => {
-              event.preventDefault();
-              const issueId = event.dataTransfer.getData("text/plain");
-              setOver(null);
-              if (issueId) move(issueId, column.status.id);
-            }}
-          >
-            <header className="column-head">
-              <h2>
-                <span className="dot" data-status={column.status.key} aria-hidden="true" />
-                {column.status.name}
-              </h2>
-              <span className="count">{column.issues.length}</span>
-            </header>
-            {column.issues.length === 0 ? (
-              <p className="empty">
-                <Icon name="layers" size={18} />
-                <span className="empty-idle">Nothing here</span>
-                <span className="empty-drop">Drop to move here</span>
-              </p>
-            ) : null}
-            {column.issues.map((issue, index) => (
-              <article
-                key={issue.id}
-                style={{ "--i": index } as React.CSSProperties}
-                className={draggingId === issue.id ? "card is-dragging" : "card"}
-                data-settled={settledId === issue.id ? "true" : undefined}
-                draggable
-                onDragStart={(event) => {
-                  if ((event.target as HTMLElement).closest(".select")) {
-                    event.preventDefault();
-                    return;
-                  }
-                  event.dataTransfer.setData("text/plain", issue.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  setDraggingId(issue.id);
-                }}
-                onDragEnd={() => {
-                  setDraggingId(null);
-                  setOver(null);
-                }}
-              >
-                <div className="card-top">
-                  <span className="type" data-type={issue.type} title={typeLabel[issue.type]}>
-                    <TypeIcon type={issue.type} />
-                    <span className="sr-only">{typeLabel[issue.type]}</span>
-                  </span>
-                  <span className="mono">{issue.key}</span>
-                  <span className="card-grip" aria-hidden="true" />
+      <div className="board-scroll">
+        {groupBy === "none" ? (
+          <div className="board" style={{ gridTemplateColumns: columnTemplate, "--columns": statuses.length } as React.CSSProperties} data-dragging={draggingId ? "true" : "false"}>
+            {statuses.map((status) => renderColumn(status, "all", true))}
+          </div>
+        ) : (
+          <div className="lanes" data-dragging={draggingId ? "true" : "false"}>
+            <div className="board board-heads" style={{ gridTemplateColumns: columnTemplate, "--columns": statuses.length } as React.CSSProperties}>
+              {statuses.map((status) => (
+                <div key={status.id} className="lane-head" data-status={status.key}>
+                  <span className="dot" data-status={status.key} aria-hidden="true" />
+                  {status.name}
+                  <span className="count">{ordered(status.id).length}</span>
                 </div>
-                <Link className="card-title" draggable={false} href={`${basePath}/issues/${issue.key}`}>
-                  {issue.summary}
-                </Link>
-                {issue.labels.length > 0 ? (
-                  <ul className="labels">
-                    {issue.labels.map((label) => (
-                      <li key={label}>{label}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                <footer className="card-foot">
-                  <span className="priority" data-priority={issue.priority} title={`${priorityLabel[issue.priority]} priority`}>
-                    <PriorityIcon priority={issue.priority} />
-                    <span className="sr-only">{priorityLabel[issue.priority]} priority</span>
-                  </span>
-                  <span className="points" title="Story points">
-                    {issue.storyPoints ?? "–"}
-                    <span className="sr-only"> points</span>
-                  </span>
-                  <Avatar
-                    name={issue.assigneeName}
-                    size={24}
-                    label={issue.assigneeName ? `Assigned to ${issue.assigneeName}` : undefined}
-                  />
-                  <Select
-                    className="move"
-                    label={`Move ${issue.key} to another status`}
-                    value={issue.statusId}
-                    align="end"
-                    onChange={(statusId) => move(issue.id, statusId)}
-                    trigger={<Icon name="more" size={16} />}
-                    options={state.map((option) => ({
-                      value: option.status.id,
-                      label: option.status.name,
-                      icon: <span className="dot" data-status={option.status.key} />,
-                    }))}
-                  />
-                </footer>
-              </article>
+              ))}
+            </div>
+            {lanes.map((lane) => (
+              <details key={lane.id} className="lane" open>
+                <summary>
+                  {groupBy === "assignee" ? <Avatar name={lane.avatar ?? null} size={22} label="" /> : <TypeIcon type="epic" size={16} />}
+                  <span>{lane.label}</span>
+                  <span className="count">{cards.filter((card) => inLane(card, lane.id)).length}</span>
+                </summary>
+                <div className="board" style={{ gridTemplateColumns: columnTemplate, "--columns": statuses.length } as React.CSSProperties}>
+                  {statuses.map((status) => renderColumn(status, lane.id, false))}
+                </div>
+              </details>
             ))}
-          </section>
-        ))}
+          </div>
+        )}
       </div>
     </div>
   );

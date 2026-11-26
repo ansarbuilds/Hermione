@@ -6,6 +6,7 @@ import { AppearanceControl } from "./appearance";
 import { Avatar } from "./avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "./command-palette";
 import { Icon } from "./icons";
+import { Toaster } from "./toaster";
 import { WorkspaceNav } from "./workspace-nav";
 
 export function AppShell({
@@ -147,6 +148,7 @@ export function AppShell({
         </div>
       </div>
       <CommandPalette items={paletteItems} />
+      <Toaster />
     </div>
   );
 }
