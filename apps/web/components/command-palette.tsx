@@ -3,6 +3,7 @@
 import type { IssueType } from "@hermione/domain";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { paletteItems } from "@/app/palette-actions";
 import { updateIssueField } from "@/app/w/[workspace]/issues/work-actions";
 import { Icon, TypeIcon, type IconName } from "./icons";
 import { toast } from "./toaster";
@@ -55,10 +56,24 @@ function readRecent(): Recent[] {
   }
 }
 
-export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]; statuses: { id: string; name: string; key: string }[]; slug: string }) {
+export function CommandPalette({ items: navItems, revision, statuses, slug }: { items: PaletteItem[]; revision: number; statuses: { id: string; name: string; key: string }[]; slug: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Issues and pages load when the palette opens (and again after a change), so pages stay light.
+  const [loaded, setLoaded] = useState<{ slug: string; revision: number; items: PaletteItem[] } | null>(null);
+  const fresh = loaded && loaded.slug === slug && loaded.revision === revision;
+  useEffect(() => {
+    if (!open || fresh) return;
+    let cancelled = false;
+    void paletteItems(slug).then((result) => {
+      if (!cancelled && result.ok) setLoaded({ slug, revision, items: result.value });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, fresh, slug, revision]);
+  const items = useMemo(() => [...navItems, ...(loaded?.slug === slug ? loaded.items : [])], [navItems, loaded, slug]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<Recent[]>([]);
@@ -70,15 +85,14 @@ export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]
     return match ? items.find((item): item is Extract<PaletteItem, { kind: "issue" }> => item.kind === "issue" && item.key === match[1]) ?? null : null;
   }, [pathname, items]);
 
-  // Remember issues and pages as they are opened.
+  // Remember issues and pages as they are opened (by address, so it works before search items load).
   useEffect(() => {
-    const visited = items.find((item) => (item.kind === "issue" || item.kind === "page") && pathname === item.href);
-    if (!visited) return;
-    const next = [{ id: visited.id, at: Date.now() }, ...readRecent().filter((entry) => entry.id !== visited.id)].slice(0, 8);
+    if (!/\/w\/[^/]+\/(issues\/[A-Z][A-Z0-9]{1,9}-\d+|pages\/(?!new$)[^/]+)$/.test(pathname)) return;
+    const next = [{ id: pathname, at: Date.now() }, ...readRecent().filter((entry) => entry.id !== pathname)].slice(0, 8);
     try {
       localStorage.setItem("hermione-recent", JSON.stringify(next));
     } catch {}
-  }, [pathname, items]);
+  }, [pathname]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -127,8 +141,8 @@ export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]
   const results: Scored[] = useMemo(() => {
     const q = query.trim();
     if (!q) {
-      const byId = new Map(items.map((item) => [item.id, item]));
-      const recents = recent.map((entry) => byId.get(entry.id)).filter((item): item is PaletteItem => Boolean(item));
+      const byHref = new Map<string, PaletteItem>(items.filter((item) => item.kind === "issue" || item.kind === "page").map((item) => [(item as { href: string }).href, item]));
+      const recents = recent.map((entry) => byHref.get(entry.id)).filter((item): item is PaletteItem => Boolean(item));
       const navs = items.filter((item) => item.kind === "nav");
       return [...recents, ...actions.slice(0, currentIssue ? 3 + statuses.length : 3), ...navs].map((item) => ({ item, score: 1, snippet: null }));
     }
@@ -139,7 +153,7 @@ export function CommandPalette({ items, statuses, slug }: { items: PaletteItem[]
       .slice(0, 14);
   }, [all, actions, items, query, recent, currentIssue, statuses.length]);
 
-  const recentCount = query.trim() ? 0 : recent.filter((entry) => items.some((item) => item.id === entry.id)).length;
+  const recentCount = query.trim() ? 0 : recent.filter((entry) => items.some((item) => (item.kind === "issue" || item.kind === "page") && item.href === entry.id)).length;
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });

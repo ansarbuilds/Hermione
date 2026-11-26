@@ -1,9 +1,10 @@
 "use client";
 
+import { ExampleButton } from "./example-button";
 import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, ViewTransition } from "react";
+import { useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import type { IssueType, Priority } from "@hermione/domain";
 import { bulkUpdate, deleteIssues, deleteView, rankIssue, saveView, setArchived, type EditableField } from "@/app/w/[workspace]/issues/work-actions";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
@@ -35,6 +36,8 @@ export interface IssueRow {
   sprintName: string | null;
   updatedAt: string;
 }
+
+const pageSize = 200;
 
 type Option = { id: string; label: string; key?: string };
 
@@ -101,6 +104,9 @@ export function IssueBrowser({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // Long lists render in pages as you scroll, so 5,000 issues open as fast as 50.
+  const [limit, setLimit] = useState(pageSize);
+  const more = useRef<HTMLDivElement>(null);
 
   const get = (name: string) => params.get(name) ?? "";
   const sort = (sorts.includes(get("sort") as Sort) ? get("sort") : defaultSort) as Sort;
@@ -134,7 +140,18 @@ export function IssueBrowser({
 
   const canRank = rankable && editable && sort === "rank" && dir === 1 && !filtered;
   const allSelected = visible.length > 0 && visible.every((row) => selected.has(row.id));
-  const ids = [...selected].filter((id) => visible.some((row) => row.id === id));
+  const visibleIds = new Set(visible.map((row) => row.id));
+  const ids = [...selected].filter((id) => visibleIds.has(id));
+  const shown = visible.length > limit ? visible.slice(0, limit) : visible;
+  const listKey = `${params.toString()}|${sort}|${dir}`;
+  useEffect(() => setLimit(pageSize), [listKey]);
+  useEffect(() => {
+    const node = more.current;
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setLimit((value) => value + pageSize), { rootMargin: "600px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shown.length, visible.length]);
   const today = new Date().toISOString().slice(0, 10);
 
   function header(name: Sort, text: string) {
@@ -289,6 +306,11 @@ export function IssueBrowser({
           <EmptyArt kind="search" />
           <strong>{rows.length === 0 ? "Nothing here yet." : "No issues match."}</strong>
           <p>{rows.length === 0 ? "Issues you create will show up in this list." : "Try another filter, or clear them."}</p>
+          {rows.length === 0 && editable ? (
+            <div className="empty-actions">
+              <ExampleButton slug={slug} kind="issues" />
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="table-scroll">
@@ -314,7 +336,7 @@ export function IssueBrowser({
               </tr>
             </thead>
             <tbody>
-              {visible.map((row, index) => (
+              {shown.map((row, index) => (
                 <tr
                   key={row.id}
                   style={{ "--i": Math.min(index, 14) } as React.CSSProperties}
@@ -423,6 +445,13 @@ export function IssueBrowser({
               ))}
             </tbody>
           </table>
+          {visible.length > shown.length ? (
+            <div ref={more} className="load-more">
+              <button type="button" className="button button-sm button-ghost" onClick={() => setLimit((value) => value + pageSize)}>
+                Show more ({visible.length - shown.length} left)
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

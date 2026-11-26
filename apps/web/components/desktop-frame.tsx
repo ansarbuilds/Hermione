@@ -35,6 +35,16 @@ export function DesktopFrame() {
     window.hermione = {
       run(command) {
         if (command.startsWith("go:")) return go(command.slice(3));
+        if (command.startsWith("toast:")) return void toast(command.slice(6));
+        if (command.startsWith("update-ready:")) {
+          return void toast({
+            message: `Hermione ${command.slice(13)} is installed. Restart to start using it.`,
+            tone: "success",
+            duration: 60000,
+            // The Mac app catches this address and restarts (your work is already saved).
+            action: { label: "Restart now", run: () => (location.href = "/__hermione/restart") },
+          });
+        }
         switch (command) {
           case "settings":
             return go("settings");

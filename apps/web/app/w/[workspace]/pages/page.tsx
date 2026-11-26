@@ -5,6 +5,7 @@ import type { Page } from "@hermione/domain";
 import { formatTimestamp } from "@/lib/format";
 import { getWorkspace } from "@/lib/workspace";
 import { Icon } from "@/components/icons";
+import { ExampleButton } from "@/components/example-button";
 import { EmptyArt } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Pages" };
@@ -71,6 +72,14 @@ export default async function PagesIndex({
           <EmptyArt kind="pages" />
           <strong>No pages yet.</strong>
           <p>Write the handbook down: how the project is built, and why the decisions were made.</p>
+          {result.source === "local" ? (
+            <div className="empty-actions">
+              <Link href={`${base}/pages/new`} className="button button-sm">
+                <Icon name="plus" size={14} /> Write the first page
+              </Link>
+              <ExampleButton slug={workspace.slug} kind="pages" />
+            </div>
+          ) : null}
         </div>
       ) : (
         <ul className="page-index">

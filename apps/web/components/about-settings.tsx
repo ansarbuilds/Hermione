@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { DiagnosticsPanel } from "./diagnostics-panel";
 import { Icon } from "./icons";
 
 const repo = "https://github.com/ansarbuilds/Hermione";
@@ -64,6 +65,7 @@ export function AboutSettings({ dataDir }: { dataDir: string }) {
             Report a problem
           </a>
         </div>
+        <DiagnosticsPanel />
         <h3 className="about-heading">Made with open-source software</h3>
         <ul className="settings-list about-credits">
           {credits.map((item) => (
@@ -93,6 +95,7 @@ const flows: { what: string; when: string; goes: string; data: string }[] = [
   { what: "Web answers (Pro, if you turn them on)", when: "When you ask something that needs the web", goes: "Your SearXNG server or Brave Search, then the pages it reads", data: "The search words and page addresses. Never project data" },
   { what: "Model download (Pro)", when: "When you click Download, and a daily check for new models", goes: "GitHub and Hugging Face", data: "A normal file download" },
   { what: "Update check", when: "When you choose Check for Updates", goes: "GitHub", data: "The app version" },
+  { what: "Diagnostics", when: "Only when you copy them and paste them somewhere", goes: "Wherever you paste them", data: "Version, system, counts and the error log. No project text" },
   { what: "Your own model server", when: "If you set one up", goes: "The address you chose, usually this Mac", data: "Your request and project context" },
 ];
 

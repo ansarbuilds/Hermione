@@ -2,6 +2,7 @@ import "server-only";
 import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { demoWorkspace, normalizeWorkspace, type Issue, type Page, type Workspace } from "@hermione/domain";
+import { makePatch, restore, type UndoEntry } from "./undo-patch";
 
 // Everything Hermione saves lives in one JSON file on this machine.
 //
@@ -77,7 +78,7 @@ const backupDir = path.join(dataDir, "backups");
 const undoFile = path.join(dataDir, "undo.json");
 const undoDepth = 30;
 
-type UndoStore = Record<string, { undo: Workspace[]; redo: Workspace[] }>;
+type UndoStore = Record<string, { undo: UndoEntry[]; redo: UndoEntry[] }>;
 export const attachmentDir = path.join(dataDir, "attachments");
 const keepBackups = 14;
 
@@ -253,13 +254,43 @@ async function writeUndo(stacks: UndoStore) {
   await writeFile(undoFile, JSON.stringify(stacks));
 }
 
-/** Remember `before` so the next undo can bring it back. A new change clears redo. */
-async function pushUndo(slug: string, before: Workspace) {
+/** Remember how to get back to `before`. A new change clears redo. */
+async function pushUndo(slug: string, before: Workspace, after: Workspace) {
   const stacks = await readUndo();
   const entry = (stacks[slug] ??= { undo: [], redo: [] });
-  entry.undo = [...entry.undo, before].slice(-undoDepth);
+  entry.undo = [...entry.undo, makePatch(before, after)].slice(-undoDepth);
   entry.redo = [];
   await writeUndo(stacks);
+}
+
+/** Forget a workspace's undo history (used after filling a new project from a template). */
+export function clearUndo(slug: string): Promise<void> {
+  const run = queue.then(async () => {
+    const stacks = await readUndo();
+    if (!stacks[slug]) return;
+    delete stacks[slug];
+    await writeUndo(stacks);
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+/** Merge the last `count` undo steps into one, so a single Undo reverts a batch of changes. */
+export function squashUndo(slug: string, count: number): Promise<void> {
+  const run = queue.then(async () => {
+    if (count < 2) return;
+    const stacks = await readUndo();
+    const entry = stacks[slug];
+    if (!entry || entry.undo.length < count) return;
+    const current = workspaceIn(await readStore(), slug);
+    if (!current) return;
+    let earliest = current;
+    for (const step of entry.undo.slice(-count).reverse()) earliest = restore(earliest, step);
+    entry.undo = [...entry.undo.slice(0, entry.undo.length - count), makePatch(earliest, current)];
+    await writeUndo(stacks);
+  });
+  queue = run.catch(() => {});
+  return run;
 }
 
 export async function undoDepthFor(slug: string): Promise<{ undo: number; redo: number }> {
@@ -276,9 +307,10 @@ export function stepHistory(slug: string, direction: "undo" | "redo"): Promise<b
     if (!entry || !from?.length) return false;
     const store = await readStore();
     const current = workspaceIn(store, slug);
-    const target = from.pop()!;
-    if (current) (direction === "undo" ? entry.redo : entry.undo).push(current);
-    store.workspaces[slug] = normalizeWorkspace(target);
+    if (!current) return false;
+    const target = normalizeWorkspace(restore(current, from.pop()!));
+    (direction === "undo" ? entry.redo : entry.undo).push(makePatch(current, target));
+    store.workspaces[slug] = target;
     store.revision += 1;
     const temp = `${storeFile}.tmp`;
     await writeFile(temp, JSON.stringify(store, null, 2));
@@ -304,7 +336,7 @@ export function mutateWorkspace(slug: string, change: (workspace: Workspace) => 
     if (!store.order.includes(slug)) store.order.push(slug);
     return { next, before: current };
   }).then(async ({ next, before }) => {
-    await pushUndo(slug, before).catch(() => {});
+    await pushUndo(slug, before, next).catch(() => {});
     return next;
   });
 }
@@ -340,7 +372,7 @@ export function savePage(slug: string, page: Page, previous: Page | null): Promi
     }
     return current;
   }).then(async (saved) => {
-    if (before) await pushUndo(slug, before).catch(() => {});
+    if (before) await pushUndo(slug, before, saved).catch(() => {});
     return saved;
   });
 }

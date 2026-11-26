@@ -1,5 +1,6 @@
 "use client";
 
+import { ExampleButton } from "./example-button";
 import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -83,6 +84,11 @@ export function Roadmap({ slug, items, editable }: { slug: string; items: Roadma
         <EmptyArt kind="roadmap" />
         <strong>No epics yet.</strong>
         <p>Epics show up here as bars you can drag to plan when they start and finish.</p>
+        {editable ? (
+          <div className="empty-actions">
+            <ExampleButton slug={slug} kind="epic" />
+          </div>
+        ) : null}
       </div>
     );
   }

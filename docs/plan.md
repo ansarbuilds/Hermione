@@ -70,21 +70,21 @@ without Terminal.
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
 | A1 | ✅ Owner and developer Pro unlock | Build and use Pro features without payments | S |
-| A2 | Bundle `llama-server` inside the app | Hermione AI must work without `brew install` | M |
-| A3 | Model manifest (name, size, SHA-256, minimum app version) fetched from releases | Ship new models without a new app build | S |
-| A4 | Resumable model downloads with pause, cancel and a free-disk check | 1–2 GB downloads fail on hotel Wi-Fi | M |
-| A5 | Show the model's memory use; refuse models too big for the Mac | An 8 GB Air shouldn't freeze | S |
-| A6 | Apple Developer ID signing and notarization in CI | Removes the "can't be opened" warning (needs your account) | M |
-| A7 | Automatic updates (Tauri updater, signed) | People never update by hand | M |
-| A8 | "What's new" sheet after an update | Users see what they're paying for | S |
-| A9 | Settings split into pages with a left list | Settings is now too long to scroll | M |
-| A10 | Every empty screen gets a one-click example | Blank screens lose new users | M |
-| A11 | Three-tip tour after the welcome wizard (⌘K, ⌘J, drag) | Most people never find the assistant | S |
-| A12 | About window: version, credits, open-source licences (Node, llama.cpp, Qwen) | Licences require the notices | S |
-| A13 | Privacy screen: exactly what leaves the Mac and when | The selling point, made visible | S |
-| A14 | Local log file and "Copy diagnostics" in Help | Support without telemetry | S |
-| A15 | Richer sample projects (software team, personal, marketing launch) | Show more than one use case | M |
-| A16 | Performance pass with a 5,000-issue workspace; virtualised long lists | Big projects must stay smooth | M |
+| A2 | ✅ Bundle `llama-server` inside the app | Hermione AI must work without `brew install` | M |
+| A3 | ✅ Model manifest (name, size, SHA-256, minimum app version) fetched from releases | Ship new models without a new app build | S |
+| A4 | ✅ Resumable model downloads with pause, cancel and a free-disk check | 1–2 GB downloads fail on hotel Wi-Fi | M |
+| A5 | ✅ Show the model's memory use; refuse models too big for the Mac | An 8 GB Air shouldn't freeze | S |
+| A6 | 🟡 Apple Developer ID signing and notarization in CI (wired up; needs your certificate as a secret) | Removes the "can't be opened" warning (needs your account) | M |
+| A7 | ✅ Automatic updates (Tauri updater, signed; turns on once the key is added, see desktop-release.md) | People never update by hand | M |
+| A8 | ✅ "What's new" sheet after an update | Users see what they're paying for | S |
+| A9 | ✅ Settings split into pages with a left list | Settings is now too long to scroll | M |
+| A10 | ✅ Every empty screen gets a one-click example | Blank screens lose new users | M |
+| A11 | ✅ Three-tip tour after the welcome wizard (⌘K, ⌘J, drag) | Most people never find the assistant | S |
+| A12 | ✅ About window: version, credits, open-source licences (Node, llama.cpp, Qwen) | Licences require the notices | S |
+| A13 | ✅ Privacy screen: exactly what leaves the Mac and when | The selling point, made visible | S |
+| A14 | ✅ Local log file and "Copy diagnostics" in Help | Support without telemetry | S |
+| A15 | ✅ Richer sample projects (software team, personal, marketing launch) | Show more than one use case | M |
+| A16 | ✅ Performance pass with a 5,000-issue workspace; virtualised long lists | Big projects must stay smooth | M |
 
 ## Phase B — The new core (v0.4)
 

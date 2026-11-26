@@ -70,6 +70,9 @@ export function Welcome({ initial }: { initial: { name: string; handle: string; 
       setStep(0);
       return;
     }
+    try {
+      localStorage.setItem("hermione-tour", "pending");
+    } catch {}
     router.push(next);
   }
 

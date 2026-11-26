@@ -15,6 +15,8 @@ import { unreadCount } from "@/lib/inbox";
 import { listWorkspaces, readProfile, readRevision } from "@/lib/local-store";
 import { Assistant } from "./assistant";
 import { RevisionWatcher } from "./revision-watcher";
+import { Tour } from "./tour";
+import { WhatsNew } from "./whats-new";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { WorkspaceNav } from "./workspace-nav";
 
@@ -44,31 +46,8 @@ export async function AppShell({
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
     { kind: "nav", id: "nav-settings", label: "Settings", href: `${base}/settings`, icon: "palette" },
     { kind: "nav", id: "nav-new", label: "New project", href: "/new", icon: "plus" },
-    ...workspace.issues
-      .slice()
-      .sort((a, b) => a.number - b.number)
-      .map(
-        (issue): PaletteItem => ({
-          kind: "issue",
-          id: `issue-${issue.id}`,
-          label: issue.summary,
-          key: issue.key,
-          type: issue.type,
-          href: `${base}/issues/${issue.key}`,
-          text: [issue.description, ...issue.comments.map((comment) => comment.body), issue.labels.join(" ")].join("\n").slice(0, 4000),
-        }),
-      ),
-    ...workspace.pages.map(
-      (page): PaletteItem => ({
-        kind: "page",
-        id: `page-${page.id}`,
-        label: page.title,
-        href: `${base}/pages/${page.slug}`,
-        icon: page.icon ?? null,
-        text: [page.body, ...page.comments.map((comment) => comment.body)].join("\n").slice(0, 6000),
-      }),
-    ),
   ];
+  const revision = await readRevision();
 
   return (
     <div className="shell">
@@ -173,13 +152,16 @@ export async function AppShell({
       </div>
       <CommandPalette
         items={paletteItems}
+        revision={revision}
         slug={workspace.slug}
         statuses={[...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => ({ id: status.id, name: status.name, key: status.key }))}
       />
       <Shortcuts slug={workspace.slug} />
       <Toaster />
+      <Tour />
+      <WhatsNew version={process.env.HERMIONE_VERSION ?? null} />
       <Assistant slug={workspace.slug} firstName={actor?.user.name.split(" ")[0] ?? "there"} role={(await readProfile())?.role ?? ""} />
-      <RevisionWatcher revision={await readRevision()} />
+      <RevisionWatcher revision={revision} />
     </div>
   );
 }

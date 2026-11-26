@@ -24,17 +24,46 @@ for notarization and staples the ticket when these variables are set.
 
 ## 2. Updates
 
-**Hermione → Check for Updates…** compares the running version with the latest
-GitHub release of `ansarbuilds/Hermione` and links to it. It needs the
-repository (or at least its releases) to be public. To publish one:
+Hermione updates itself: **Hermione → Check for Updates…** downloads the new
+version, checks its signature, installs it and offers **Restart now**. Your work
+is saved before it restarts.
 
-```bash
-gh release create v0.2.0 apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg --generate-notes
-```
+### One-time setup
 
-Fully automatic in-place updates (`tauri-plugin-updater`) also need an update
-signing key. Generate it with `pnpm tauri signer generate`, keep the private
-key out of the repository, and add the public key to `tauri.conf.json`.
+1. Make the update signing key (keep it with your licence key):
+   ```bash
+   pnpm --filter @hermione/desktop exec tauri signer generate -w ~/.hermione-license/updater.key
+   ```
+   It asks for a password and prints the **public key**.
+2. In GitHub → the repository → **Settings → Secrets and variables → Actions**:
+
+   | Kind | Name | Value |
+   | --- | --- | --- |
+   | Variable | `HERMIONE_UPDATER_PUBKEY` | The public key it printed |
+   | Secret | `TAURI_SIGNING_PRIVATE_KEY` | The contents of `~/.hermione-license/updater.key` |
+   | Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password you chose |
+
+   For Mac signing (section 1) in CI, also add these secrets:
+   `APPLE_CERTIFICATE` (your Developer ID `.p12`, as base64:
+   `base64 -i cert.p12 | pbcopy`), `APPLE_CERTIFICATE_PASSWORD`,
+   `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`.
+   Each one is optional. Without it, that step is skipped.
+
+**If the updater key is lost**, nobody can be sent an automatic update until
+they download a build that has the new public key. **If it leaks**, make a new
+one at once. Back it up.
+
+### Shipping a version
+
+1. Bump `version` in `apps/desktop/src-tauri/tauri.conf.json` and add the
+   release to `apps/web/lib/changelog.ts` (it's shown once after the update).
+2. Tag and push: `git tag v0.3.0 && git push origin v0.3.0`.
+3. CI builds the Mac and Windows apps, signs them, writes `latest.json` and
+   makes a **draft** release. Check it, then press **Publish**. Apps see the
+   update only once the release is published.
+
+Builds made without `HERMIONE_UPDATER_PUBKEY` (like your own `pnpm desktop:build`)
+fall back to comparing versions with the latest GitHub release and linking to it.
 
 ## 3. Windows
 

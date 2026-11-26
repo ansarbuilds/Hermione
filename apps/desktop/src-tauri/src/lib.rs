@@ -38,8 +38,17 @@ struct Location {
     path: String,
 }
 
+/// The updater's public key, set when the release build is made (see docs/releasing.md).
+/// Without it, "Check for Updates…" compares versions with GitHub and links to the download.
+const UPDATER_PUBKEY: Option<&str> = option_env!("HERMIONE_UPDATER_PUBKEY");
+const UPDATER_ENDPOINT: &str = "https://github.com/ansarbuilds/Hermione/releases/latest/download/latest.json";
+
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if let Some(key) = UPDATER_PUBKEY.filter(|key| !key.trim().is_empty()) {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key.trim()).build());
+    }
+    builder
         .manage(ServerProcess(Mutex::new(None)))
         .manage(ServerPort(Mutex::new(None)))
         .manage(Notified(Mutex::new(HashSet::new())))
@@ -145,7 +154,17 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(960.0, 640.0)
         .resizable(true)
         .user_agent(USER_AGENT)
-        .on_navigation(allow_navigation);
+        .on_navigation({
+            let handle = app.clone();
+            move |url| {
+                // The "Restart now" button on the update toast goes here.
+                if url.path() == "/__hermione/restart" {
+                    restart(&handle);
+                    return false;
+                }
+                allow_navigation(url)
+            }
+        });
     #[cfg(target_os = "macos")]
     {
         builder = builder
@@ -301,6 +320,54 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Show a short message in the page (a toast).
+fn tell(app: &AppHandle, message: &str) {
+    run_in_page(app, &format!("toast:{message}"));
+}
+
+/// Check GitHub for a signed update, download and install it, then offer a restart.
+fn check_for_updates(app: AppHandle) {
+    if UPDATER_PUBKEY.map_or(true, |key| key.trim().is_empty()) {
+        run_in_page(&app, "updates");
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        use tauri_plugin_updater::UpdaterExt;
+        tell(&app, "Checking for updates…");
+        let updater = match Url::parse(UPDATER_ENDPOINT)
+            .map_err(|error| error.to_string())
+            .and_then(|url| app.updater_builder().endpoints(vec![url]).map_err(|error| error.to_string()))
+            .and_then(|builder| builder.build().map_err(|error| error.to_string()))
+        {
+            Ok(updater) => updater,
+            Err(_) => return run_in_page(&app, "updates"),
+        };
+        match updater.check().await {
+            Ok(Some(update)) => {
+                let version = update.version.clone();
+                tell(&app, &format!("Downloading Hermione {version}…"));
+                match update.download_and_install(|_, _| {}, || {}).await {
+                    Ok(()) => run_in_page(&app, &format!("update-ready:{version}")),
+                    Err(_) => tell(&app, "The update didn't install. Try again, or download it from GitHub."),
+                }
+            }
+            Ok(None) => tell(&app, &format!("You have the latest version ({}).", app.package_info().version)),
+            Err(_) => tell(&app, "Couldn't check for updates. Are you online?"),
+        }
+    });
+}
+
+/// Stop the server cleanly, then start the new version.
+fn restart(app: &AppHandle) {
+    save_state(app);
+    if let Some(server) = app.try_state::<ServerProcess>() {
+        if let Some(child) = server.0.lock().ok().and_then(|mut slot| slot.take()) {
+            let _ = kill_child(child);
+        }
+    }
+    app.restart();
+}
+
 fn run_in_page(app: &AppHandle, command: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let script = format!(
@@ -328,6 +395,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let _ = window.eval("location.reload()");
             }
         }
+        "updates" => check_for_updates(app.clone()),
         "back" => run_in_page(app, "back"),
         "forward" => run_in_page(app, "forward"),
         other => run_in_page(app, other),

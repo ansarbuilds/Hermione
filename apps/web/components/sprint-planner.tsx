@@ -97,6 +97,7 @@ export function SprintPlanner({
   const [completing, setCompleting] = useState<string | null>(null);
   const [destination, setDestination] = useState("backlog");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [backlogLimit, setBacklogLimit] = useState(150);
 
   const today = new Date();
   const lastEnd = sprints.map((sprint) => sprint.endsOn).sort().pop();
@@ -284,7 +285,14 @@ export function SprintPlanner({
             </p>
           </div>
         </header>
-        {issueList(backlog)}
+        {issueList(backlog.length > backlogLimit ? backlog.slice(0, backlogLimit) : backlog)}
+        {backlog.length > backlogLimit ? (
+          <div className="load-more">
+            <button type="button" className="button button-sm button-ghost" onClick={() => setBacklogLimit((value) => value + 300)}>
+              Show more ({backlog.length - backlogLimit} left)
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );

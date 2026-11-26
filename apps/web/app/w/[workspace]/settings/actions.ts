@@ -18,7 +18,9 @@ import {
 import { event } from "@/lib/activity";
 import { attempt } from "@/lib/attempt";
 import { parseCsv } from "@/lib/csv";
-import { createWorkspace, deleteWorkspace, mutateWorkspace, readProfile, resetSample, stepHistory } from "@/lib/local-store";
+import { execute } from "@/lib/assistant/execute";
+import { clearUndo, createWorkspace, deleteWorkspace, mutateWorkspace, readProfile, resetSample, stepHistory } from "@/lib/local-store";
+import { isTemplate, templateCalls } from "@/lib/project-templates";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
 async function actor(slug: string, action: Action) {
@@ -315,7 +317,7 @@ export async function importIssues(slug: string, form: FormData) {
 
 // ---------------------------------------------------------------- workspaces
 
-export async function createProject(input: { name: string; key: string; you: string }) {
+export async function createProject(input: { name: string; key: string; you: string; template?: string }) {
   const outcome = await attempt(async () => {
     const name = input.name.trim().slice(0, 60);
     const key = input.key.trim().toUpperCase();
@@ -360,6 +362,12 @@ export async function createProject(input: { name: string; key: string; you: str
       ],
     };
     await createWorkspace(workspace);
+    if (isTemplate(input.template) && input.template !== "blank") {
+      const result = await execute(slug, templateCalls(input.template, key));
+      // The template is part of creating the project, not something to undo.
+      await clearUndo(slug);
+      if (result.changes === 0) throw new Error("The project was made, but the example items couldn't be added.");
+    }
     return slug;
   });
   if (!outcome.ok) return outcome;

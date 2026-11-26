@@ -10,7 +10,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/inbox`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -104,4 +104,39 @@ test("the assistant creates an issue from a sentence, and Undo removes it", asyn
   await expect(page.locator(".bubble.bot").last()).toContainText("Export button does nothing");
   await page.getByRole("button", { name: /^Undo this/ }).click();
   await expect(page.locator(".bubble.bot").last()).toContainText("Undone");
+});
+
+test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {
+  await page.goto("/new");
+  await page.getByLabel("Project name").fill("Home stuff");
+  await page.locator("label.template-option", { hasText: "Personal" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.waitForURL("**/w/home-stuff");
+  await page.goto("/w/home-stuff/issues");
+  await expect(page.getByRole("link", { name: "Renew passport" })).toBeVisible();
+
+  await page.goto("/new");
+  await page.getByLabel("Project name").fill("Empty one");
+  await page.locator("label.template-option", { hasText: "Blank" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.waitForURL("**/w/empty-one");
+  await page.goto("/w/empty-one/issues");
+  await settle(page);
+  await page.getByRole("button", { name: "Add example issues" }).click();
+  await expect(page.getByRole("link", { name: /Sign-in fails on Safari/ })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Add example issues" })).toBeVisible();
+});
+
+test("the three tips show once after setup", async ({ page }) => {
+  await page.goto(W);
+  await page.evaluate(() => localStorage.setItem("hermione-tour", "pending"));
+  await page.reload();
+  await expect(page.getByText("Tip 1 of 3")).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Got it" }).click();
+  await page.reload();
+  await settle(page);
+  await expect(page.getByText(/Tip \d of 3/)).toHaveCount(0);
 });

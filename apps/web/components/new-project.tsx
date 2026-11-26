@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createProject } from "@/app/w/[workspace]/settings/actions";
+import { type TemplateId, templates } from "@/lib/project-templates";
 import { Icon } from "./icons";
 import { toast } from "./toaster";
 
@@ -16,6 +17,7 @@ export function NewProjectForm() {
   const [key, setKey] = useState("");
   const [touched, setTouched] = useState(false);
   const [you, setYou] = useState("");
+  const [template, setTemplate] = useState<TemplateId>("software");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   return (
@@ -25,7 +27,7 @@ export function NewProjectForm() {
         event.preventDefault();
         setPending(true);
         setError(null);
-        const result = await createProject({ name, key: key || suggestKey(name), you });
+        const result = await createProject({ name, key: key || suggestKey(name), you, template });
         setPending(false);
         if (result && !result.ok) {
           setError(result.error);
@@ -64,6 +66,20 @@ export function NewProjectForm() {
         <span>Your name</span>
         <input value={you} placeholder="How you appear on issues" onChange={(event) => setYou(event.target.value)} />
       </label>
+      <fieldset className="field field-wide template-pick">
+        <legend>Start with</legend>
+        <div className="template-options">
+          {(Object.keys(templates) as TemplateId[]).map((id) => (
+            <label key={id} className="template-option">
+              <input type="radio" name="template" value={id} checked={template === id} onChange={() => setTemplate(id)} />
+              <span>
+                <strong>{templates[id].name}</strong>
+                <span className="muted">{templates[id].detail}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <p className="field-wide muted key-preview">
         Issues will be numbered <span className="mono">{(key || suggestKey(name) || "KEY")}-1</span>, <span className="mono">{(key || suggestKey(name) || "KEY")}-2</span>…
       </p>
