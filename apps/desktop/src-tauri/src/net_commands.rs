@@ -21,17 +21,27 @@ const PAGE_LIMIT: usize = 2_000_000;
 const REPLY_LIMIT: usize = 8_000_000;
 
 fn client(timeout: Duration) -> Result<Client, String> {
+    builder().timeout(timeout).redirect(redirect::Policy::none()).build().map_err(|error| format!("Hermione couldn't set up a connection: {error}"))
+}
+
+fn builder() -> reqwest::ClientBuilder {
     static TLS: Once = Once::new();
     TLS.call_once(|| {
         // The updater may have installed one already; either is fine.
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
-    Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(timeout)
-        .redirect(redirect::Policy::none())
-        .build()
-        .map_err(|error| format!("Hermione couldn't set up a connection: {error}"))
+    Client::builder().user_agent(USER_AGENT)
+}
+
+/// For addresses Hermione trusts (its model list and the downloads that list
+/// signs): follows redirects, as GitHub releases and Hugging Face use them.
+/// `timeout` None is for multi-gigabyte downloads.
+pub(crate) fn trusted_client(timeout: Option<Duration>) -> Result<Client, String> {
+    let mut builder = builder().redirect(redirect::Policy::limited(10)).connect_timeout(Duration::from_secs(15));
+    if let Some(timeout) = timeout {
+        builder = builder.timeout(timeout);
+    }
+    builder.build().map_err(|error| format!("Hermione couldn't set up a connection: {error}"))
 }
 
 fn friendly(error: reqwest::Error, what: &str) -> String {

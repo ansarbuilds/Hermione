@@ -13,3 +13,5 @@ export * from "./member";
 export * from "./library";
 export * from "./live";
 export * from "./sprint-stats";
+export * from "./licence";
+export * from "./plans";

@@ -16,6 +16,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
+mod models;
 mod net_commands;
 mod store_commands;
 
@@ -57,6 +58,7 @@ pub fn run() {
         .manage(ServerPort(Mutex::new(None)))
         .manage(Notified(Mutex::new(HashSet::new())))
         .manage(store_commands::DataStore::default())
+        .manage(models::Models::default())
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -91,6 +93,9 @@ pub fn run() {
                 save_state(app);
             }
             if matches!(event, RunEvent::Exit) {
+                if let Some(models) = app.try_state::<models::Models>() {
+                    models.stop();
+                }
                 if let Some(server) = app.try_state::<ServerProcess>() {
                     if let Some(child) = server.0.lock().ok().and_then(|mut slot| slot.take()) {
                         let _ = kill_child(child);

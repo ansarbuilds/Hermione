@@ -18,9 +18,6 @@ const nodeOnly = [
   "app/diagnostics-actions",
   "app/palette-actions",
   "lib/diagnostics",
-  "lib/models",
-  "lib/license",
-  "lib/manifest",
 ];
 
 /** apps/web files replaced by Vite-app versions with the same exports, however they are imported. */
@@ -31,6 +28,7 @@ const replaced: Record<string, string> = {
   "components/revision-watcher.tsx": path.join(shims, "revision-watcher.tsx"),
   "lib/assistant.ts": path.resolve(__dirname, "src/assistant.ts"),
   "app/plan-actions.ts": path.join(shims, "plan-actions.ts"),
+  "lib/models.ts": path.resolve(__dirname, "src/models.ts"),
 };
 
 function swapWebModules(): Plugin {

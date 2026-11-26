@@ -68,3 +68,11 @@ export const tauriNet: AssistantNet = {
 
 /** True inside the Tauri app (desktop or mobile). */
 export const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+// ---------------------------------------------------------------- licences and models
+
+/** Every generated command, for the desktop app's model manager (apps/app/src/models.ts). */
+export { generated as tauriCommands };
+
+/** Licence signatures checked in Rust, against the keys compiled into the app (src-tauri/src/models.rs). */
+export const tauriVerify = (body: string, signature: string) => viaRust(generated.licenceVerify(body, signature));

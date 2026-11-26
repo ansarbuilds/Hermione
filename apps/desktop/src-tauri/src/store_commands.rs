@@ -92,6 +92,14 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::net_commands::net_model,
         crate::net_commands::net_search,
         crate::net_commands::net_page,
+        crate::models::licence_verify,
+        crate::models::models_view,
+        crate::models::model_download,
+        crate::models::model_pause,
+        crate::models::model_cancel,
+        crate::models::model_remove,
+        crate::models::model_start,
+        crate::models::model_stop,
     ]
 }
 

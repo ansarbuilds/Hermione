@@ -29,14 +29,146 @@ export const commands = {
 	netSearch: (config: SearchConfig, query: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("net_search", { config, query }, options),
 	/**  One public https page (following up to five redirects, each checked), cut to 2 MB. */
 	netPage: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<WebPage>("net_page", { url }, options),
+	/**  Is `signature` Hermione's signature of a licence `body`? (The rest of the check is in the core.) */
+	licenceVerify: (body: string, signature: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("licence_verify", { body, signature }, options),
+	/**  The models, what's downloaded or downloading, and whether one is running. */
+	modelsView: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ModelsView_Serialize>("models_view", { refresh }, options),
+	/**  Start or resume a download in the background; poll `models_view` for progress. */
+	modelDownload: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("model_download", { id }, options),
+	/**  Stop for now; the partial file stays so Download continues from there. */
+	modelPause: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("model_pause", { id }, options),
+	modelCancel: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("model_cancel", { id }, options),
+	modelRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("model_remove", { id }, options),
+	/**  The address of a running llama-server for this model, starting one if needed. */
+	modelStart: (id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("model_start", { id }, options),
+	modelStop: (options?: InvokeOptions) => __TAURI_INVOKE<void>("model_stop", undefined, options),
 };
 
 /* Types */
+export type DownloadView = DownloadView_Serialize | DownloadView_Deserialize;
+
+export type DownloadView_Deserialize = {
+	received: number | null,
+	total: number | null,
+	paused: boolean,
+	error?: string | null,
+};
+
+export type DownloadView_Serialize = {
+	received: number | null,
+	total: number | null,
+	paused: boolean,
+	error?: string,
+};
+
+export type ListSource = "published" | "cached" | "built-in";
+
+export type ModelEntry = ModelEntry_Serialize | ModelEntry_Deserialize;
+
+export type ModelEntry_Deserialize = {
+	model: ModelInfo_Deserialize,
+	installed: boolean,
+	/**  This Mac has enough memory. */
+	fits: boolean,
+	download?: DownloadView_Deserialize | null,
+};
+
+export type ModelEntry_Serialize = {
+	model: ModelInfo_Serialize,
+	installed: boolean,
+	/**  This Mac has enough memory. */
+	fits: boolean,
+	download: DownloadView_Serialize | null,
+};
+
+export type ModelInfo = ModelInfo_Serialize | ModelInfo_Deserialize;
+
+export type ModelInfo_Deserialize = {
+	id: string,
+	name: string,
+	detail: string,
+	kind: ModelKind,
+	file: string,
+	url: string,
+	/**  Bytes. */
+	size: number | null,
+	sha256?: string | null,
+	license: string,
+	minMemoryGb: number | null,
+	recommended?: boolean | null,
+};
+
+export type ModelInfo_Serialize = {
+	id: string,
+	name: string,
+	detail: string,
+	kind: ModelKind,
+	file: string,
+	url: string,
+	/**  Bytes. */
+	size: number | null,
+	sha256?: string,
+	license: string,
+	minMemoryGb: number | null,
+	recommended?: boolean,
+};
+
+export type ModelKind = 
+/**  Does app actions. */
+"ai" | 
+/**  Was also trained to search the web. */
+"ai-web";
+
+/**  Settings → Assistant's model list (the same shape as `ModelsView` in apps/web/lib/models.ts). */
+export type ModelsView = ModelsView_Serialize | ModelsView_Deserialize;
+
+/**  Settings → Assistant's model list (the same shape as `ModelsView` in apps/web/lib/models.ts). */
+export type ModelsView_Deserialize = {
+	models: ModelEntry_Deserialize[],
+	source: ListSource,
+	memoryGb: number | null,
+	freeDiskGb?: number | null,
+	runtime?: RuntimeView | null,
+	server: ServerView_Deserialize,
+};
+
+/**  Settings → Assistant's model list (the same shape as `ModelsView` in apps/web/lib/models.ts). */
+export type ModelsView_Serialize = {
+	models: ModelEntry_Serialize[],
+	source: ListSource,
+	memoryGb: number | null,
+	freeDiskGb: number | null,
+	runtime: RuntimeView | null,
+	server: ServerView_Serialize,
+};
+
+export type RuntimeSource = "bundled" | "custom" | "homebrew";
+
+export type RuntimeView = {
+	source: RuntimeSource,
+};
+
 /**  The web settings from Settings → Assistant (the same shape as `WebConfig`). */
 export type SearchConfig = {
 	engine: string,
 	searxngUrl: string,
 	braveKey: string,
+};
+
+export type ServerView = ServerView_Serialize | ServerView_Deserialize;
+
+export type ServerView_Deserialize = {
+	running: boolean,
+	modelId?: string | null,
+	memoryMb?: number | null,
+	error?: string | null,
+};
+
+export type ServerView_Serialize = {
+	running: boolean,
+	modelId: string | null,
+	memoryMb: number | null,
+	error?: string,
 };
 
 export type WebPage = {

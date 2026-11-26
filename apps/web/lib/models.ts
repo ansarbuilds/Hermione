@@ -142,6 +142,8 @@ export type ModelsView = {
   freeDiskGb: number | null;
   runtime: { source: "bundled" | "custom" | "homebrew" } | null;
   server: { running: boolean; modelId: string | null; memoryMb: number | null; error?: string };
+  /** Why models can't run here at all (a browser tab), shown instead of the list. */
+  unavailable?: string;
 };
 
 export async function modelsView(): Promise<ModelsView> {

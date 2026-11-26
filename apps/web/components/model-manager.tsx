@@ -28,6 +28,15 @@ export function ModelManager({ initial, selected, onSelect }: { initial: ModelsV
     await refresh();
   };
 
+  if (view.unavailable) {
+    return (
+      <div className="model-card">
+        <strong>Hermione&apos;s models</strong>
+        <p className="muted">{view.unavailable}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="model-card">
       <div className="model-card-head">

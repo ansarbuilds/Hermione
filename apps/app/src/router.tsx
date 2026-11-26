@@ -3,7 +3,9 @@ import { AppShellView } from "@/views/app-shell-view";
 import { NavigationSignal } from "./shims/navigation";
 import Link from "./shims/link";
 import { lazy, Suspense, useSyncExternalStore, type ComponentType } from "react";
-import { cachedWorkspace, lastOpenedWorkspace, listBackups, listWorkspaces, loadWorkspace, readPageVersions, readProfile, readRevision, rememberOpened, subscribeData } from "./data";
+import { cachedWorkspace, lastOpenedWorkspace, listBackups, listWorkspaces, loadWorkspace, readAssistantConfig, readPageVersions, readProfile, readRevision, rememberOpened, subscribeData } from "./data";
+import { modelsView } from "./models";
+import { planStatus } from "./shims/plan-actions";
 import type { SettingsData } from "@/views/settings-view";
 
 // Pages ported so far. Everything else under a workspace shows a note and a
@@ -260,9 +262,10 @@ const settingsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => ({ section: settingsSections.includes(text(search.section) ?? "") ? text(search.section) : undefined }),
   loaderDeps: ({ search }) => ({ section: search.section ?? "you" }),
   loader: async ({ deps }): Promise<SettingsData> => {
-    // Licences and local models still live in the Node app, so those two sections say so.
-    const data: SettingsData = { dataDir: "", desktop: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, plan: null, assistant: null, version: null, llama: null };
+    const data: SettingsData = { dataDir: "", desktop: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, version: null, llama: null };
     if (deps.section === "you") data.profile = await readProfile();
+    if (deps.section === "plan" || deps.section === "assistant") data.plan = await planStatus();
+    if (deps.section === "assistant") data.assistant = { config: await readAssistantConfig(), models: await modelsView() };
     if (deps.section === "data") data.backups = await listBackups();
     return data;
   },

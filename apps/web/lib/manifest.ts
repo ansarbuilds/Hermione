@@ -1,6 +1,5 @@
-import { createPublicKey, verify } from "node:crypto";
 import path from "node:path";
-import { licensePublicKeys } from "./license";
+import { licensePublicKeys, nodeVerify } from "./license";
 
 export type ModelInfo = {
   id: string;
@@ -28,14 +27,7 @@ export type Manifest = { version: 1; updated: string; models: ModelInfo[] };
 export function readSignedManifest(text: string, keys = licensePublicKeys): Manifest | null {
   try {
     const { body, signature } = JSON.parse(text) as { body: string; signature: string };
-    const trusted = keys.some((x) => {
-      try {
-        return verify(null, Buffer.from(body), createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "jwk" }), Buffer.from(signature, "base64url"));
-      } catch {
-        return false;
-      }
-    });
-    if (!trusted) return null;
+    if (!nodeVerify(body, signature, keys)) return null;
     const manifest = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as Manifest;
     if (manifest.version !== 1 || !Array.isArray(manifest.models)) return null;
     // Only https downloads and plain file names.

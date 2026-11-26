@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./browser": "./src/stores/browser.ts",
     "./tauri": "./src/stores/tauri.ts",
-    "./assistant": "./src/assistant/index.ts"
+    "./assistant": "./src/assistant/index.ts",
+    "./plans": "./src/plans.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
