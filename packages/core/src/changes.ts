@@ -1,4 +1,4 @@
-import type { Action, Attachment, CustomFieldType, LinkType, StatusCategory, Workspace } from "@hermione/domain";
+import type { Action, Attachment, CustomFieldType, Issue, LinkType, Page, StatusCategory, Workspace } from "@hermione/domain";
 import { allowed, CoreError, type Ctx, invalid } from "./context";
 import * as issues from "./issues";
 import type { CommentTarget, CreateIssue, EditableField, IssueFields } from "./issues";
@@ -70,6 +70,20 @@ export type Change =
 
 export type ChangeType = Change["type"];
 
+/** One record's fields as they were and as they became. Null: it didn't exist (created) or no longer does (deleted). */
+export type ValueChange<T> = { before: Partial<T> | null; after: Partial<T> | null };
+
+/**
+ * What a change did, field by field. Issues and pages list only the fields
+ * that changed (all of them when created or deleted); other parts of the
+ * workspace (workflow, sprints, labels…) are listed whole when they changed.
+ */
+export type ChangeValues = {
+  issues: Record<string, ValueChange<Issue>>;
+  pages: Record<string, ValueChange<Page>>;
+  workspace: Partial<Record<keyof Workspace, { before: unknown; after: unknown }>>;
+};
+
 /** What happened, for history, notifications and sync. */
 export type ChangeRecord = {
   id: string;
@@ -78,7 +92,46 @@ export type ChangeRecord = {
   type: ChangeType;
   /** Ids of the issues, pages or other records the change touched. */
   targets: string[];
+  /** Before and after, when the change was applied with `apply` (which keeps the workspace as it was). */
+  values?: ChangeValues;
 };
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+function diffById<T extends { id: string }>(before: T[], after: T[]): Record<string, ValueChange<T>> {
+  const out: Record<string, ValueChange<T>> = {};
+  const now = new Map(after.map((item) => [item.id, item]));
+  for (const was of before) {
+    const next = now.get(was.id);
+    if (!next) {
+      out[was.id] = { before: was, after: null };
+      continue;
+    }
+    if (same(was, next)) continue;
+    const old: Partial<T> = {};
+    const changed: Partial<T> = {};
+    for (const key of new Set([...Object.keys(was), ...Object.keys(next)]) as Set<keyof T>) {
+      if (!same(was[key], next[key])) {
+        old[key] = was[key];
+        changed[key] = next[key];
+      }
+    }
+    out[was.id] = { before: old, after: changed };
+  }
+  const existed = new Set(before.map((item) => item.id));
+  for (const item of after) if (!existed.has(item.id)) out[item.id] = { before: null, after: item };
+  return out;
+}
+
+/** The values a change altered, from the workspace before it and after it. */
+export function diffValues(before: Workspace, after: Workspace): ChangeValues {
+  const workspace: ChangeValues["workspace"] = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Workspace>) {
+    if (key === "issues" || key === "pages") continue;
+    if (!same(before[key], after[key])) workspace[key] = { before: before[key], after: after[key] };
+  }
+  return { issues: diffById(before.issues, after.issues), pages: diffById(before.pages, after.pages), workspace };
+}
 
 /** What each change returns to the caller. */
 export type Result = {
@@ -359,5 +412,5 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
 export function apply<C extends Change>(workspace: Workspace, change: C, ctx: Ctx): Applied<C> {
   const draft = structuredClone(workspace);
   const { record, result } = applyDraft(draft, change, ctx);
-  return { workspace: draft, record, result };
+  return { workspace: draft, record: { ...record, values: diffValues(workspace, draft) }, result };
 }

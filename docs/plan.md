@@ -95,9 +95,9 @@ everywhere. Users notice speed: every click applies instantly.
 | --- | --- | --- | --- |
 | B1 ✅ | Architecture decision record (`docs/decisions/003-core.md`) | Write down decisions 1–2 above with trade-offs | S |
 | B2 ✅ | `packages/core`: every change (move card, edit field, plan sprint…) as a pure TypeScript function with tests | One set of rules for every platform | L |
-| B3 🟡 | Typed change records (who, what, when, before/after; who/what/when done, before/after comes with B4) | One source for history, undo, notifications and sync | M |
+| B3 ✅ | Typed change records (who, what, when, before/after). `apply` fills in `values`: each issue and page's changed fields as they were and became (whole when created or deleted), and any other part of the workspace that changed. `diffValues(before, after)` gives the same for any two workspaces. Nothing stores records yet: sync (E) and the undo panel (C25) will | One source for history, undo, notifications and sync | M |
 | B4 ✅ | Data format v3: records keyed by id, fractional ranks for order; automatic upgrade from v2 | Required for sync without conflicts | M |
-| B5 🟡 | `Store` interface with memory, browser-dev and Tauri adapters (Tauri adapter uses B6's commands; first used by the B8 app) | The app stops caring where data lives | M |
+| B5 ✅ | `Store` interface with memory, browser-dev and Tauri adapters (Tauri adapter uses B6's commands; the desktop app has run on it since B8) | The app stops caring where data lives | M |
 | B6 ✅ | Rust storage crate (`crates/hermione-store`): atomic writes, fsync, daily backups, attachments, single-writer lock; undo history is a document the shared core writes | Safe saving without Node | L |
 | B7 ✅ | Typed Rust ↔ TypeScript bindings for commands (tauri-specta; `cargo test export_bindings`, checked in CI) | No string-typed calls | S |
 | B8 ✅ | Move pages to a Vite single-page app with TanStack Router; keep every component and style (`apps/app`: every page, first-run welcome and new project; fonts bundled.) | Static app that runs on phones | L |

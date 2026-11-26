@@ -180,3 +180,37 @@ test("roadmap dates must run forwards", () => {
   const out = apply(w, { type: "issue.dates", issueId: id, startOn: "2026-12-01", dueOn: "2026-12-10" }, ctx());
   assert.equal(out.workspace.issues[0]!.dueOn, "2026-12-10");
 });
+
+test("a change record carries the values before and after, field by field", () => {
+  const w = ws();
+  const issue = w.issues[0]!;
+  const set = apply(w, { type: "issue.set", issueIds: [issue.id], field: "priority", value: "lowest" }, ctx());
+  const values = set.record.values!;
+  assert.deepEqual(Object.keys(values.issues), [issue.id]);
+  const { before, after } = values.issues[issue.id]!;
+  assert.equal(before!.priority, issue.priority);
+  assert.equal(after!.priority, "lowest");
+  // Only what changed: the summary, say, isn't listed.
+  assert.ok(!("summary" in before!) && !("summary" in after!));
+  assert.deepEqual(values.pages, {});
+
+  const created = apply(w, { type: "issue.create", fields: { summary: "Brand new" } }, ctx());
+  const id = created.result.id;
+  assert.equal(created.record.values!.issues[id]!.before, null);
+  assert.equal(created.record.values!.issues[id]!.after!.summary, "Brand new");
+
+  const deleted = apply(created.workspace, { type: "issue.delete", issueIds: [id] }, ctx());
+  assert.equal(deleted.record.values!.issues[id]!.after, null);
+  assert.equal(deleted.record.values!.issues[id]!.before!.summary, "Brand new");
+
+  // A change to another part of the workspace lists that part whole.
+  const label = apply(w, { type: "label.save", name: "urgent", color: "#d33a2c" }, ctx());
+  const labels = label.record.values!.workspace.labels!;
+  assert.ok(!JSON.stringify(labels.before ?? []).includes("urgent"));
+  assert.ok(JSON.stringify(labels.after).includes("urgent"));
+
+  // Applying the "before" side undoes it, which is what sync and an undo panel rely on.
+  const back = structuredClone(set.workspace);
+  Object.assign(back.issues.find((item) => item.id === issue.id)!, before);
+  assert.deepEqual(back.issues, w.issues);
+});
