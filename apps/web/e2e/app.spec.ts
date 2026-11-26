@@ -1,0 +1,96 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const W = "/w/hermione";
+
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  // Let entrance animations finish so contrast checks see final colours.
+  await page.waitForTimeout(900);
+}
+
+test.describe("accessibility", () => {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/inbox`]) {
+    test(`no serious problems on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      // The landing page's floating chips fade in late; measure them at rest.
+      if (path === "/") await page.waitForTimeout(2500);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      const serious = results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
+      expect(serious.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+    });
+  }
+});
+
+test("quick add puts a new issue on the board", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.getByRole("button", { name: "Add issue" }).first().click();
+  await page.getByLabel("New issue in To do").fill("Written by the end-to-end test");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "Written by the end-to-end test" })).toBeVisible();
+});
+
+test("a card moves with the keyboard and can be undone", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  const card = page.locator("[data-card-id]").filter({ hasText: "HER-8" });
+  await card.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("[data-card-id]").filter({ hasText: "HER-8" })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("region", { name: "In progress" }).filter({ hasText: "HER-8" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("region", { name: "To do" }).filter({ hasText: "HER-8" })).toBeVisible();
+});
+
+test("an issue's priority changes in place and a comment is added", async ({ page }) => {
+  await page.goto(`${W}/issues/HER-3`);
+  await settle(page);
+  await page.getByRole("button", { name: "Priority: High" }).click();
+  await page.getByRole("option", { name: "Highest" }).click();
+  await expect(page.getByRole("button", { name: "Priority: Highest" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Add a comment" }).fill("Looks good to me, @jules");
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(page.locator(".comments").getByText("Looks good to me")).toBeVisible();
+  await page.getByRole("tab", { name: /History/ }).click();
+  await expect(page.locator(".activity")).toContainText("priority");
+});
+
+test("Cmd-K finds an issue by text in its description", async ({ page }) => {
+  await page.goto(W);
+  await settle(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByLabel("Search issues, pages and commands").fill("drizzle");
+  await expect(page.getByRole("option", { name: /HER-9/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/issues\/HER-9$/);
+});
+
+test("a sprint is planned, and the active one completes with a report", async ({ page }) => {
+  await page.goto(`${W}/sprints`);
+  await settle(page);
+  await page.getByRole("button", { name: "Plan a sprint" }).click();
+  await page.getByRole("button", { name: "Create sprint" }).click();
+  await expect(page.getByRole("region", { name: "Sprint 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Complete", exact: true }).click();
+  await page.getByRole("button", { name: "Complete sprint" }).click();
+  const report = page.locator(".plain-list").getByRole("link", { name: /Foundation/ });
+  await expect(report).toBeVisible();
+  await report.click();
+  await expect(page).toHaveURL(/\/sprints\/[^/]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Foundation" })).toBeVisible();
+  await expect(page.getByText("Carried over")).toBeVisible();
+});
+
+test("a page starts from a template", async ({ page }) => {
+  await page.goto(`${W}/pages/new`);
+  await settle(page);
+  await page.getByRole("link", { name: /Decision record/ }).click();
+  await page.getByLabel("Title").fill("Decision: keep data local");
+  await page.getByRole("button", { name: "Create page" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Decision: keep data local" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Consequences" })).toBeVisible();
+});

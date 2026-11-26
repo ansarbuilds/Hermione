@@ -25,6 +25,8 @@ mkdirSync(serverDir, { recursive: true });
 // symlinks. Copy real files, then hoist the store into a flat node_modules.
 cpSync(standalone, serverDir, { recursive: true, dereference: true });
 hoistPnpmStore(path.join(serverDir, "node_modules"));
+// Image optimisation is off, so sharp and libvips (about 19 MB) never load.
+for (const name of ["sharp", "@img"]) rmSync(path.join(serverDir, "node_modules", name), { recursive: true, force: true });
 
 const appDir = existsSync(path.join(serverDir, "apps/web/server.js"))
   ? path.join(serverDir, "apps/web")

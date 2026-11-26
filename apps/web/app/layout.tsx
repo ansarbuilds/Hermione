@@ -6,12 +6,15 @@ import "./globals.css";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
 });
 
 const plex = IBM_Plex_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-plex",
+  preload: false,
+  display: "swap",
 });
 
 const serif = Instrument_Serif({
@@ -19,12 +22,16 @@ const serif = Instrument_Serif({
   weight: "400",
   style: ["normal", "italic"],
   variable: "--font-serif",
+  preload: false,
+  display: "swap",
 });
 
 const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   variable: "--font-plex-mono",
+  preload: false,
+  display: "swap",
 });
 
 // Runs before first paint so the theme, colour, font, density and sidebar never flash.

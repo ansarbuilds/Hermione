@@ -11,7 +11,8 @@ import { Toaster } from "./toaster";
 import { Shortcuts } from "./shortcuts";
 import { SidebarToggle } from "./sidebar-toggle";
 import { unreadCount } from "@/lib/inbox";
-import { listWorkspaces } from "@/lib/local-store";
+import { listWorkspaces, readRevision } from "@/lib/local-store";
+import { RevisionWatcher } from "./revision-watcher";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { WorkspaceNav } from "./workspace-nav";
 
@@ -175,6 +176,7 @@ export async function AppShell({
       />
       <Shortcuts slug={workspace.slug} />
       <Toaster />
+      <RevisionWatcher revision={await readRevision()} />
     </div>
   );
 }

@@ -138,7 +138,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
       continue;
     }
 
-    if (isTableRow(line) && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[index + 1] ?? "")) {
+    if (isTableRow(line) && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[index + 1] ?? "")) {
       const head = cells(line);
       const align = cells(lines[index + 1] ?? "").map((cell) =>
         cell.startsWith(":") && cell.endsWith(":") ? "center" : cell.endsWith(":") ? "right" : cell.startsWith(":") ? "left" : null,

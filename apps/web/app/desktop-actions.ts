@@ -1,6 +1,6 @@
 "use server";
 
-import { cp, mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
@@ -8,7 +8,7 @@ import { attempt } from "@/lib/attempt";
 import { randomUUID } from "node:crypto";
 import { can, formatIssueKey, type IssueType } from "@hermione/domain";
 import { event } from "@/lib/activity";
-import { dataDir, exportStore, mutateWorkspace, readWorkspace, restoreBackupFile } from "@/lib/local-store";
+import { copyDataTo, dataDir, exportStore, mutateWorkspace, readWorkspace, restoreBackupFile } from "@/lib/local-store";
 import { currentMember } from "@/lib/workspace";
 
 /** Write a full backup into ~/Downloads (the desktop window can't download files). */
@@ -38,10 +38,7 @@ export async function moveDataFolder(target: string) {
       if (existing.includes("workspace.json")) {
         // A workspace is already there (from another Mac, say): use it as is.
       } else {
-        for (const name of ["workspace.json", "undo.json", "backups", "attachments"]) {
-          const from = path.join(dataDir, name);
-          if (await stat(from).catch(() => null)) await cp(from, path.join(folder, name), { recursive: true });
-        }
+        await copyDataTo(folder);
       }
     }
     await writeFile(path.join(configDir, "location.json"), JSON.stringify({ path: folder }));

@@ -1272,7 +1272,7 @@ button.count:disabled { cursor: default; }
 }
 html[data-theme="dark"] .card-epic { color: #c4b5fd; background: rgba(139, 92, 246, 0.2); }
 .due-badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 20px; background: var(--chip); color: var(--ink-soft); }
-.due-badge[data-due="soon"] { background: color-mix(in srgb, var(--p-medium) 16%, transparent); color: color-mix(in srgb, var(--p-medium) 70%, var(--ink)); }
+.due-badge[data-due="soon"] { background: color-mix(in srgb, var(--p-medium) 16%, transparent); color: color-mix(in srgb, var(--p-medium) 48%, var(--ink)); }
 .due-badge[data-due="overdue"] { background: color-mix(in srgb, var(--p-high) 14%, transparent); color: var(--p-high); }
 
 .burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 3; }
@@ -1853,7 +1853,7 @@ button.side-project:hover { box-shadow: 0 0 0 1px var(--line-strong), var(--shad
 html[data-sidebar="collapsed"] .switcher-caret { display: none; }
 html[data-sidebar="collapsed"] .switcher-menu { right: auto; width: 240px; }
 
-.labels li[style], .row-label[style], .label-pill { background: color-mix(in srgb, var(--label) 15%, transparent); color: color-mix(in srgb, var(--label) 70%, var(--ink)); }
+.labels li[style], .row-label[style], .label-pill { background: color-mix(in srgb, var(--label) 15%, transparent); color: color-mix(in srgb, var(--label) 48%, var(--ink)); }
 .labels li[style]::before { color: var(--label); opacity: 0.8; }
 .label-pill { padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 22px; white-space: nowrap; }
 
@@ -2077,9 +2077,9 @@ html.desktop body:has(.capture) .desktop-drag { display: none; }
   white-space: nowrap;
 }
 .status .dot { width: 6px; height: 6px; box-shadow: none; }
-.status[data-status="in_progress"] { background: color-mix(in srgb, var(--progress) 13%, transparent); color: color-mix(in srgb, var(--progress) 70%, var(--ink)); }
-.status[data-status="in_review"] { background: color-mix(in srgb, var(--review) 13%, transparent); color: color-mix(in srgb, var(--review) 70%, var(--ink)); }
-.status[data-status="done"] { background: color-mix(in srgb, var(--done) 14%, transparent); color: color-mix(in srgb, var(--done) 65%, var(--ink)); }
+.status[data-status="in_progress"] { background: color-mix(in srgb, var(--progress) 13%, transparent); color: color-mix(in srgb, var(--progress) 60%, var(--ink)); }
+.status[data-status="in_review"] { background: color-mix(in srgb, var(--review) 13%, transparent); color: color-mix(in srgb, var(--review) 60%, var(--ink)); }
+.status[data-status="done"] { background: color-mix(in srgb, var(--done) 14%, transparent); color: color-mix(in srgb, var(--done) 52%, var(--ink)); }
 
 .labels { display: flex; flex-wrap: wrap; gap: 5px; list-style: none; margin: 12px 0 0; padding: 0; }
 .labels li {
@@ -2452,7 +2452,11 @@ html.desktop body:has(.capture) .desktop-drag { display: none; }
     var(--bg);
 }
 .missing h1 { margin: 0; font-size: 32px; letter-spacing: -0.03em; }
-.missing p { margin: 0; color: var(--ink-soft); }
+.missing p { margin: 0; max-width: 52ch; color: var(--ink-soft); }
+.missing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.error-view { min-height: 70vh; background: transparent; }
+.error-mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; color: #fff; background: linear-gradient(140deg, #f97316, #ef4444); box-shadow: 0 16px 32px -12px rgba(239, 68, 68, 0.55); }
+.error-code { font-family: var(--font-mono); font-size: 12px; }
 
 /* ============================================================ appearance */
 

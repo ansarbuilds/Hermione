@@ -6,10 +6,31 @@ The workflows are the familiar ones teams already use. The code is original, wri
 
 The GitHub repository is private while this foundation is in progress: https://github.com/ansarbuilds/Hermione
 
+<p align="center">
+  <img src="docs/screenshots/board-light.jpg" alt="The sprint board in light mode" width="49%">
+  <img src="docs/screenshots/board-dark.jpg" alt="The sprint board in dark mode" width="49%">
+</p>
+
 ## What you can use today
 
-- A sample workspace at `/w/hermione` with a board, backlog, issue list, issue pages, and a page tree.
-- Create and edit issues and pages, and move cards on the board. Edited pages keep a version history. Everything you change is saved in a file on your machine. Delete that file to reset. In the browser that file is `apps/web/.hermione/workspace.json`. The desktop app uses its own folder instead.
+**Planning.** A sprint board you can drag, reorder and drive from the keyboard, with filters, swimlanes, WIP limits, quick add and a side panel for any card. A ranked backlog. Sprints you plan, start and complete, with a burndown, velocity and a report for each one. A roadmap of epics you can drag on a timeline. Releases.
+
+**Issues.** Every field edits in place. Comments with @mentions, child issues as a checklist, links (blocks, relates, duplicates), attachments, a work log with estimates, full history, watchers, custom fields, archive and delete. Sort, filter, save views and bulk-edit in the list.
+
+**Pages.** A handbook with templates, a Markdown editor with a toolbar and a `/` menu, tables and to-do lists, a table of contents, version history you can compare and restore, comments on selected text, icons and covers, and a tree you rearrange by dragging.
+
+**Getting around.** A Home page with your work, an Inbox, ⌘K to search every issue, page and comment, and keyboard shortcuts for everything (press `?`). Light, dark or follow-the-system, seven colours plus your own, and a compact density.
+
+**Your data.** Several projects. Everything is saved in one file on your machine, with a daily backup, undo and redo (⌘Z), CSV import and export, and a full JSON export. Settings for the workflow, people, labels and fields.
+
+<p align="center">
+  <img src="docs/screenshots/home-light.jpg" alt="Home: your work, the sprint, and a project overview" width="49%">
+  <img src="docs/screenshots/issue-dark.jpg" alt="An issue with its details, child issues and history" width="49%">
+  <img src="docs/screenshots/sprints-light.jpg" alt="Sprint planning with a burndown chart" width="49%">
+  <img src="docs/screenshots/page-dark.jpg" alt="A handbook page" width="49%">
+</p>
+
+Delete the workspace file to reset, or use **Settings → Your data → Reset the sample**. In the browser that file is `apps/web/.hermione/workspace.json`; the desktop app uses its own folder, or one you choose.
 
 ## Run it
 
@@ -22,7 +43,7 @@ Open http://localhost:3000.
 
 ## Desktop app
 
-Hermione also runs as its own window on macOS and Windows, the same way a local app does. From this repository:
+Hermione also runs as its own window on macOS and Windows, the same way a local app does: native menus, ⇧⌘Space quick capture from anywhere, reminders for work due today, and it remembers where you left the window. From this repository:
 
 ```bash
 pnpm desktop
@@ -44,14 +65,19 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `packages/domain` | Types, permissions, sample workspace |
 | `packages/db` | Schema left in the repo. The app does not use it. |
 | `docs/parity.md` | Capability list and what is still open |
+| `DESIGN.md` | Tokens, type, motion and components |
 | `docs/roadmap.md` | Build order |
 
 ## Checks
 
 ```bash
-pnpm test
+pnpm test        # domain rules and web helpers
 pnpm typecheck
+pnpm e2e         # browser tests and an accessibility scan; uses your installed Chrome
+pnpm screenshots # refreshes the images in docs/screenshots
 ```
+
+See `DESIGN.md` for the visual system and `docs/desktop-release.md` for signing, updates and Windows builds.
 
 ## License
 

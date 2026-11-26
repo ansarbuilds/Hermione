@@ -36,3 +36,6 @@ apps/desktop/icon-source.png
 **/.impeccable/live/deferred-svelte-component-accepts.json
 **/.impeccable/live/*.png
 # impeccable-ignore-end
+.e2e-data
+playwright-report
+test-results

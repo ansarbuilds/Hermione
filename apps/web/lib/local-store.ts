@@ -1,5 +1,5 @@
 import "server-only";
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { demoWorkspace, normalizeWorkspace, type Issue, type Page, type Workspace } from "@hermione/domain";
 
@@ -383,4 +383,18 @@ export function restoreBackupFile(name: string): Promise<void> {
   });
   queue = run.catch(() => {});
   return run;
+}
+
+/** Copy the workspace, history, backups and attachments into `folder` (for moving the data elsewhere). */
+export async function copyDataTo(folder: string): Promise<void> {
+  const pairs: [string, string][] = [
+    [storeFile, path.join(folder, "workspace.json")],
+    [undoFile, path.join(folder, "undo.json")],
+    [backupDir, path.join(folder, "backups")],
+    [attachmentDir, path.join(folder, "attachments")],
+  ];
+  for (const [from, to] of pairs) {
+    // The destination is a folder the person chose, so keep the bundler from tracing it.
+    if (await stat(/* turbopackIgnore: true */ from).catch(() => null)) await cp(/* turbopackIgnore: true */ from, /* turbopackIgnore: true */ to, { recursive: true });
+  }
 }

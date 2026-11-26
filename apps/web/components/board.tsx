@@ -204,6 +204,11 @@ export function Board({
     return column[index + 1]?.id ?? null;
   }
 
+  // A card that changes column is re-created there; keep keyboard focus on it.
+  function refocus(id: string) {
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)?.focus()));
+  }
+
   // Keyboard moves: Space picks a card up, arrows move it, Space/Enter drops, Escape puts it back.
   function onCardKey(event: React.KeyboardEvent, card: BoardCard) {
     if ((event.target as HTMLElement) !== event.currentTarget) return;
@@ -225,6 +230,7 @@ export function Board({
       if (!next) return;
       setCards((list) => list.map((item) => (item.id === card.id ? { ...item, statusId: next.id, rank: rankFor(list, card.id, next.id, null) } : item)));
       setAnnouncement(`${card.key} over ${next.name}.`);
+      refocus(card.id);
     } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       const column = ordered(card.statusId);
@@ -237,6 +243,7 @@ export function Board({
         ),
       );
       setAnnouncement(`${card.key} is now ${event.key === "ArrowUp" ? index : index + 2} of ${column.length}.`);
+      refocus(card.id);
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       const column = ordered(card.statusId);
@@ -255,6 +262,7 @@ export function Board({
       setCards((list) => list.map((item) => (item.id === card.id ? { ...item, statusId: grab.statusId, rank: grab.rank } : item)));
       setGrab(null);
       setAnnouncement(`${card.key} put back.`);
+      refocus(card.id);
     }
   }
 
