@@ -6,6 +6,7 @@
 //   node scripts/license.mjs issue --name "Ada" --email ada@example.com --years 1
 //   node scripts/license.mjs issue --owner --name "Your Name"   # your own lifetime key
 //   node scripts/license.mjs verify HERMIONE-...
+//   node scripts/license.mjs sign-manifest models.src.json models.json   # the model list the app downloads
 //
 // The private key lives in ~/.hermione-license/private.pem (or HERMIONE_LICENSE_KEY_FILE).
 // Never commit it. Back it up somewhere safe: if it's lost, new keys need a new
@@ -76,8 +77,25 @@ if (command === "keygen") {
     process.exit(1);
   }
   console.log(JSON.parse(Buffer.from(body, "base64url").toString("utf8")));
+} else if (command === "sign-manifest") {
+  // Input: { "version": 1, "models": [ { id, name, detail, kind, file, url, size, sha256, license, minMemoryGb, recommended } ] }
+  const [input, output = "models.json"] = rest;
+  if (!input) {
+    console.error("Usage: sign-manifest models.src.json [models.json]");
+    process.exit(1);
+  }
+  const manifest = { ...JSON.parse(readFileSync(input, "utf8")), version: 1, updated: new Date().toISOString() };
+  for (const model of manifest.models ?? []) {
+    for (const field of ["id", "name", "kind", "file", "url", "size", "license", "minMemoryGb"]) {
+      if (model[field] === undefined) throw new Error(`Model ${model.id ?? "?"} is missing "${field}".`);
+    }
+    if (!model.sha256) console.warn(`Warning: ${model.id} has no sha256; downloads won't be verified.`);
+  }
+  const body = Buffer.from(JSON.stringify(manifest)).toString("base64url");
+  writeFileSync(output, JSON.stringify({ body, signature: sign(null, Buffer.from(body), loadKey()).toString("base64url") }) + "\n");
+  console.log(`Signed ${manifest.models.length} model(s) into ${output}. Attach it to the latest GitHub release as models.json.`);
 } else if (command === "public") {
   console.log(publicRaw(loadKey()));
 } else {
-  console.log("Commands: keygen, issue, verify, public. See the top of this file.");
+  console.log("Commands: keygen, issue, verify, sign-manifest, public. See the top of this file.");
 }

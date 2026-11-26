@@ -374,9 +374,18 @@ fn open_workspace(app: AppHandle) {
         .env("HERMIONE_HOME", &data)
         .env("HERMIONE_CONFIG_DIR", &config_dir)
         .env("HERMIONE_VERSION", app.package_info().version.to_string())
+        .env("HERMIONE_RESOURCES", &resource_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+
+    // Its own process group, so quitting also stops anything the server
+    // started (the llama-server behind Hermione AI).
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
 
     let mut child = match command.spawn() {
         Ok(child) => child,
@@ -533,7 +542,8 @@ fn show_error(app: &AppHandle, message: &str) {
 fn kill_child(mut child: Child) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        let _ = Command::new("kill").arg(child.id().to_string()).status();
+        // Negative pid: the whole group (Node and its children).
+        let _ = Command::new("kill").args(["-TERM", "--", &format!("-{}", child.id())]).status();
     }
     child.kill()
 }

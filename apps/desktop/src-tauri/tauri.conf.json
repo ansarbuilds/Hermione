@@ -21,6 +21,7 @@
     "targets": "all",
     "resources": {
       "resources/server/": "server/",
+      "resources/llama/": "llama/",
       "resources/node": "node",
       "resources/node.exe": "node.exe"
     },

@@ -8,7 +8,7 @@ import { askModel, pingModel, type ChatTurn } from "@/lib/assistant/model";
 import type { ToolCall } from "@/lib/assistant/tools";
 import { defaultWeb } from "@/lib/assistant/web";
 import { readAssistantConfig, readWorkspace, saveAssistantConfig, type AssistantConfig } from "@/lib/local-store";
-import { ensureServer, modelCatalog, modelState, removeModel, startDownload, stopServer } from "@/lib/models";
+import { cancelDownload, catalog, ensureServer, modelsView, pauseDownload, removeModel, startDownload, stopServer } from "@/lib/models";
 import { currentMember } from "@/lib/workspace";
 import { planStatus } from "./plan-actions";
 
@@ -49,7 +49,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
     if (!calls && config.provider !== "builtin") {
       try {
         const me = currentMember(workspace);
-        const baseUrl = config.provider === "hermione" ? await ensureServer() : config.baseUrl;
+        const baseUrl = config.provider === "hermione" ? await ensureServer(config.hermioneModel) : config.baseUrl;
         const answer = await askModel(config, contextFor(workspace, me?.user.id ?? null, currentKey), history, text, baseUrl);
         calls = answer.calls;
         modelReply = answer.reply;
@@ -105,7 +105,7 @@ export async function setAssistantConfig(config: AssistantConfig) {
     if (web.enabled && web.engine === "brave" && !web.braveKey.trim()) throw new Error("Add your Brave Search API key.");
     const provider = config.provider === "local" || config.provider === "hermione" ? config.provider : "builtin";
     if (provider !== "hermione") stopServer();
-    await saveAssistantConfig({ provider, baseUrl, model: config.model.trim() || "hermione", web: { ...web, searxngUrl: web.searxngUrl.trim(), braveKey: web.braveKey.trim() } });
+    await saveAssistantConfig({ provider, baseUrl, model: config.model.trim() || "hermione", hermioneModel: config.hermioneModel, web: { ...web, searxngUrl: web.searxngUrl.trim(), braveKey: web.braveKey.trim() } });
   });
 }
 
@@ -113,27 +113,40 @@ export async function testAssistant(config: AssistantConfig) {
   return attempt(async () => pingModel(config));
 }
 
-export async function hermioneModel() {
-  return modelState(modelCatalog[0].id);
+export async function hermioneModels(refresh = false) {
+  if (refresh) await catalog(true);
+  return modelsView();
 }
 
-export async function downloadHermioneModel() {
+async function requireAi() {
+  const { features } = await planStatus();
+  if (!features.includes("hermione_ai")) throw new Error("Hermione AI comes with Hermione Pro.");
+}
+
+export async function downloadHermioneModel(id: string) {
   return attempt(async () => {
-    const { features } = await planStatus();
-    if (!features.includes("hermione_ai")) throw new Error("Hermione AI comes with Hermione Pro.");
-    await startDownload(modelCatalog[0].id);
+    await requireAi();
+    await startDownload(id);
   });
 }
 
-export async function deleteHermioneModel() {
-  return attempt(async () => removeModel(modelCatalog[0].id));
+export async function pauseHermioneModel(id: string) {
+  return attempt(async () => pauseDownload(id));
 }
 
-export async function startHermioneModel() {
+export async function cancelHermioneModel(id: string) {
+  return attempt(async () => cancelDownload(id));
+}
+
+export async function deleteHermioneModel(id: string) {
+  return attempt(async () => removeModel(id));
+}
+
+/** Start the chosen model and check it answers. */
+export async function startHermioneModel(id: string) {
   return attempt(async () => {
-    const { features } = await planStatus();
-    if (!features.includes("hermione_ai")) throw new Error("Hermione AI comes with Hermione Pro.");
-    const url = await ensureServer(modelCatalog[0].id);
+    await requireAi();
+    const url = await ensureServer(id);
     return pingModel({ provider: "local", baseUrl: url, model: "hermione" }, url);
   });
 }

@@ -39,6 +39,8 @@ export type AssistantConfig = {
   /** An OpenAI-compatible server, e.g. llama.cpp's llama-server or Ollama. */
   baseUrl: string;
   model: string;
+  /** Which of Hermione's own models to run (an id from the model list). */
+  hermioneModel?: string;
   /** Let the model look things up online (Pro). Only search words leave the machine. */
   web?: WebConfig;
 };

@@ -1,0 +1,5 @@
+{
+  "repo": "ggml-org/llama.cpp",
+  "tag": "latest",
+  "note": "Pin a release tag (e.g. b7200) for repeatable builds. 'latest' resolves at build time and the tag is printed."
+}
