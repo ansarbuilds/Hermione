@@ -256,9 +256,12 @@ async function writeUndo(stacks: UndoStore) {
 
 /** Remember how to get back to `before`. A new change clears redo. */
 async function pushUndo(slug: string, before: Workspace, after: Workspace) {
+  const patch = makePatch(before, after);
+  // Nothing changed (say, a form saved as it was): no step to undo.
+  if (!Object.keys(patch.fields).length && !patch.unset.length && !patch.issues.put.length && !patch.issues.drop.length && !patch.pages.put.length && !patch.pages.drop.length) return;
   const stacks = await readUndo();
   const entry = (stacks[slug] ??= { undo: [], redo: [] });
-  entry.undo = [...entry.undo, makePatch(before, after)].slice(-undoDepth);
+  entry.undo = [...entry.undo, patch].slice(-undoDepth);
   entry.redo = [];
   await writeUndo(stacks);
 }
@@ -374,6 +377,14 @@ export function savePage(slug: string, page: Page, previous: Page | null): Promi
   }).then(async (saved) => {
     if (before) await pushUndo(slug, before, saved).catch(() => {});
     return saved;
+  });
+}
+
+/** Keep a page's earlier content in its history (after an edit through the core). */
+export function appendPageVersion(slug: string, pageId: string, version: PageVersion): Promise<void> {
+  return write((store) => {
+    const versions = (store.pageVersions[slug] ??= {});
+    (versions[pageId] ??= []).push(version);
   });
 }
 

@@ -1,0 +1,363 @@
+import type { Action, Attachment, CustomFieldType, LinkType, StatusCategory, Workspace } from "@hermione/domain";
+import { allowed, CoreError, type Ctx, invalid } from "./context";
+import * as issues from "./issues";
+import type { CommentTarget, CreateIssue, EditableField, IssueFields } from "./issues";
+import * as pages from "./pages";
+import type { PageInput, PageVersionSource } from "./pages";
+import * as project from "./project";
+import type { ImportRow } from "./project";
+import * as sprints from "./sprints";
+import type { ReleaseInput, SprintInput } from "./sprints";
+
+/**
+ * Every change a person can make, as plain data. Changes can be logged, sent
+ * between devices, replayed in tests and shown in history.
+ */
+export type Change =
+  | ({ type: "issue.create" } & CreateIssue)
+  | { type: "issue.update"; issueIds: string[]; fields: Partial<IssueFields> }
+  /** One field as typed (inline edit, bulk edit). */
+  | { type: "issue.set"; issueIds: string[]; field: EditableField; value: string }
+  | { type: "issue.move"; issueId: string; statusId: string; beforeId?: string | null }
+  | { type: "issue.rank"; issueId: string; beforeId: string | null; scope: string[] }
+  | { type: "issue.archive"; issueIds: string[]; archived: boolean }
+  | { type: "issue.delete"; issueIds: string[] }
+  | { type: "issue.done"; issueId: string; done: boolean }
+  | { type: "issue.watch"; issueId: string }
+  | { type: "link.add"; issueId: string; linkType: LinkType; otherId: string }
+  | { type: "link.remove"; issueId: string; linkType: LinkType; otherId: string }
+  | { type: "comment.add"; target: CommentTarget; targetId: string; body: string; anchor?: string | null }
+  | { type: "comment.edit"; target: CommentTarget; targetId: string; commentId: string; body: string }
+  | { type: "comment.delete"; target: CommentTarget; targetId: string; commentId: string }
+  | { type: "worklog.add"; issueId: string; spent: string; note: string }
+  | { type: "worklog.delete"; issueId: string; worklogId: string }
+  | { type: "attachment.add"; issueId: string; files: Pick<Attachment, "id" | "name" | "size" | "contentType">[] }
+  | { type: "attachment.remove"; issueId: string; attachmentId: string }
+  | { type: "view.save"; name: string; query: string }
+  | { type: "view.delete"; viewId: string }
+  | { type: "inbox.read" }
+  | { type: "board.wip"; statusId: string; limit: number | null }
+  | { type: "issue.dates"; issueId: string; startOn: string | null; dueOn: string | null }
+  | ({ type: "sprint.create" } & SprintInput)
+  | ({ type: "sprint.update"; sprintId: string } & SprintInput)
+  | { type: "sprint.start"; sprintId: string }
+  | { type: "sprint.complete"; sprintId: string; destination: string }
+  | { type: "sprint.delete"; sprintId: string }
+  | { type: "sprint.plan"; issueIds: string[]; sprintId: string | null }
+  | ({ type: "release.save" } & ReleaseInput)
+  | { type: "release.set"; releaseId: string; released: boolean }
+  | { type: "release.delete"; releaseId: string }
+  | ({ type: "page.create" } & PageInput)
+  | ({ type: "page.update"; pageId: string } & PageInput)
+  /** `older` is the version's content, read from the page's history by the store. */
+  | { type: "page.restore"; pageId: string; older: { title: string; body: string } }
+  | { type: "page.move"; pageId: string; parentId: string | null; beforeId: string | null }
+  | { type: "page.look"; pageId: string; icon?: string | null; cover?: string | null }
+  | { type: "page.archive"; pageId: string; archived: boolean }
+  | { type: "page.delete"; pageId: string }
+  | { type: "project.update"; name: string; description: string }
+  | { type: "status.save"; id?: string; name: string; category: StatusCategory }
+  | { type: "status.move"; statusId: string; direction: -1 | 1 }
+  | { type: "status.delete"; statusId: string; targetId: string }
+  | { type: "person.save"; id?: string; name: string; handle: string; email: string }
+  | { type: "person.remove"; userId: string }
+  | { type: "label.save"; name: string; rename?: string; color: string }
+  | { type: "label.delete"; name: string }
+  | { type: "field.save"; id?: string; name: string; fieldType: CustomFieldType; options: string }
+  | { type: "field.delete"; fieldId: string }
+  | { type: "field.value"; issueId: string; fieldId: string; value: string }
+  | { type: "issue.import"; rows: ImportRow[] };
+
+export type ChangeType = Change["type"];
+
+/** What happened, for history, notifications and sync. */
+export type ChangeRecord = {
+  id: string;
+  at: string;
+  actorId: string;
+  type: ChangeType;
+  /** Ids of the issues, pages or other records the change touched. */
+  targets: string[];
+};
+
+/** What each change returns to the caller. */
+export type Result = {
+  "issue.create": { id: string; key: string };
+  "issue.delete": { attachmentIds: string[] };
+  "comment.add": { id: string };
+  "sprint.create": { id: string };
+  "release.save": { id: string };
+  "page.create": { id: string; slug: string };
+  /** The old content when the edit changed it, to keep in the page's history. */
+  "page.update": { previous: PageVersionSource | null; slug: string };
+  "page.restore": { previous: PageVersionSource; slug: string };
+  "issue.import": { count: number };
+};
+export type ResultOf<T extends ChangeType> = T extends keyof Result ? Result[T] : undefined;
+
+export type Applied<C extends Change = Change> = { workspace: Workspace; record: ChangeRecord; result: ResultOf<C["type"]> };
+
+/** The permission a change needs. */
+export function permissionFor(change: Change): Action {
+  switch (change.type) {
+    case "issue.create":
+      return "issue.create";
+    case "issue.set":
+      return change.field === "statusId" ? "issue.transition" : "issue.edit";
+    case "issue.update":
+      return Object.keys(change.fields).length === 1 && "statusId" in change.fields ? "issue.transition" : "issue.edit";
+    case "issue.move":
+    case "issue.done":
+      return "issue.transition";
+    case "issue.watch":
+    case "inbox.read":
+      return "issue.comment";
+    case "comment.add":
+    case "comment.edit":
+    case "comment.delete":
+      return change.target === "issue" ? "issue.comment" : "page.comment";
+    case "view.save":
+    case "view.delete":
+      return "issue.create";
+    case "board.wip":
+    case "sprint.create":
+    case "sprint.update":
+    case "sprint.start":
+    case "sprint.complete":
+    case "sprint.delete":
+      return "board.manage";
+    case "release.save":
+    case "release.set":
+    case "release.delete":
+      return "project.manage";
+    case "page.create":
+      return "page.create";
+    case "project.update":
+    case "status.save":
+    case "status.move":
+    case "status.delete":
+    case "label.save":
+    case "label.delete":
+    case "field.save":
+    case "field.delete":
+      return "project.manage";
+    case "person.save":
+    case "person.remove":
+      return "workspace.manage";
+    case "issue.import":
+      return "issue.create";
+    case "page.update":
+    case "page.restore":
+    case "page.move":
+    case "page.look":
+    case "page.archive":
+    case "page.delete":
+      return "page.edit";
+    default:
+      return "issue.edit";
+  }
+}
+
+function targetsOf(change: Change, result: unknown): string[] {
+  if ("issueIds" in change) return change.issueIds;
+  if (change.type === "issue.create") return [(result as { id: string }).id];
+  if ("issueId" in change) return "otherId" in change ? [change.issueId, change.otherId] : [change.issueId];
+  if ("targetId" in change) return [change.targetId];
+  if (change.type === "board.wip") return [change.statusId];
+  if ("sprintId" in change && change.sprintId) return [change.sprintId];
+  if ("releaseId" in change) return [change.releaseId];
+  if ("pageId" in change) return [change.pageId];
+  if ("statusId" in change) return [change.statusId];
+  if ("userId" in change) return [change.userId];
+  if ("fieldId" in change) return [change.fieldId];
+  if (result && typeof result === "object" && "id" in result) return [(result as { id: string }).id];
+  return [];
+}
+
+/**
+ * Apply a change to `draft` in place. Checks permission first; throws
+ * CoreError with a readable message when the change can't be made.
+ */
+export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: Ctx): { record: ChangeRecord; result: ResultOf<C["type"]> } {
+  allowed(draft, ctx, permissionFor(change));
+  let result: unknown;
+  const c = change as Change;
+  switch (c.type) {
+    case "issue.create": {
+      const issue = issues.createIssue(draft, c, ctx);
+      result = { id: issue.id, key: issue.key };
+      break;
+    }
+    case "issue.update":
+      issues.updateIssues(draft, c.issueIds, c.fields, ctx);
+      break;
+    case "issue.set":
+      issues.updateIssues(draft, c.issueIds, issues.parseField(c.field, c.value), ctx);
+      break;
+    case "issue.move":
+      issues.moveIssue(draft, c.issueId, c.statusId, c.beforeId ?? null, ctx);
+      break;
+    case "issue.rank":
+      issues.rankIssue(draft, c.issueId, c.beforeId, c.scope);
+      break;
+    case "issue.archive":
+      issues.setArchived(draft, c.issueIds, c.archived, ctx);
+      break;
+    case "issue.delete":
+      result = { attachmentIds: issues.deleteIssues(draft, c.issueIds) };
+      break;
+    case "issue.done":
+      issues.setDone(draft, c.issueId, c.done, ctx);
+      break;
+    case "issue.watch":
+      issues.toggleWatch(draft, c.issueId, ctx);
+      break;
+    case "link.add":
+      issues.addLink(draft, c.issueId, c.linkType, c.otherId, ctx);
+      break;
+    case "link.remove":
+      issues.removeLink(draft, c.issueId, c.linkType, c.otherId);
+      break;
+    case "comment.add":
+      result = { id: issues.addComment(draft, c.target, c.targetId, c.body, c.anchor ?? null, ctx).id };
+      break;
+    case "comment.edit":
+      issues.editComment(draft, c.target, c.targetId, c.commentId, c.body, ctx);
+      break;
+    case "comment.delete":
+      issues.deleteComment(draft, c.target, c.targetId, c.commentId, ctx);
+      break;
+    case "worklog.add":
+      issues.logWork(draft, c.issueId, c.spent, c.note, ctx);
+      break;
+    case "worklog.delete":
+      issues.deleteWorklog(draft, c.issueId, c.worklogId);
+      break;
+    case "attachment.add":
+      issues.addAttachments(draft, c.issueId, c.files, ctx);
+      break;
+    case "attachment.remove":
+      issues.removeAttachment(draft, c.issueId, c.attachmentId);
+      break;
+    case "view.save": {
+      const name = c.name.trim().slice(0, 60);
+      if (!name) invalid("Name the view.");
+      draft.savedViews = [...(draft.savedViews ?? []), { id: ctx.id(), name, query: c.query.replace(/^\?/, "") }];
+      break;
+    }
+    case "view.delete":
+      draft.savedViews = (draft.savedViews ?? []).filter((view) => view.id !== c.viewId);
+      break;
+    case "inbox.read":
+      draft.inboxReadAt = ctx.now;
+      break;
+    case "board.wip": {
+      const status = draft.workflow.statuses.find((item) => item.id === c.statusId);
+      if (!status) throw new CoreError("That column no longer exists.", "not_found");
+      status.wipLimit = c.limit === null || !Number.isFinite(c.limit) || c.limit <= 0 ? null : Math.min(99, Math.round(c.limit));
+      break;
+    }
+    case "issue.dates":
+      sprints.setDates(draft, c.issueId, c.startOn, c.dueOn, ctx);
+      break;
+    case "sprint.create":
+      result = { id: sprints.createSprint(draft, c, ctx).id };
+      break;
+    case "sprint.update":
+      sprints.updateSprint(draft, c.sprintId, c);
+      break;
+    case "sprint.start":
+      sprints.startSprint(draft, c.sprintId);
+      break;
+    case "sprint.complete":
+      sprints.completeSprint(draft, c.sprintId, c.destination, ctx);
+      break;
+    case "sprint.delete":
+      sprints.deleteSprint(draft, c.sprintId);
+      break;
+    case "sprint.plan":
+      sprints.moveToSprint(draft, c.issueIds, c.sprintId, ctx);
+      break;
+    case "release.save":
+      result = { id: sprints.saveRelease(draft, c, ctx) };
+      break;
+    case "release.set":
+      sprints.setReleased(draft, c.releaseId, c.released);
+      break;
+    case "release.delete":
+      sprints.deleteRelease(draft, c.releaseId);
+      break;
+    case "page.create": {
+      const page = pages.createPage(draft, c, ctx);
+      result = { id: page.id, slug: page.slug };
+      break;
+    }
+    case "page.update":
+      result = { previous: pages.updatePage(draft, c.pageId, c, ctx), slug: pages.findPage(draft, c.pageId).slug };
+      break;
+    case "page.restore":
+      result = { previous: pages.restorePage(draft, c.pageId, c.older, ctx), slug: pages.findPage(draft, c.pageId).slug };
+      break;
+    case "page.move":
+      pages.movePage(draft, c.pageId, c.parentId, c.beforeId);
+      break;
+    case "page.look":
+      pages.setPageLook(draft, c.pageId, c);
+      break;
+    case "page.archive":
+      pages.setPageArchived(draft, c.pageId, c.archived);
+      break;
+    case "page.delete":
+      pages.deletePage(draft, c.pageId);
+      break;
+    case "project.update":
+      project.updateProject(draft, c);
+      break;
+    case "status.save":
+      project.saveStatus(draft, c, ctx);
+      break;
+    case "status.move":
+      project.moveStatus(draft, c.statusId, c.direction);
+      break;
+    case "status.delete":
+      project.deleteStatus(draft, c.statusId, c.targetId);
+      break;
+    case "person.save":
+      project.savePerson(draft, c, ctx);
+      break;
+    case "person.remove":
+      project.removePerson(draft, c.userId, ctx);
+      break;
+    case "label.save":
+      project.saveLabel(draft, c);
+      break;
+    case "label.delete":
+      project.deleteLabel(draft, c.name);
+      break;
+    case "field.save":
+      project.saveCustomField(draft, { id: c.id, name: c.name, type: c.fieldType, options: c.options }, ctx);
+      break;
+    case "field.delete":
+      project.deleteCustomField(draft, c.fieldId);
+      break;
+    case "field.value":
+      project.setCustomValue(draft, c.issueId, c.fieldId, c.value, ctx);
+      break;
+    case "issue.import":
+      result = { count: project.importIssues(draft, c.rows, ctx) };
+      break;
+    default: {
+      const never: never = c;
+      invalid(`Unknown change ${(never as { type: string }).type}.`);
+    }
+  }
+  const record: ChangeRecord = { id: ctx.id(), at: ctx.now, actorId: ctx.actorId, type: c.type, targets: targetsOf(c, result) };
+  return { record, result: result as ResultOf<C["type"]> };
+}
+
+/** Apply a change and return a new workspace; `workspace` is left untouched. */
+export function apply<C extends Change>(workspace: Workspace, change: C, ctx: Ctx): Applied<C> {
+  const draft = structuredClone(workspace);
+  const { record, result } = applyDraft(draft, change, ctx);
+  return { workspace: draft, record, result };
+}

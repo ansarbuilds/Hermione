@@ -11,7 +11,8 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
   } catch (error) {
     const digest = (error as { digest?: string })?.digest ?? "";
     if (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_HTTP_ERROR")) throw error;
-    if (typeof window === "undefined") void import("./diagnostics").then((m) => m.logError("action", error)).catch(() => {});
+    // Refusals ("Add a summary.") are expected; only log real failures.
+    if (typeof window === "undefined" && (error as Error)?.name !== "CoreError") void import("./diagnostics").then((m) => m.logError("action", error)).catch(() => {});
     return { ok: false, error: error instanceof Error && error.message ? error.message : "That didn't save. Try again." };
   }
 }

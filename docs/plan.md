@@ -93,9 +93,9 @@ everywhere. Users notice speed: every click applies instantly.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| B1 | Architecture decision record (`docs/adr/0001-core.md`) | Write down decisions 1–2 above with trade-offs | S |
-| B2 | `packages/core`: every change (move card, edit field, plan sprint…) as a pure TypeScript function with tests | One set of rules for every platform | L |
-| B3 | Typed change records (who, what, when, before/after) | One source for history, undo, notifications and sync | M |
+| B1 ✅ | Architecture decision record (`docs/decisions/003-core.md`) | Write down decisions 1–2 above with trade-offs | S |
+| B2 ✅ | `packages/core`: every change (move card, edit field, plan sprint…) as a pure TypeScript function with tests | One set of rules for every platform | L |
+| B3 🟡 | Typed change records (who, what, when, before/after; who/what/when done, before/after comes with B4) | One source for history, undo, notifications and sync | M |
 | B4 | Data format v3: records keyed by id, fractional ranks for order; automatic upgrade from v2 | Required for sync without conflicts | M |
 | B5 | `Store` interface with memory, browser-dev and Tauri adapters | The app stops caring where data lives | M |
 | B6 | Rust storage crate: atomic writes, fsync, daily backups, undo, attachments, single-writer lock | Safe saving without Node | L |

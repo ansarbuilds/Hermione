@@ -1,9 +1,9 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import type { Change, IssueFields } from "@hermione/core";
 import { boardColumns, can, formatIssueKey, type Issue, type Workspace } from "@hermione/domain";
-import { event, withChanges } from "@/lib/activity";
+import { commit, commitAll } from "@/lib/commit";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
-import { mutateWorkspace, readWorkspace } from "@/lib/local-store";
+import { readWorkspace } from "@/lib/local-store";
 import { sprintStats } from "@/lib/sprint";
 import { currentMember } from "@/lib/workspace";
 import { toolByName, type ToolCall } from "./tools";
@@ -164,40 +164,26 @@ async function step(slug: string, call: ToolCall): Promise<string> {
     }
 
     case "create_issue": {
-      allowed("issue.create");
       const summary = String(a.summary ?? "").trim().slice(0, 255);
       if (!summary) throw new Error("What should the issue say?");
-      let key = "";
-      await mutateWorkspace(slug, (draft) => {
-        const number = Math.max(0, ...draft.issues.map((issue) => issue.number)) + 1;
-        const now = new Date().toISOString();
-        key = formatIssueKey(draft.project.key, number);
-        const statuses = [...draft.workflow.statuses].sort((x, y) => x.position - y.position);
-        const parent = a.parent ? findIssue(draft, String(a.parent)) : null;
-        const sprint = sprintId(draft, a.sprint);
-        draft.issues.push({
-          id: randomUUID(),
-          number,
-          key,
-          type: types.includes(String(a.type)) ? (a.type as Issue["type"]) : "task",
+      const parent = a.parent ? findIssue(workspace, String(a.parent)) : null;
+      const sprint = sprintId(workspace, a.sprint);
+      const { key } = await commit(slug, {
+        type: "issue.create",
+        via: "with the assistant",
+        fields: {
           summary,
+          type: types.includes(String(a.type)) ? (a.type as Issue["type"]) : "task",
           description: typeof a.description === "string" ? a.description : "",
-          statusId: status(draft, a.status) ?? statuses[0]!.id,
+          ...(status(workspace, a.status) ? { statusId: status(workspace, a.status) } : {}),
           priority: priorities.includes(String(a.priority)) ? (a.priority as Issue["priority"]) : "medium",
-          reporterId: meId,
-          assigneeId: person(draft, meId, a.assignee) ?? null,
+          assigneeId: person(workspace, meId, a.assignee) ?? null,
           parentId: parent?.id ?? null,
           sprintId: sprint === undefined ? null : sprint,
           storyPoints: Number.isInteger(a.points) ? Math.max(0, Math.min(100, a.points as number)) : null,
-          rank: Math.max(0, ...draft.issues.map((issue) => issue.rank)) + 10,
           dueOn: typeof a.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : null,
-          labels: list(a.labels).map((label) => label.trim()).filter(Boolean),
-          comments: [],
-          createdAt: now,
-          updatedAt: now,
-          activity: [event(meId, "created", "with the assistant")],
-          watcherIds: [meId],
-        });
+          labels: list(a.labels),
+        },
       });
       return `Created **${key}** “${summary}”.`;
     }
@@ -205,70 +191,49 @@ async function step(slug: string, call: ToolCall): Promise<string> {
     case "update_issues": {
       const keys = list(a.keys);
       if (!keys.length) throw new Error("Which issues?");
-      allowed(a.status && Object.keys(a).length === 2 ? "issue.transition" : "issue.edit");
-      const changed: string[] = [];
-      await mutateWorkspace(slug, (draft) => {
-        for (const key of keys) {
-          const issue = findIssue(draft, key);
-          const next: Issue = { ...issue };
-          const statusIdValue = status(draft, a.status);
-          if (statusIdValue) next.statusId = statusIdValue;
-          if (a.priority && priorities.includes(String(a.priority))) next.priority = a.priority as Issue["priority"];
-          if (a.type && types.includes(String(a.type))) next.type = a.type as Issue["type"];
-          const assignee = person(draft, meId, a.assignee);
-          if (assignee !== undefined) next.assigneeId = assignee;
-          if (Number.isInteger(a.points)) next.storyPoints = Math.max(0, Math.min(100, a.points as number));
-          if (typeof a.due === "string") next.dueOn = /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : null;
-          const sprint = sprintId(draft, a.sprint);
-          if (sprint !== undefined) next.sprintId = sprint;
-          if (typeof a.summary === "string" && a.summary.trim()) next.summary = a.summary.trim().slice(0, 255);
-          const add = list(a.add_labels);
-          const remove = new Set(list(a.remove_labels).map((label) => label.toLowerCase()));
-          if (add.length || remove.size) {
-            const labels = next.labels.filter((label) => !remove.has(label.toLowerCase()));
-            for (const label of add) if (!labels.some((item) => item.toLowerCase() === label.toLowerCase())) labels.push(label);
-            next.labels = labels;
-          }
-          const index = draft.issues.findIndex((item) => item.id === issue.id);
-          draft.issues[index] = withChanges(draft, issue, next, meId);
-          changed.push(issue.key);
-        }
+      const changes: Change[] = keys.map((key) => {
+        const issue = findIssue(workspace, key);
+        const fields: Partial<IssueFields> = {};
+        const statusIdValue = status(workspace, a.status);
+        if (statusIdValue) fields.statusId = statusIdValue;
+        if (a.priority && priorities.includes(String(a.priority))) fields.priority = a.priority as Issue["priority"];
+        if (a.type && types.includes(String(a.type))) fields.type = a.type as Issue["type"];
+        const assignee = person(workspace, meId, a.assignee);
+        if (assignee !== undefined) fields.assigneeId = assignee;
+        if (Number.isInteger(a.points)) fields.storyPoints = Math.max(0, Math.min(100, a.points as number));
+        if (typeof a.due === "string") fields.dueOn = /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : null;
+        const sprint = sprintId(workspace, a.sprint);
+        if (sprint !== undefined) fields.sprintId = sprint;
+        if (typeof a.summary === "string" && a.summary.trim()) fields.summary = a.summary.trim().slice(0, 255);
+        const add = list(a.add_labels);
+        const remove = new Set(list(a.remove_labels).map((label) => label.toLowerCase()));
+        if (add.length || remove.size) fields.labels = [...issue.labels.filter((label) => !remove.has(label.toLowerCase())), ...add];
+        return { type: "issue.update", issueIds: [issue.id], fields };
       });
-      return `Updated ${changed.map((key) => `**${key}**`).join(", ")}.`;
+      await commitAll(slug, changes);
+      return `Updated ${keys.map((key) => `**${findIssue(workspace, key).key}**`).join(", ")}.`;
     }
 
     case "comment": {
-      allowed("issue.comment");
       const issue = findIssue(workspace, String(a.key ?? ""));
       const text = String(a.text ?? "").trim();
       if (!text) throw new Error("What should the comment say?");
-      await mutateWorkspace(slug, (draft) => {
-        const target = findIssue(draft, issue.key);
-        target.comments.push({ id: randomUUID(), authorId: meId, body: text, createdAt: new Date().toISOString() });
-        target.activity = [...(target.activity ?? []), event(meId, "comment")];
-      });
+      await commit(slug, { type: "comment.add", target: "issue", targetId: issue.id, body: text });
       return `Commented on **${issue.key}**.`;
     }
 
     case "create_sprint": {
-      allowed("board.manage");
       const sprints = workspace.sprints ?? [];
       const last = sprints.map((sprint) => sprint.endsOn).sort().pop();
       const start = last ? new Date(Date.parse(`${last}T00:00:00Z`) + 86400000) : new Date();
       const weeks = Number.isInteger(a.weeks) ? Math.max(1, Math.min(6, a.weeks as number)) : 2;
       const end = new Date(start.getTime() + (weeks * 7 - 1) * 86400000);
       const name = typeof a.name === "string" && a.name.trim() ? a.name.trim().slice(0, 80) : `Sprint ${sprints.length + 1}`;
-      await mutateWorkspace(slug, (draft) => {
-        draft.sprints = [
-          ...(draft.sprints ?? []),
-          { id: randomUUID(), name, goal: typeof a.goal === "string" ? a.goal.slice(0, 400) : "", state: "future", startsOn: start.toISOString().slice(0, 10), endsOn: end.toISOString().slice(0, 10) },
-        ];
-      });
+      await commit(slug, { type: "sprint.create", name, goal: typeof a.goal === "string" ? a.goal : "", startsOn: start.toISOString().slice(0, 10), endsOn: end.toISOString().slice(0, 10) });
       return `Planned **${name}**, ${formatDay(start.toISOString())} – ${formatDay(end.toISOString())}.`;
     }
 
     case "plan_sprint": {
-      allowed("issue.edit");
       let target: string | null | undefined;
       try {
         target = sprintId(workspace, a.sprint ?? "next");
@@ -299,74 +264,44 @@ async function step(slug: string, call: ToolCall): Promise<string> {
         }
       }
       if (!picked.length) return `Nothing in the backlog fits ${sprint.name}.`;
-      await mutateWorkspace(slug, (draft) => {
-        for (const issue of picked) {
-          const index = draft.issues.findIndex((item) => item.id === issue.id);
-          draft.issues[index] = withChanges(draft, draft.issues[index]!, { ...draft.issues[index]!, sprintId: sprint.id }, meId);
-        }
-      });
+      await commit(slug, { type: "sprint.plan", issueIds: picked.map((issue) => issue.id), sprintId: sprint.id });
       const points = picked.reduce((sum, issue) => sum + (issue.storyPoints ?? 0), 0);
       return `Planned ${picked.length} issues (${points} pts) into **${sprint.name}**: ${picked.map((issue) => issue.key).join(", ")}.`;
     }
 
     case "start_sprint": {
-      allowed("board.manage");
       if (workspace.sprint) throw new Error(`${workspace.sprint.name} is still running. Complete it first.`);
       const next = (workspace.sprints ?? []).filter((item) => item.state === "future").sort((x, y) => x.startsOn.localeCompare(y.startsOn))[0];
       if (!next) throw new Error("There's no planned sprint to start.");
-      await mutateWorkspace(slug, (draft) => {
-        const sprint = draft.sprints!.find((item) => item.id === next.id)!;
-        sprint.state = "active";
-      });
+      await commit(slug, { type: "sprint.start", sprintId: next.id });
       return `Started **${next.name}**.`;
     }
 
     case "complete_sprint": {
-      allowed("board.manage");
       const active = workspace.sprint;
       if (!active) throw new Error("No sprint is running.");
-      const { completeSprint } = await import("@/app/w/[workspace]/sprints/actions");
       const future = (workspace.sprints ?? []).filter((item) => item.state === "future").sort((x, y) => x.startsOn.localeCompare(y.startsOn))[0];
-      const outcome = await completeSprint(slug, active.id, a.unfinished === "next" ? future?.id ?? "new" : "backlog");
-      if (!outcome.ok) throw new Error(outcome.error);
+      await commit(slug, { type: "sprint.complete", sprintId: active.id, destination: a.unfinished === "next" ? (future?.id ?? "new") : "backlog" });
       return `Completed **${active.name}**. Unfinished work went to ${a.unfinished === "next" ? "the next sprint" : "the backlog"}.`;
     }
 
     case "create_page": {
-      allowed("page.create");
       const title = String(a.title ?? "").trim().slice(0, 200) || "Untitled";
       const parent = typeof a.parent === "string" ? workspace.pages.find((page) => page.title.toLowerCase() === a.parent!.toString().toLowerCase()) : undefined;
-      let slugText = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "page";
-      while (workspace.pages.some((page) => page.slug === slugText)) slugText = `${slugText}-2`;
-      await mutateWorkspace(slug, (draft) => {
-        draft.pages.push({
-          id: randomUUID(),
-          title,
-          slug: slugText,
-          parentId: parent?.id ?? null,
-          body: typeof a.body === "string" ? a.body : `## Summary\n\n\n## Details\n\n`,
-          status: "current",
-          position: draft.pages.filter((page) => page.parentId === (parent?.id ?? null)).length,
-          authorId: meId,
-          updatedAt: new Date().toISOString(),
-          comments: [],
-          icon: "📝",
-        });
+      const created = await commit(slug, {
+        type: "page.create",
+        title,
+        body: typeof a.body === "string" ? a.body : "## Summary\n\n\n## Details\n\n",
+        parentId: parent?.id ?? null,
+        icon: "📝",
       });
-      return `Created the page [${title}](/w/${slug}/pages/${slugText}).`;
+      return `Created the page [${title}](/w/${slug}/pages/${created.slug}).`;
     }
 
     case "archive_issues": {
-      allowed("issue.edit");
-      const keys = list(a.keys).map((key) => findIssue(workspace, key).key);
-      await mutateWorkspace(slug, (draft) => {
-        for (const key of keys) {
-          const issue = findIssue(draft, key);
-          issue.archived = true;
-          issue.activity = [...(issue.activity ?? []), event(meId, "archived")];
-        }
-      });
-      return `Archived ${keys.map((key) => `**${key}**`).join(", ")}.`;
+      const issues = list(a.keys).map((key) => findIssue(workspace, key));
+      await commit(slug, { type: "issue.archive", issueIds: issues.map((issue) => issue.id), archived: true });
+      return `Archived ${issues.map((issue) => `**${issue.key}**`).join(", ")}.`;
     }
   }
   throw new Error(`I can't do ${call.tool} yet.`);

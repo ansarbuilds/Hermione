@@ -3,9 +3,12 @@
 ```mermaid
 flowchart LR
   web["apps/web"]
+  core["packages/core"]
   domain["packages/domain"]
   db["packages/db"]
   pg[(Postgres)]
+  web --> core
+  core --> domain
   web --> domain
   web --> db
   db --> domain
@@ -13,6 +16,8 @@ flowchart LR
 ```
 
 `packages/domain` has no database and no React. It owns issue keys, the permission policy, workflow defaults, board and backlog selection, page trees, a small markdown parser, and the sample workspace.
+
+`packages/core` holds every rule for changing a workspace. A change is a plain object (`{ type: "issue.move", issueId, statusId }`). `applyDraft(workspace, change, ctx)` checks permission, validates, edits the workspace and returns a change record (who, when, what, which ids) plus a result. The web app's server actions are thin wrappers that call `commit(slug, change)` in `apps/web/lib/commit.ts`. See `docs/decisions/003-core.md`.
 
 `packages/db` mirrors that workspace in Postgres with Drizzle. `loadWorkspace` maps rows back into the domain `Workspace` type. The seed writes the fixture. The web app calls the loader only when `DATABASE_URL` is set, and falls back to the fixture if Postgres is unreachable or empty.
 

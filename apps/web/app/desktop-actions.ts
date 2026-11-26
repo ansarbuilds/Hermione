@@ -5,10 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/attempt";
-import { randomUUID } from "node:crypto";
-import { can, formatIssueKey, type IssueType } from "@hermione/domain";
-import { event } from "@/lib/activity";
-import { copyDataTo, dataDir, exportStore, mutateWorkspace, readWorkspace, restoreBackupFile } from "@/lib/local-store";
+import { issueTypes } from "@hermione/core";
+import type { IssueType } from "@hermione/domain";
+import { commit } from "@/lib/commit";
+import { copyDataTo, dataDir, exportStore, readWorkspace, restoreBackupFile } from "@/lib/local-store";
 import { currentMember } from "@/lib/workspace";
 
 /** Write a full backup into ~/Downloads (the desktop window can't download files). */
@@ -62,46 +62,14 @@ export async function restoreBackup(name: string) {
 }
 
 
-/** Save a jotted-down issue to a project's backlog. */
+/** Save a jotted-down issue to the top of a project's backlog, assigned to you. */
 export async function captureIssue(slug: string, summary: string, type: IssueType) {
   return attempt(async () => {
     const workspace = await readWorkspace(slug);
     if (!workspace) throw new Error("That project no longer exists.");
     const me = currentMember(workspace);
-    if (!me || !can(me.membership, "issue.create")) throw new Error("You can't create issues there.");
-    const text = summary.trim().slice(0, 255);
-    if (!text) throw new Error("Write what needs doing.");
-    let key = "";
-    await mutateWorkspace(slug, (draft) => {
-      const number = Math.max(0, ...draft.issues.map((issue) => issue.number)) + 1;
-      const now = new Date().toISOString();
-      key = formatIssueKey(draft.project.key, number);
-      const todo = [...draft.workflow.statuses].sort((a, b) => a.position - b.position)[0]!;
-      draft.issues.push({
-        id: randomUUID(),
-        number,
-        key,
-        type: ["epic", "story", "task", "bug", "subtask"].includes(type) ? type : "task",
-        summary: text,
-        description: "",
-        statusId: todo.id,
-        priority: "medium",
-        reporterId: me.user.id,
-        assigneeId: me.user.id,
-        parentId: null,
-        sprintId: null,
-        storyPoints: null,
-        rank: Math.min(0, ...draft.issues.map((issue) => issue.rank)) - 10,
-        dueOn: null,
-        labels: [],
-        comments: [],
-        createdAt: now,
-        updatedAt: now,
-        activity: [event(me.user.id, "created", "quick capture")],
-        watcherIds: [me.user.id],
-      });
-    });
-    revalidatePath(`/w/${slug}`, "layout");
-    return key;
+    if (!summary.trim()) throw new Error("Write what needs doing.");
+    const fields = { summary, type: issueTypes.includes(type) ? type : ("task" as const), assigneeId: me?.user.id ?? null };
+    return (await commit(slug, { type: "issue.create", fields, placement: "top", via: "quick capture" })).key;
   });
 }

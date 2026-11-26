@@ -1,0 +1,181 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { demoWorkspace, normalizeWorkspace, type Workspace } from "@hermione/domain";
+import { apply, context, CoreError, type Applied, type Ctx } from "./index";
+
+const ws = (): Workspace => normalizeWorkspace(structuredClone(demoWorkspace));
+const owner = demoWorkspace.memberships[0]!.userId;
+const viewer = demoWorkspace.memberships.find((m) => m.projectRole === "viewer")!.userId;
+let n = 0;
+const ctx = (actor = owner): Ctx => context(actor, new Date("2026-11-26T12:00:00Z"), () => `id-${++n}`);
+const status = (w: Workspace, key: string) => w.workflow.statuses.find((s) => s.key === key)!.id;
+
+test("apply leaves the original untouched and returns a change record", () => {
+  const before = ws();
+  const snapshot = JSON.stringify(before);
+  const out = apply(before, { type: "issue.create", fields: { summary: "  New thing  " } }, ctx());
+  assert.equal(JSON.stringify(before), snapshot);
+  const issue = out.workspace.issues.find((i) => i.id === out.result.id)!;
+  assert.equal(issue.summary, "New thing");
+  assert.equal(issue.key, out.result.key);
+  assert.equal(out.record.type, "issue.create");
+  assert.deepEqual(out.record.targets, [issue.id]);
+  assert.equal(out.record.actorId, owner);
+  assert.equal(out.record.at, "2026-11-26T12:00:00.000Z");
+});
+
+test("issue numbers keep counting up", () => {
+  const w = ws();
+  const top = Math.max(...w.issues.map((i) => i.number));
+  const out = apply(w, { type: "issue.create", fields: { summary: "Next" } }, ctx());
+  assert.equal(out.result.key, `${w.project.key}-${top + 1}`);
+});
+
+test("a board create lands in the active sprint at the bottom of its column", () => {
+  const w = ws();
+  const todo = status(w, "todo");
+  const out = apply(w, { type: "issue.create", fields: { summary: "Card", statusId: todo }, placement: "board" }, ctx());
+  const issue = out.workspace.issues.find((i) => i.id === out.result.id)!;
+  assert.equal(issue.sprintId, w.sprint?.id ?? null);
+  const column = out.workspace.issues.filter((i) => i.statusId === todo && i.sprintId === issue.sprintId && !i.archived);
+  assert.equal(Math.max(...column.map((i) => i.rank)), issue.rank);
+});
+
+test("viewers can't edit, but can comment", () => {
+  const w = ws();
+  const issue = w.issues[0]!;
+  assert.throws(
+    () => apply(w, { type: "issue.set", issueIds: [issue.id], field: "priority", value: "low" }, ctx(viewer)),
+    (error: unknown) => error instanceof CoreError && error.code === "not_allowed",
+  );
+  const out = apply(w, { type: "comment.add", target: "issue", targetId: issue.id, body: "Looks good" }, ctx(viewer));
+  assert.equal(out.workspace.issues[0]!.comments.at(-1)!.body, "Looks good");
+  assert.ok(out.workspace.issues[0]!.watcherIds!.includes(viewer));
+});
+
+test("bad values are refused with a readable message", () => {
+  const w = ws();
+  const id = w.issues[0]!.id;
+  assert.throws(() => apply(w, { type: "issue.set", issueIds: [id], field: "storyPoints", value: "3.5" }, ctx()), /whole number/);
+  assert.throws(() => apply(w, { type: "issue.set", issueIds: [id], field: "summary", value: "   " }, ctx()), /Add a summary/);
+  assert.throws(() => apply(w, { type: "issue.set", issueIds: [id], field: "parentId", value: id }, ctx()), /own parent/);
+  assert.throws(() => apply(w, { type: "issue.update", issueIds: [id], fields: { dueOn: "next week" } }, ctx()), /valid date/);
+  assert.throws(() => apply(w, { type: "issue.move", issueId: "nope", statusId: status(w, "done") }, ctx()), /no longer exists/);
+});
+
+test("editing records activity and makes the assignee a watcher", () => {
+  const w = ws();
+  const issue = w.issues.find((i) => i.assigneeId !== w.users[1]!.id)!;
+  const out = apply(w, { type: "issue.set", issueIds: [issue.id], field: "assigneeId", value: w.users[1]!.id }, ctx());
+  const after = out.workspace.issues.find((i) => i.id === issue.id)!;
+  assert.equal(after.assigneeId, w.users[1]!.id);
+  assert.ok(after.watcherIds!.includes(w.users[1]!.id));
+  assert.equal(after.activity!.at(-1)!.field, "assigneeId");
+  assert.equal(after.activity!.at(-1)!.to, w.users[1]!.name);
+});
+
+test("labels drop blanks and case repeats", () => {
+  const w = ws();
+  const id = w.issues[0]!.id;
+  const out = apply(w, { type: "issue.set", issueIds: [id], field: "labels", value: "UI, ui, , Bug" }, ctx());
+  assert.deepEqual(out.workspace.issues[0]!.labels, ["UI", "Bug"]);
+});
+
+test("moving a card between two others ranks it between them", () => {
+  const w = ws();
+  const done = status(w, "done");
+  const sprint = w.sprint?.id ?? null;
+  const column = w.issues.filter((i) => i.statusId === done && i.sprintId === sprint && !i.archived).sort((a, b) => a.rank - b.rank);
+  const mover = w.issues.find((i) => i.statusId !== done && i.sprintId === sprint && !i.archived)!;
+  assert.ok(column.length >= 2, "fixture has two done cards in the sprint");
+  const out = apply(w, { type: "issue.move", issueId: mover.id, statusId: done, beforeId: column[1]!.id }, ctx());
+  const moved = out.workspace.issues.find((i) => i.id === mover.id)!;
+  assert.equal(moved.statusId, done);
+  assert.ok(moved.rank > column[0]!.rank && moved.rank < column[1]!.rank);
+});
+
+test("ranking follows the order shown", () => {
+  const w = ws();
+  const scope = w.issues.slice(0, 4).map((i) => i.id);
+  const out = apply(w, { type: "issue.rank", issueId: scope[3]!, beforeId: scope[0]!, scope }, ctx());
+  const order = [...out.workspace.issues].filter((i) => scope.includes(i.id)).sort((a, b) => a.rank - b.rank).map((i) => i.id);
+  assert.deepEqual(order, [scope[3], scope[0], scope[1], scope[2]]);
+});
+
+test("deleting an issue unlinks it and frees its children", () => {
+  const w = ws();
+  const [a, b] = w.issues;
+  let out: Applied = apply(w, { type: "link.add", issueId: a!.id, linkType: "blocks", otherId: b!.id }, ctx());
+  assert.deepEqual(out.workspace.issues.find((i) => i.id === b!.id)!.links, [{ type: "is_blocked_by", issueId: a!.id }]);
+  out = apply(out.workspace, { type: "issue.update", issueIds: [b!.id], fields: { parentId: a!.id } }, ctx());
+  out = apply(out.workspace, { type: "issue.delete", issueIds: [a!.id] }, ctx());
+  const child = out.workspace.issues.find((i) => i.id === b!.id)!;
+  assert.equal(child.parentId, null);
+  assert.deepEqual(child.links, []);
+});
+
+test("only the author edits or deletes a comment", () => {
+  const w = ws();
+  const id = w.issues[0]!.id;
+  const added = apply(w, { type: "comment.add", target: "issue", targetId: id, body: "Mine" }, ctx());
+  const someone = w.memberships.find((m) => m.projectRole === "contributor")!.userId;
+  assert.throws(
+    () => apply(added.workspace, { type: "comment.edit", target: "issue", targetId: id, commentId: added.result.id, body: "Theirs" }, ctx(someone)),
+    /your own comments/,
+  );
+  const removed = apply(added.workspace, { type: "comment.delete", target: "issue", targetId: id, commentId: added.result.id }, ctx());
+  assert.ok(!removed.workspace.issues[0]!.comments.some((c) => c.id === added.result.id));
+});
+
+test("work log parses durations", () => {
+  const w = ws();
+  const id = w.issues[0]!.id;
+  const out = apply(w, { type: "worklog.add", issueId: id, spent: "1h 30m", note: "pairing" }, ctx());
+  assert.equal(out.workspace.issues[0]!.worklogs!.at(-1)!.minutes, 90);
+  assert.throws(() => apply(w, { type: "worklog.add", issueId: id, spent: "soon", note: "" }, ctx()), /45m/);
+});
+
+test("WIP limits are whole numbers or none", () => {
+  const w = ws();
+  const id = w.workflow.statuses[1]!.id;
+  assert.equal(apply(w, { type: "board.wip", statusId: id, limit: 3.6 }, ctx()).workspace.workflow.statuses[1]!.wipLimit, 4);
+  assert.equal(apply(w, { type: "board.wip", statusId: id, limit: 0 }, ctx()).workspace.workflow.statuses[1]!.wipLimit, null);
+});
+
+test("a sprint is created, started and completed with a report", () => {
+  let w = ws();
+  const active = w.sprints!.find((s) => s.state === "active");
+  if (active) w = apply(w, { type: "sprint.complete", sprintId: active.id, destination: "backlog" }, ctx()).workspace;
+  assert.equal(w.sprint, null);
+  assert.throws(() => apply(w, { type: "sprint.create", name: "S", goal: "", startsOn: "2026-12-10", endsOn: "2026-12-01" }, ctx()), /end after it starts/);
+  const made = apply(w, { type: "sprint.create", name: " Sprint 7 ", goal: "Ship", startsOn: "2026-12-01", endsOn: "2026-12-14" }, ctx());
+  const id = made.result.id;
+  const [a, b] = made.workspace.issues.filter((i) => !i.archived);
+  let next = apply(made.workspace, { type: "sprint.plan", issueIds: [a!.id, b!.id], sprintId: id }, ctx()).workspace;
+  next = apply(next, { type: "issue.done", issueId: a!.id, done: true }, ctx()).workspace;
+  next = apply(next, { type: "issue.done", issueId: b!.id, done: false }, ctx()).workspace;
+  next = apply(next, { type: "sprint.start", sprintId: id }, ctx()).workspace;
+  assert.equal(next.sprint?.id, id);
+  assert.throws(() => apply(next, { type: "sprint.start", sprintId: id }, ctx()), /Complete the active sprint/);
+  const closed = apply(next, { type: "sprint.complete", sprintId: id, destination: "new" }, ctx()).workspace;
+  const sprint = closed.sprints!.find((s) => s.id === id)!;
+  assert.equal(sprint.state, "closed");
+  assert.deepEqual(sprint.report!.completedIssueIds, [a!.id]);
+  assert.deepEqual(sprint.report!.carriedIssueIds, [b!.id]);
+  const continued = closed.sprints!.find((s) => s.name === "Sprint 7 (continued)")!;
+  assert.equal(closed.issues.find((i) => i.id === b!.id)!.sprintId, continued.id);
+  assert.equal(closed.sprint, null);
+});
+
+test("contributors can't manage sprints", () => {
+  const contributor = demoWorkspace.memberships.find((m) => m.projectRole === "contributor")!.userId;
+  assert.throws(() => apply(ws(), { type: "sprint.create", name: "S", goal: "", startsOn: "2026-12-01", endsOn: "2026-12-14" }, ctx(contributor)), /permission/);
+});
+
+test("roadmap dates must run forwards", () => {
+  const w = ws();
+  const id = w.issues[0]!.id;
+  assert.throws(() => apply(w, { type: "issue.dates", issueId: id, startOn: "2026-12-10", dueOn: "2026-12-01" }, ctx()), /after the start/);
+  const out = apply(w, { type: "issue.dates", issueId: id, startOn: "2026-12-01", dueOn: "2026-12-10" }, ctx());
+  assert.equal(out.workspace.issues[0]!.dueOn, "2026-12-10");
+});
