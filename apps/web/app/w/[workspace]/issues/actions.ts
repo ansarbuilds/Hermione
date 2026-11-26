@@ -72,14 +72,17 @@ function parseFields(form: FormData, workspace: Workspace, issueId: string | nul
   const dueOn = text(form, "dueOn") || null;
   if (dueOn && !/^\d{4}-\d{2}-\d{2}$/.test(dueOn)) return "Use a valid due date.";
 
-  const labels = [
-    ...new Set(
-      text(form, "labels")
-        .split(",")
-        .map((label) => label.trim().toLowerCase())
-        .filter(Boolean),
-    ),
-  ];
+  // Keep the casing that was typed; drop repeats that differ only in case.
+  const seen = new Set<string>();
+  const labels = text(form, "labels")
+    .split(",")
+    .map((label) => label.trim())
+    .filter((label) => {
+      const folded = label.toLowerCase();
+      if (!label || seen.has(folded)) return false;
+      seen.add(folded);
+      return true;
+    });
 
   return {
     summary,

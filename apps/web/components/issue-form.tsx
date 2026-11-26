@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useActionState } from "react";
 import type { Issue, IssueType, Priority } from "@hermione/domain";
 import { priorityLabel, typeLabel } from "@/lib/format";
+import { Avatar } from "./avatar";
+import { Icon, PriorityIcon, TypeIcon } from "./icons";
+import { Select } from "./select";
 
-type Option = { id: string; label: string };
+type Option = { id: string; label: string; key?: string };
 type FormState = { error: string | null; values?: Record<string, string>; attempt?: number };
 
 export interface IssueFormProps {
@@ -27,7 +30,7 @@ export function IssueForm({ action, issue, statuses, users, parents, sprint, can
   // After a failed save, show what was typed rather than the original values.
   const typed = state.values;
   const pick = (name: string, fallback: string | number | null | undefined) =>
-    typed ? typed[name] ?? "" : fallback ?? "";
+    String(typed ? typed[name] ?? "" : fallback ?? "");
 
   return (
     <form action={formAction} className="form-grid" key={state.attempt ?? 0}>
@@ -40,65 +43,74 @@ export function IssueForm({ action, issue, statuses, users, parents, sprint, can
         <span>Summary</span>
         <input name="summary" required maxLength={255} defaultValue={pick("summary", issue?.summary)} autoFocus />
       </label>
-      <label className="field">
+      <div className="field">
         <span>Type</span>
-        <select name="type" defaultValue={pick("type", issue?.type ?? "story")}>
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {typeLabel[type]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
+        <Select
+          name="type"
+          label="Type"
+          defaultValue={pick("type", issue?.type ?? "story")}
+          options={types.map((type) => ({ value: type, label: typeLabel[type], icon: <TypeIcon type={type} /> }))}
+        />
+      </div>
+      <div className="field">
         <span>Priority</span>
-        <select name="priority" defaultValue={pick("priority", issue?.priority ?? "medium")}>
-          {priorities.map((priority) => (
-            <option key={priority} value={priority}>
-              {priorityLabel[priority]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
+        <Select
+          name="priority"
+          label="Priority"
+          defaultValue={pick("priority", issue?.priority ?? "medium")}
+          options={priorities.map((priority) => ({
+            value: priority,
+            label: priorityLabel[priority],
+            icon: <PriorityIcon priority={priority} />,
+          }))}
+        />
+      </div>
+      <div className="field">
         <span>Status</span>
-        <select name="statusId" defaultValue={pick("statusId", issue?.statusId ?? statuses[0]?.id)}>
-          {statuses.map((status) => (
-            <option key={status.id} value={status.id}>
-              {status.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
+        <Select
+          name="statusId"
+          label="Status"
+          defaultValue={pick("statusId", issue?.statusId ?? statuses[0]?.id)}
+          options={statuses.map((status) => ({
+            value: status.id,
+            label: status.label,
+            icon: <span className="dot" data-status={status.key} />,
+          }))}
+        />
+      </div>
+      <div className="field">
         <span>Assignee</span>
-        <select name="assigneeId" defaultValue={pick("assigneeId", issue?.assigneeId ?? "")}>
-          <option value="">Unassigned</option>
-          {users.map((user) => (
-            <option key={user.id} value={user.id}>
-              {user.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
+        <Select
+          name="assigneeId"
+          label="Assignee"
+          defaultValue={pick("assigneeId", issue?.assigneeId ?? "")}
+          options={[
+            { value: "", label: "Unassigned", icon: <Avatar name={null} size={20} /> },
+            ...users.map((user) => ({ value: user.id, label: user.label, icon: <Avatar name={user.label} size={20} label="" /> })),
+          ]}
+        />
+      </div>
+      <div className="field">
         <span>Sprint</span>
-        <select name="sprintId" defaultValue={pick("sprintId", issue ? issue.sprintId ?? "" : "")}>
-          <option value="">Backlog</option>
-          {sprint ? <option value={sprint.id}>{sprint.label}</option> : null}
-        </select>
-      </label>
-      <label className="field">
+        <Select
+          name="sprintId"
+          label="Sprint"
+          defaultValue={pick("sprintId", issue ? issue.sprintId ?? "" : "")}
+          options={[
+            { value: "", label: "Backlog", icon: <Icon name="backlog" /> },
+            ...(sprint ? [{ value: sprint.id, label: sprint.label, icon: <Icon name="target" /> }] : []),
+          ]}
+        />
+      </div>
+      <div className="field">
         <span>Parent</span>
-        <select name="parentId" defaultValue={pick("parentId", issue?.parentId ?? "")}>
-          <option value="">None</option>
-          {parents.map((parent) => (
-            <option key={parent.id} value={parent.id}>
-              {parent.label}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Select
+          name="parentId"
+          label="Parent"
+          defaultValue={pick("parentId", issue?.parentId ?? "")}
+          options={[{ value: "", label: "None" }, ...parents.map((parent) => ({ value: parent.id, label: parent.label }))]}
+        />
+      </div>
       <label className="field">
         <span>Story points</span>
         <input name="storyPoints" type="number" min={0} max={100} step={1} defaultValue={pick("storyPoints", issue?.storyPoints ?? "")} />

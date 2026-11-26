@@ -7,6 +7,7 @@ import type { IssueType, Priority, Status } from "@hermione/domain";
 import { priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
+import { Select } from "./select";
 
 export interface BoardCard {
   id: string;
@@ -167,7 +168,7 @@ export function Board({
                 data-settled={settledId === issue.id ? "true" : undefined}
                 draggable
                 onDragStart={(event) => {
-                  if ((event.target as HTMLElement).closest("select")) {
+                  if ((event.target as HTMLElement).closest(".select")) {
                     event.preventDefault();
                     return;
                   }
@@ -212,20 +213,19 @@ export function Board({
                     size={24}
                     label={issue.assigneeName ? `Assigned to ${issue.assigneeName}` : undefined}
                   />
-                  <span className="move">
-                    <select
-                      aria-label={`Move ${issue.key} to another status`}
-                      title={`Move ${issue.key}`}
-                      value={issue.statusId}
-                      onChange={(event) => move(issue.id, event.target.value)}
-                    >
-                      {state.map((option) => (
-                        <option key={option.status.id} value={option.status.id}>
-                          {option.status.name}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
+                  <Select
+                    className="move"
+                    label={`Move ${issue.key} to another status`}
+                    value={issue.statusId}
+                    align="end"
+                    onChange={(statusId) => move(issue.id, statusId)}
+                    trigger={<Icon name="more" size={16} />}
+                    options={state.map((option) => ({
+                      value: option.status.id,
+                      label: option.status.name,
+                      icon: <span className="dot" data-status={option.status.key} />,
+                    }))}
+                  />
                 </footer>
               </article>
             ))}

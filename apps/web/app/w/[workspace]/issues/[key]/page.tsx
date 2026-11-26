@@ -12,8 +12,10 @@ import { Icon, PriorityIcon, TypeIcon } from "@/components/icons";
 type Params = { workspace: string; key: string };
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { key } = await params;
-  return { title: key };
+  const { workspace: slug, key } = await params;
+  const result = await getWorkspace(slug);
+  const issue = result?.workspace.issues.find((item) => item.key === key);
+  return { title: issue ? `${issue.key} ${issue.summary}` : key };
 }
 
 export default async function IssuePage({ params }: { params: Promise<Params> }) {

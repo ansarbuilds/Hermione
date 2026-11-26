@@ -36,7 +36,8 @@ export type IconName =
   | "type"
   | "zap"
   | "shield"
-  | "book";
+  | "book"
+  | "more";
 
 const paths: Record<IconName, React.ReactNode> = {
   board: (
@@ -177,6 +178,13 @@ const paths: Record<IconName, React.ReactNode> = {
   type: <path d="M5 6.5V5h14v1.5M12 5v14M9 19h6" />,
   zap: <path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12l1-8Z" />,
   shield: <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z" />,
+  more: (
+    <>
+      <circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    </>
+  ),
   book: (
     <>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" />

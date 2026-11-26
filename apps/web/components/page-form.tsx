@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import type { Page } from "@hermione/domain";
+import { Icon } from "./icons";
+import { Select } from "./select";
 
 type FormState = { error: string | null; values?: Record<string, string>; attempt?: number };
 
@@ -37,17 +39,18 @@ export function PageForm({
         <span>Title</span>
         <input name="title" required maxLength={200} defaultValue={pick("title", page?.title)} autoFocus />
       </label>
-      <label className="field field-wide">
+      <div className="field field-wide">
         <span>Parent page</span>
-        <select name="parentId" defaultValue={pick("parentId", page ? page.parentId : defaultParentId)}>
-          <option value="">None (top level)</option>
-          {parents.map((parent) => (
-            <option key={parent.id} value={parent.id}>
-              {parent.label}
-            </option>
-          ))}
-        </select>
-      </label>
+        <Select
+          name="parentId"
+          label="Parent page"
+          defaultValue={pick("parentId", page ? page.parentId : defaultParentId)}
+          options={[
+            { value: "", label: "None (top level)", icon: <Icon name="book" /> },
+            ...parents.map((parent) => ({ value: parent.id, label: parent.label, icon: <Icon name="file" /> })),
+          ]}
+        />
+      </div>
       <label className="field field-wide">
         <span>Content</span>
         <textarea name="body" rows={20} defaultValue={pick("body", page?.body)} placeholder="Markdown is supported." />

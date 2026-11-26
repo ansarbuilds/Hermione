@@ -4,7 +4,7 @@ export function issueFormOptions(workspace: Workspace, excludeIssueId?: string) 
   return {
     statuses: [...workspace.workflow.statuses]
       .sort((a, b) => a.position - b.position)
-      .map((status) => ({ id: status.id, label: status.name })),
+      .map((status) => ({ id: status.id, label: status.name, key: status.key })),
     users: workspace.users.map((user) => ({ id: user.id, label: user.name })),
     parents: workspace.issues
       .filter((issue) => issue.id !== excludeIssueId)

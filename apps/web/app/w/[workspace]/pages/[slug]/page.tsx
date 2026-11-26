@@ -14,8 +14,10 @@ import { Avatar } from "@/components/avatar";
 type Params = { workspace: string; slug: string };
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const { slug } = await params;
-  return { title: slug };
+  const { workspace: workspaceSlug, slug } = await params;
+  const result = await getWorkspace(workspaceSlug);
+  const page = result?.workspace.pages.find((item) => item.slug === slug);
+  return { title: page?.title ?? slug };
 }
 
 function ancestors(pages: Page[], page: Page): Page[] {
