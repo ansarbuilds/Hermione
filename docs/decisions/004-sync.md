@@ -197,8 +197,11 @@ relay's side in `crates/hermione-relay/src/keys.rs`, and the Keychain in
   sealed only for a signed box key, so nobody can slip in their own key under
   a device's name. Key boxes use a fresh X25519 key each time and
   XChaCha20-Poly1305; each holds every epoch's key.
-- The phrase derives three things (HKDF): the key that seals its copy, a
-  lookup the relay files the copy under, and an Ed25519 access key. To
+- The phrase derives three things (HKDF): an X25519 key its copy is sealed
+  for, a lookup the relay files the copy under, and an Ed25519 access key.
+  Devices keep only the public halves (the phrase's "lock", in the vault
+  document), so after a revoke any device can reseal the keys for the phrase
+  without ever holding the phrase. To
   recover, a new device signs a one-time challenge with the access key, which
   also names the new device, and the relay adds it. The phrase and its sealing
   key never leave the device.
@@ -212,6 +215,26 @@ relay's side in `crates/hermione-relay/src/keys.rs`, and the Keychain in
 - The six-digit code comes from the invite's secret and the new device's keys,
   so a second device answering the same QR code shows a different code.
 - On a Mac the keys are in the login keychain, which stays on that Mac.
+
+**Built (E6):** the device list devices trust is in the vault document
+(`crates/hermione-sync/src/devices.rs`): each device's name, signed box key,
+when it joined and, once removed, the key epoch that began then. Every entry
+is a signed, sealed change from a device already in the vault, so the relay
+can't add or hide one; the relay's own list only decides who may upload.
+
+- Removing a device (`exchange::Rotation`) makes the next epoch's key and
+  seals every epoch's key for each device that stays and for the phrase. It
+  is applied only after the relay accepts `DELETE …/devices/{device}?epoch=n`,
+  and the relay accepts only the current epoch plus one, so two devices
+  removing at the same moment can't make two keys for one epoch; the second
+  is told to fetch the new key and try again.
+- Envelopes from a removed device still open if sealed before its revoke's
+  epoch, and never after. Adding a removed device back doesn't undo it.
+- **Accepted limit:** a removed device still holds the older keys, so it
+  could make new envelopes under an old epoch. The relay refuses its
+  uploads; Wi-Fi sync (E7) must check the same list before taking anything
+  from a nearby device. The person sees when it was removed and, from then
+  on, its changes no longer arrive.
 
 ### 5. The relay
 

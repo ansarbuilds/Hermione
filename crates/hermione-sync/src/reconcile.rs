@@ -30,6 +30,14 @@ fn held(doc: &AutoCommit, obj: &ExId, key: &str) -> Result<Held> {
 }
 
 /// Reconcile a whole document with `value` and commit. True when anything changed.
+/// Reconcile one top-level field and commit. True when anything changed.
+pub fn field(doc: &mut AutoCommit, key: &str, value: &Value, kind: Doc) -> Result<bool> {
+    update(doc, &ROOT, key, value, kind, &mut Vec::new())?;
+    let changed = doc.pending_ops() > 0;
+    doc.commit();
+    Ok(changed)
+}
+
 pub fn root(doc: &mut AutoCommit, value: &Map<String, Value>, kind: Doc) -> Result<bool> {
     map(doc, &ROOT, value, kind, &mut Vec::new())?;
     let changed = doc.pending_ops() > 0;

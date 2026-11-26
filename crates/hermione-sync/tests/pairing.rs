@@ -62,7 +62,7 @@ fn the_phrase_is_standard_bip39_and_forgiving_about_spacing() {
 fn the_phrase_opens_its_copy_and_nothing_else_does() {
     let keys = two_epochs();
     let phrase = RecoveryPhrase::generate();
-    let sealed = KeyBox::for_phrase(&keys, &phrase);
+    let sealed = KeyBox::for_phrase(&keys, &phrase.lock()).unwrap();
     let typed_again = RecoveryPhrase::parse(&phrase.words().join(" ")).unwrap();
     assert!(same_keys(
         &KeyBox::open_for_phrase(&sealed, &typed_again).unwrap(),

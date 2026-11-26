@@ -8,7 +8,10 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use crate::envelope::{self, Arrival, DeviceKey, Devices, Keyring, Sequences, VaultId};
+use crate::envelope::{
+    self, Arrival, DeviceId, DeviceKey, Devices, Keyring, Sequences, VaultId, VaultKey,
+};
+use crate::keys::KeyBox;
 use crate::{Error, Replica, Result};
 
 /// What this device has sent: the heads of each document at the last send,
@@ -114,4 +117,81 @@ pub fn receive(
         }
     }
     out
+}
+
+/// Removing a device (a lost laptop): a fresh vault key, sealed for every
+/// device that stays and for the recovery phrase, so the removed device can't
+/// read anything written after.
+///
+/// Prepared first, applied only once the relay has accepted the revoke with
+/// this epoch: the relay takes one revoke per epoch, so two devices removing
+/// at the same moment can't make two different keys for the same epoch.
+pub struct Rotation {
+    pub device: DeviceId,
+    pub key: VaultKey,
+    /// Every epoch's key, sealed for each device that stays.
+    pub boxes: Vec<(DeviceId, Vec<u8>)>,
+    /// The same, sealed for the recovery phrase, if the vault has one.
+    pub recovery: Option<Vec<u8>>,
+    at: i64,
+}
+
+impl Rotation {
+    /// Prepare removing `device`, as of `at` (seconds since 1970).
+    pub fn prepare(
+        replica: &Replica,
+        keys: &Keyring,
+        device: &DeviceId,
+        at: i64,
+    ) -> Result<Rotation> {
+        let entries = replica.devices();
+        let target = entries
+            .iter()
+            .find(|entry| entry.key.device == *device)
+            .ok_or_else(|| Error::Shape("That device isn't in the vault.".into()))?;
+        if target.revoked.is_some() {
+            return Err(Error::Shape("That device was already removed.".into()));
+        }
+        let current = keys
+            .current()
+            .ok_or_else(|| Error::Shape("This device has no vault key.".into()))?
+            .epoch();
+        let key = VaultKey::generate(current + 1);
+        let mut all = keys.clone();
+        all.add(key.clone());
+        let mut boxes = Vec::new();
+        for entry in entries
+            .iter()
+            .filter(|entry| entry.revoked.is_none() && entry.key.device != *device)
+        {
+            boxes.push((
+                entry.key.device,
+                KeyBox::for_device(&all, &entry.key)
+                    .map_err(|error| Error::Shape(error.to_string()))?,
+            ));
+        }
+        let recovery = replica
+            .recovery()
+            .map(|lock| KeyBox::for_phrase(&all, &lock))
+            .transpose()
+            .map_err(|error| Error::Shape(error.to_string()))?;
+        Ok(Rotation {
+            device: *device,
+            key,
+            boxes,
+            recovery,
+            at,
+        })
+    }
+
+    pub fn epoch(&self) -> u32 {
+        self.key.epoch()
+    }
+
+    /// Once the relay accepted it: mark the device removed and start sealing with the new key.
+    pub fn apply(self, replica: &mut Replica, keys: &mut Keyring) -> Result<()> {
+        replica.mark_revoked(&self.device, self.key.epoch(), self.at)?;
+        keys.add(self.key);
+        Ok(())
+    }
 }

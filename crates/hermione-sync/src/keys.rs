@@ -121,9 +121,32 @@ impl RecoveryPhrase {
         DeviceKey::from_bytes(&self.part("access"))
     }
 
-    fn seal_key(&self) -> Zeroizing<[u8; 32]> {
-        self.part("seal")
+    /// The phrase's X25519 key. Its public half is all a device needs to
+    /// seal a new key epoch for the phrase, so devices never keep the phrase.
+    fn box_key(&self) -> BoxKey {
+        BoxKey::from_bytes(*self.part("box"))
     }
+
+    /// What devices keep so they can reseal the vault keys for this phrase
+    /// after a key change: nothing in it opens anything.
+    pub fn lock(&self) -> RecoveryLock {
+        RecoveryLock {
+            box_key: self.box_key().public(),
+            lookup: self.lookup(),
+            access: self.access_key().id(),
+        }
+    }
+}
+
+/// The public side of a recovery phrase, kept in the vault document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecoveryLock {
+    /// Seal vault keys for the phrase with this.
+    pub box_key: [u8; 32],
+    /// Where the relay files the sealed copy.
+    pub lookup: [u8; 16],
+    /// The public half of the phrase's access key, which the relay checks.
+    pub access: DeviceId,
 }
 
 /// A device's X25519 key, for receiving vault keys.
@@ -292,29 +315,46 @@ impl KeyBox {
         keys_from(&unseal(&key, header, &sealed[header_len..])?)
     }
 
-    /// Seal every key for the recovery phrase.
-    pub fn for_phrase(keys: &Keyring, phrase: &RecoveryPhrase) -> Vec<u8> {
-        let header = [&FOR_PHRASE[..], &[KEY_BOX_VERSION], &phrase.lookup()].concat();
-        [
-            &header[..],
-            &seal(&phrase.seal_key(), &header, &keys_bytes(keys)),
+    /// Seal every key for the recovery phrase, knowing only its lock.
+    pub fn for_phrase(keys: &Keyring, lock: &RecoveryLock) -> Result<Vec<u8>, KeyError> {
+        let ephemeral = StaticSecret::random_from_rng(OsRng);
+        let ephemeral_public = PublicKey::from(&ephemeral).to_bytes();
+        let shared = ephemeral.diffie_hellman(&PublicKey::from(lock.box_key));
+        if !shared.was_contributory() {
+            return Err(KeyError::CantOpen);
+        }
+        let shared = Zeroizing::new(shared.to_bytes());
+        let header = [
+            &FOR_PHRASE[..],
+            &[KEY_BOX_VERSION],
+            &ephemeral_public,
+            &lock.box_key,
+            &lock.lookup,
         ]
-        .concat()
+        .concat();
+        let key = derive(shared.as_ref(), &header, &[b"hermione/recovery-box/v1"]);
+        Ok([&header[..], &seal(&key, &header, &keys_bytes(keys))].concat())
     }
 
     pub fn open_for_phrase(sealed: &[u8], phrase: &RecoveryPhrase) -> Result<Keyring, KeyError> {
-        let header_len = 4 + 1 + 16;
+        let header_len = 4 + 1 + 32 + 32 + 16;
+        let box_key = phrase.box_key();
         if sealed.len() < header_len
             || &sealed[..4] != FOR_PHRASE
             || sealed[4] != KEY_BOX_VERSION
-            || sealed[5..header_len] != phrase.lookup()
+            || sealed[37..69] != box_key.public()
+            || sealed[69..header_len] != phrase.lookup()
         {
             return Err(KeyError::CantOpen);
         }
-        keys_from(&unseal(
-            &phrase.seal_key(),
-            &sealed[..header_len],
-            &sealed[header_len..],
-        )?)
+        let header = &sealed[..header_len];
+        let ephemeral: [u8; 32] = header[5..37].try_into().expect("32 bytes");
+        let shared = box_key.0.diffie_hellman(&PublicKey::from(ephemeral));
+        if !shared.was_contributory() {
+            return Err(KeyError::CantOpen);
+        }
+        let shared = Zeroizing::new(shared.to_bytes());
+        let key = derive(shared.as_ref(), header, &[b"hermione/recovery-box/v1"]);
+        keys_from(&unseal(&key, header, &sealed[header_len..])?)
     }
 }

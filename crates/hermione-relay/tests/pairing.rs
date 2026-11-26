@@ -333,7 +333,7 @@ async fn key_boxes_are_for_their_device_only() {
 async fn the_phrase_brings_a_new_device_in() {
     let (api, vault, _first, token, keys) = first_device().await;
     let phrase = RecoveryPhrase::generate();
-    let put = json!({ "lookup": hex(&phrase.lookup()), "access": hex(&phrase.access_key().id()), "box": hex(&KeyBox::for_phrase(&keys, &phrase)) });
+    let put = json!({ "lookup": hex(&phrase.lookup()), "access": hex(&phrase.access_key().id()), "box": hex(&KeyBox::for_phrase(&keys, &phrase.lock()).unwrap()) });
     assert_eq!(
         api.json(
             Method::PUT,

@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS vaults (
   id BLOB PRIMARY KEY,
   created_at INTEGER NOT NULL,
   cursor INTEGER NOT NULL DEFAULT 0,
+  epoch INTEGER NOT NULL DEFAULT 1,
   bytes INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS devices (
@@ -121,6 +122,7 @@ CREATE TABLE IF NOT EXISTS devices (
   id BLOB NOT NULL,
   added_at INTEGER NOT NULL,
   revoked_at INTEGER,
+  revoked_epoch INTEGER,
   last_seen INTEGER,
   box_key BLOB,
   box_signature BLOB,
@@ -329,6 +331,9 @@ struct CreateVault {
     box_key: Option<String>,
     #[serde(default)]
     box_signature: Option<String>,
+    /// The key epoch the vault starts at (1 if left out).
+    #[serde(default)]
+    epoch: Option<u32>,
 }
 
 /// A device's box key and its signature, checked, if the request carried them.
@@ -427,8 +432,8 @@ async fn create_vault(
     let tx = db.transaction().map_err(Fail::db)?;
     let made = tx
         .execute(
-            "INSERT OR IGNORE INTO vaults (id, created_at) VALUES (?1, ?2)",
-            params![&vault[..], now()],
+            "INSERT OR IGNORE INTO vaults (id, created_at, epoch) VALUES (?1, ?2, ?3)",
+            params![&vault[..], now(), body.epoch.unwrap_or(1)],
         )
         .map_err(Fail::db)?;
     if made == 0 {
@@ -766,7 +771,7 @@ async fn list_devices(
     let vault: VaultId = unhex(&vault, "vault id")?;
     relay.session(bearer(&headers), &vault)?;
     let db = relay.db();
-    let mut query = db.prepare("SELECT id, added_at, revoked_at, last_seen, box_key, box_signature FROM devices WHERE vault = ?1 ORDER BY added_at, id").map_err(Fail::db)?;
+    let mut query = db.prepare("SELECT id, added_at, revoked_at, last_seen, box_key, box_signature, revoked_epoch FROM devices WHERE vault = ?1 ORDER BY added_at, id").map_err(Fail::db)?;
     let devices = query
         .query_map([&vault[..]], |row| {
             Ok(json!({
@@ -776,12 +781,20 @@ async fn list_devices(
                 "lastSeenAt": row.get::<_, Option<i64>>(3)?,
                 "boxKey": row.get::<_, Option<Vec<u8>>>(4)?.map(|key| hex(&key)),
                 "boxSignature": row.get::<_, Option<Vec<u8>>>(5)?.map(|signature| hex(&signature)),
+                "revokedEpoch": row.get::<_, Option<i64>>(6)?,
             }))
         })
         .map_err(Fail::db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(Fail::db)?;
-    Ok(Json(json!({ "devices": devices })))
+    let epoch: i64 = db
+        .query_row(
+            "SELECT epoch FROM vaults WHERE id = ?1",
+            [&vault[..]],
+            |row| row.get(0),
+        )
+        .map_err(Fail::db)?;
+    Ok(Json(json!({ "devices": devices, "epoch": epoch })))
 }
 
 #[derive(Deserialize)]
@@ -808,23 +821,58 @@ async fn add_device(
     insert_device(&relay.db(), &vault, &device, boxed.as_ref())
 }
 
+#[derive(Deserialize)]
+struct RevokeQuery {
+    /// The key epoch the revoke starts: the vault's current epoch plus one.
+    epoch: i64,
+}
+
+/// Remove a device and start a new key epoch. One revoke per epoch: if two
+/// devices remove at once, the second is told the epoch moved and tries again
+/// with the new key, so there are never two keys for one epoch.
 async fn revoke_device(
     State(relay): Shared,
     UrlPath((vault, device)): UrlPath<(String, String)>,
+    Query(query): Query<RevokeQuery>,
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, Fail> {
     let vault: VaultId = unhex(&vault, "vault id")?;
     relay.session(bearer(&headers), &vault)?;
     let device: DeviceId = unhex(&device, "device id")?;
-    let changed = relay
-        .db()
-        .execute("UPDATE devices SET revoked_at = ?3 WHERE vault = ?1 AND id = ?2 AND revoked_at IS NULL", params![&vault[..], &device[..], now()])
+    {
+        let mut db = relay.db();
+        let tx = db.transaction().map_err(Fail::db)?;
+        let epoch: i64 = tx
+            .query_row(
+                "SELECT epoch FROM vaults WHERE id = ?1",
+                [&vault[..]],
+                |row| row.get(0),
+            )
+            .map_err(Fail::db)?;
+        if query.epoch != epoch + 1 {
+            return Err(Fail(
+                StatusCode::CONFLICT,
+                json!({ "error": "The vault's keys changed meanwhile. Fetch the new key and try again.", "epoch": epoch }),
+            ));
+        }
+        let changed = tx
+            .execute(
+                "UPDATE devices SET revoked_at = ?3, revoked_epoch = ?4 WHERE vault = ?1 AND id = ?2 AND revoked_at IS NULL",
+                params![&vault[..], &device[..], now(), query.epoch],
+            )
+            .map_err(Fail::db)?;
+        if changed == 0 {
+            return Err(Fail::new(
+                StatusCode::NOT_FOUND,
+                "That device isn't in this vault.",
+            ));
+        }
+        tx.execute(
+            "UPDATE vaults SET epoch = ?2 WHERE id = ?1",
+            params![&vault[..], query.epoch],
+        )
         .map_err(Fail::db)?;
-    if changed == 0 {
-        return Err(Fail::new(
-            StatusCode::NOT_FOUND,
-            "That device isn't in this vault.",
-        ));
+        tx.commit().map_err(Fail::db)?;
     }
     relay.end_sessions(&vault, Some(&device));
     Ok(StatusCode::NO_CONTENT)

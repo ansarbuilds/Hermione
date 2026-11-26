@@ -14,6 +14,7 @@
 //! Between devices, changes travel as sealed, signed [`envelope`]s;
 //! [`exchange`] turns a replica's new changes into envelopes and back.
 
+pub mod devices;
 pub mod envelope;
 pub mod exchange;
 pub mod keys;
@@ -141,6 +142,13 @@ impl Replica {
         );
         if let Some(profile) = store.get("profile").filter(|value| !value.is_null()) {
             vault.insert("profile".into(), profile.clone());
+        }
+        // The device list and the recovery lock aren't in workspace.json; keep them.
+        let current = reconcile::to_json(&self.vault, &ROOT, schema::Doc::Vault, &mut Vec::new());
+        for kept in ["devices", "recovery"] {
+            if let Some(value) = current.get(kept) {
+                vault.insert(kept.into(), value.clone());
+            }
         }
         changed |= reconcile::root(&mut self.vault, &vault, schema::Doc::Vault)?;
 

@@ -16,7 +16,7 @@
 //! signature:[64]                      ← Ed25519 over everything above
 //! ```
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
@@ -79,6 +79,7 @@ pub fn new_vault_id() -> VaultId {
 
 /// The secret every device of a vault shares. A new epoch starts with a fresh
 /// key after a device is revoked; older keys stay so older changes still open.
+#[derive(Clone)]
 pub struct VaultKey {
     epoch: u32,
     secret: Zeroizing<[u8; 32]>,
@@ -121,7 +122,7 @@ impl VaultKey {
 }
 
 /// Every vault key this device holds, by epoch.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Keyring {
     keys: BTreeMap<u32, VaultKey>,
 }
@@ -180,22 +181,45 @@ impl DeviceKey {
 }
 
 /// The devices whose envelopes are accepted: the vault's device list.
-#[derive(Default, Clone)]
+///
+/// A revoked device stays listed with the key epoch that started when it was
+/// revoked: what it sealed before then still opens (other devices may not
+/// have merged it yet), and nothing sealed with a later key is accepted from it.
+#[derive(Default, Clone, Debug)]
 pub struct Devices {
-    ids: BTreeSet<DeviceId>,
+    ids: BTreeMap<DeviceId, Option<u32>>,
 }
 
 impl Devices {
+    /// Add a device. Adding one that was revoked doesn't bring it back.
     pub fn add(&mut self, device: DeviceId) {
-        self.ids.insert(device);
+        self.ids.entry(device).or_insert(None);
     }
 
+    /// Forget a device entirely: nothing from it is accepted.
     pub fn revoke(&mut self, device: &DeviceId) {
         self.ids.remove(device);
     }
 
+    /// The device was revoked when key epoch `epoch` started.
+    pub fn revoke_from(&mut self, device: DeviceId, epoch: u32) {
+        let entry = self.ids.entry(device).or_insert(Some(epoch));
+        // Two devices revoking it at once: the earlier epoch holds.
+        *entry = Some(entry.map_or(epoch, |from| from.min(epoch)));
+    }
+
+    /// A current, unrevoked device.
     pub fn contains(&self, device: &DeviceId) -> bool {
-        self.ids.contains(device)
+        matches!(self.ids.get(device), Some(None))
+    }
+
+    /// Whether an envelope from `device` sealed with `epoch` is accepted.
+    pub fn accepts(&self, device: &DeviceId, epoch: u32) -> bool {
+        match self.ids.get(device) {
+            Some(None) => true,
+            Some(Some(from)) => epoch < *from,
+            None => false,
+        }
     }
 }
 
@@ -381,8 +405,9 @@ pub fn seal(
     Ok(out)
 }
 
-fn check_signature(parts: &Parts<'_>, devices: &Devices) -> Result<(), EnvelopeError> {
-    if !devices.contains(&parts.header.device) {
+/// `allowed`: whether the device list accepts this envelope's device (and epoch).
+fn check_signature(parts: &Parts<'_>, allowed: bool) -> Result<(), EnvelopeError> {
+    if !allowed {
         return Err(EnvelopeError::UnknownDevice);
     }
     let key =
@@ -397,7 +422,8 @@ pub fn verify(bytes: &[u8], vault: &VaultId, devices: &Devices) -> Result<Header
     if parts.header.vault != *vault {
         return Err(EnvelopeError::WrongVault);
     }
-    check_signature(&parts, devices)?;
+    // The relay takes envelopes only from current devices.
+    check_signature(&parts, devices.contains(&parts.header.device))?;
     Ok(parts.header)
 }
 
@@ -419,7 +445,10 @@ pub fn open(
     if parts.header.vault != *vault {
         return Err(EnvelopeError::WrongVault);
     }
-    check_signature(&parts, devices)?;
+    check_signature(
+        &parts,
+        devices.accepts(&parts.header.device, parts.header.epoch),
+    )?;
     let key = keys
         .keys
         .get(&parts.header.epoch)

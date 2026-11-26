@@ -438,7 +438,11 @@ async fn a_revoked_device_is_shut_out_at_once() {
     let revoke = api
         .call(
             Method::DELETE,
-            &format!("/v1/vaults/{}/devices/{}", hex(&vault), hex(&b.key.id())),
+            &format!(
+                "/v1/vaults/{}/devices/{}?epoch=2",
+                hex(&vault),
+                hex(&b.key.id())
+            ),
             Some(&token_a),
             Body::empty(),
         )
@@ -605,4 +609,85 @@ async fn the_watch_socket_pings_on_news() {
     ))
     .await;
     assert!(refused.is_err(), "no token, no socket");
+}
+
+#[tokio::test]
+async fn one_revoke_per_key_epoch() {
+    let api = Api::new(Config::default());
+    let (a, b, _store) = devices();
+    let c = DeviceKey::generate();
+    let vault = envelope::new_vault_id();
+    api.create(&vault, &a.key, None).await;
+    let token = api.sign_in(&vault, &a.key).await.unwrap();
+    for device in [&b.key, &c] {
+        api.post(
+            &format!("/v1/vaults/{}/devices", hex(&vault)),
+            Some(&token),
+            json!({ "device": hex(&device.id()) }),
+        )
+        .await;
+    }
+    let revoke = |device: &DeviceKey, epoch: u32| {
+        format!(
+            "/v1/vaults/{}/devices/{}?epoch={epoch}",
+            hex(&vault),
+            hex(&device.id())
+        )
+    };
+
+    let skipped = api
+        .call(
+            Method::DELETE,
+            &revoke(&b.key, 3),
+            Some(&token),
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(
+        (skipped.status, skipped.json()["epoch"].clone()),
+        (StatusCode::CONFLICT, json!(1))
+    );
+    assert_eq!(
+        api.call(
+            Method::DELETE,
+            &revoke(&b.key, 2),
+            Some(&token),
+            Body::empty()
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+    // Another device removing at the same moment, from the same epoch, is told to catch up.
+    let raced = api
+        .call(Method::DELETE, &revoke(&c, 2), Some(&token), Body::empty())
+        .await;
+    assert_eq!(
+        (raced.status, raced.json()["epoch"].clone()),
+        (StatusCode::CONFLICT, json!(2))
+    );
+    assert_eq!(
+        api.call(Method::DELETE, &revoke(&c, 3), Some(&token), Body::empty())
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
+
+    let listed = api
+        .call(
+            Method::GET,
+            &format!("/v1/vaults/{}/devices", hex(&vault)),
+            Some(&token),
+            Body::empty(),
+        )
+        .await
+        .json();
+    assert_eq!(listed["epoch"], 3);
+    let epochs: Vec<Value> = listed["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|device| device["revokedEpoch"].clone())
+        .collect();
+    assert_eq!(epochs.iter().filter(|epoch| !epoch.is_null()).count(), 2);
 }
