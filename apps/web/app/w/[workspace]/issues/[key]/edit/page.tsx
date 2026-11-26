@@ -27,7 +27,7 @@ export default async function EditIssuePage({ params }: { params: Promise<Params
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">
+          <p className="crumbs">
             <Link href={`${base}/issues`}>Issues</Link>
             <span aria-hidden="true"> / </span>
             <Link className="mono" href={issueHref}>

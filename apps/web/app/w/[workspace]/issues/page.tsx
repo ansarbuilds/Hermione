@@ -36,7 +36,6 @@ export default async function IssuesPage({
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">{workspace.project.key}</p>
           <h1>Issues</h1>
         </div>
         {result.source === "local" ? (

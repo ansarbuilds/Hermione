@@ -61,7 +61,7 @@ export default async function HandbookPage({
       <div className="page-layout">
         <PageTree pages={workspace.pages} base={base} active={page.slug} />
         <div className="prose">
-          <p className="eyebrow crumbs">
+          <p className="crumbs">
             <Link href={`${base}/pages`}>{workspace.space.name}</Link>
             {trail.map((item) => (
               <span key={item.id}>

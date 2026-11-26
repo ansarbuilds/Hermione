@@ -21,7 +21,6 @@ export default async function PagesIndex({
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">{workspace.space.key}</p>
           <h1>{workspace.space.name}</h1>
           <p className="lede">{workspace.space.description}</p>
         </div>

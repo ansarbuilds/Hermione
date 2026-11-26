@@ -27,7 +27,7 @@ export default async function NewPage({
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">
+          <p className="crumbs">
             <Link href={`${base}/pages`}>{workspace.space.name}</Link>
           </p>
           <h1>New page</h1>

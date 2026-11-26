@@ -36,10 +36,9 @@ export default async function BoardPage({
   }));
 
   return (
-    <section className="page">
+    <section className="page page-fill">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Board</p>
           <h1>{workspace.sprint?.name ?? "No active sprint"}</h1>
           {workspace.sprint ? <p className="lede">{workspace.sprint.goal}</p> : null}
         </div>

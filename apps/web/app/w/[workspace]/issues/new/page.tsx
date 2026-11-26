@@ -19,7 +19,7 @@ export default async function NewIssuePage({ params }: { params: Promise<{ works
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">
+          <p className="crumbs">
             <Link href={`${base}/issues`}>Issues</Link>
           </p>
           <h1>New issue</h1>

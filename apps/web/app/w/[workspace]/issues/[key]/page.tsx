@@ -33,7 +33,7 @@ export default async function IssuePage({ params }: { params: Promise<Params> })
     <article className="page issue">
       <header className="page-header">
         <div>
-          <p className="eyebrow">
+          <p className="crumbs">
             <Link href={`${base}/issues`}>Issues</Link>
             <span aria-hidden="true"> / </span>
             <span className="mono">{issue.key}</span>

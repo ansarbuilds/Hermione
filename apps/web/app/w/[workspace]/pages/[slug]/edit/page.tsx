@@ -24,7 +24,7 @@ export default async function EditPage({ params }: { params: Promise<Params> }) 
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">
+          <p className="crumbs">
             <Link href={`${base}/pages`}>{workspace.space.name}</Link>
             <span aria-hidden="true"> / </span>
             <Link href={pageHref}>{page.title}</Link>

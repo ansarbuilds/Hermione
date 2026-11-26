@@ -27,8 +27,8 @@ type Font = (typeof fonts)[number]["id"];
 
 type Appearance = { theme: Theme; accent: Accent; font: Font };
 
-const storageKey = "hermione-appearance";
-const fallback: Appearance = { theme: "light", accent: "blue", font: "inter" };
+const storageKey = "hermione-appearance-v2";
+const fallback: Appearance = { theme: "light", accent: "blue", font: "plex" };
 
 function readAppearance(): Appearance {
   try {

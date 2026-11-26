@@ -21,7 +21,6 @@ export default async function BacklogPage({
     <section className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Backlog</p>
           <h1>Not in {workspace.sprint?.name ?? "a sprint"}</h1>
           <p className="lede">These issues are ranked and waiting. The board shows only the active sprint.</p>
         </div>

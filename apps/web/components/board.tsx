@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { moveIssue } from "@/app/w/[workspace]/board/actions";
 import type { IssueType, Priority, Status } from "@hermione/domain";
 import { initials, priorityLabel, typeLabel } from "@/lib/format";
@@ -37,7 +37,10 @@ export function Board({
   const [state, setState] = useState(columns);
   const [over, setOver] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [settledId, setSettledId] = useState<string | null>(null);
+  const [landedColumn, setLandedColumn] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const settleTimer = useRef<number | null>(null);
   const [, startTransition] = useTransition();
 
   function move(issueId: string, statusId: string) {
@@ -45,6 +48,13 @@ export function Board({
     const current = before.flatMap((column) => column.issues).find((issue) => issue.id === issueId);
     if (!current || current.statusId === statusId) return;
     place(issueId, statusId);
+    setSettledId(issueId);
+    setLandedColumn(statusId);
+    if (settleTimer.current) window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      setSettledId((current) => (current === issueId ? null : current));
+      setLandedColumn((current) => (current === statusId ? null : current));
+    }, 520);
     if (!canSave) return;
     setError(null);
     startTransition(async () => {
@@ -91,6 +101,7 @@ export function Board({
             data-status={column.status.key}
             data-category={column.status.category}
             data-over={over === column.status.id}
+            data-landed={landedColumn === column.status.id ? "true" : undefined}
             aria-label={column.status.name}
             onDragOver={(event) => {
               event.preventDefault();
@@ -121,6 +132,7 @@ export function Board({
               <article
                 key={issue.id}
                 className={draggingId === issue.id ? "card is-dragging" : "card"}
+                data-settled={settledId === issue.id ? "true" : undefined}
                 draggable
                 onDragStart={(event) => {
                   if ((event.target as HTMLElement).closest("select")) {

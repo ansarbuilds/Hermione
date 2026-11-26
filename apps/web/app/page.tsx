@@ -19,7 +19,6 @@ export default function HomePage() {
       </header>
       <main>
         <section className="hero">
-          <p className="eyebrow">Your work, and the notes beside it</p>
           <h1>A board for the work. Pages for the why.</h1>
           <p className="lede">
             Hermione is a personal workspace: issues, a sprint board, a backlog, and a handbook you
@@ -56,31 +55,6 @@ export default function HomePage() {
             ))}
           </div>
           </div>
-        </section>
-        <section className="pillars">
-          <article>
-            <h2>Track</h2>
-            <p>Each issue has a key, a type, a priority, and a place to write down what changed.</p>
-          </article>
-          <article>
-            <h2>Arrange</h2>
-            <p>The sprint lives on a board you can drag. Everything else waits on the backlog.</p>
-          </article>
-          <article>
-            <h2>Explain</h2>
-            <p>Pages sit next to the issues, so the reason for the work stays with the work.</p>
-          </article>
-        </section>
-        <section className="facts">
-          <p>
-            <strong>{demoWorkspace.issues.length}</strong> sample issues
-          </p>
-          <p>
-            <strong>{demoWorkspace.pages.length}</strong> handbook pages
-          </p>
-          <p>
-            <strong>{demoWorkspace.workflow.statuses.length}</strong> workflow statuses
-          </p>
         </section>
       </main>
       <footer className="landing-foot">
