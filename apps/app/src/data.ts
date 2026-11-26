@@ -1,6 +1,7 @@
 import { createLibrary, defaultAssistant, MemoryStore, type Store } from "@hermione/core";
 import { BrowserStore } from "@hermione/core/browser";
 import { TauriStore } from "@hermione/core/tauri";
+import type { Workspace } from "@hermione/domain";
 
 // The same library apps/web uses on Node (packages/core/src/library.ts), here
 // on the Rust store inside the desktop app, or on IndexedDB in a browser tab.
@@ -59,19 +60,36 @@ export async function copyDataTo(_folder: string): Promise<void> {
 
 // ---------------------------------------------------------------- refresh
 
-// Pages read data when they render. After a change, everything listening
-// reads again, the way router.refresh() re-renders server pages in Next.js.
+// Pages read the workspace from this cache. A change reloads it before
+// commit() returns, so the next screen (say, a redirect to a new issue) never
+// sees the old data. Listeners re-render, the way router.refresh() re-renders
+// server pages in Next.js.
 const listeners = new Set<() => void>();
-let version = 0;
+const workspaces = new Map<string, Workspace>();
 
-export function refreshData() {
-  version += 1;
+function notify() {
   for (const listener of listeners) listener();
+}
+
+/** Read a workspace from the store into the cache. */
+export async function loadWorkspace(slug: string): Promise<Workspace | null> {
+  const workspace = await readWorkspace(slug);
+  if (workspace) workspaces.set(slug, workspace);
+  else workspaces.delete(slug);
+  return workspace;
+}
+
+export function cachedWorkspace(slug: string): Workspace | null {
+  return workspaces.get(slug) ?? null;
+}
+
+/** Reload every cached workspace, then let pages re-render. */
+export async function refreshData() {
+  await Promise.all([...workspaces.keys()].map(loadWorkspace));
+  notify();
 }
 
 export function subscribeData(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => void listeners.delete(listener);
 }
-
-export const dataVersion = () => version;

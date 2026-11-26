@@ -30,6 +30,7 @@ const replaced: Record<string, string> = {
   "lib/local-store.ts": path.resolve(__dirname, "src/data.ts"),
   "lib/commit.ts": path.resolve(__dirname, "src/commit.ts"),
   "lib/workspace.ts": path.join(shims, "workspace.ts"),
+  "components/revision-watcher.tsx": path.join(shims, "revision-watcher.tsx"),
 };
 
 function swapWebModules(): Plugin {

@@ -6,7 +6,7 @@ import "./fonts.css";
 import { subscribeData } from "./data";
 import { router } from "./router";
 
-// After a change, load the page's data again (what router.refresh() does in Next.js).
+// After a change, the rest of the layout's data (project list, revision) loads again too.
 subscribeData(() => void router.invalidate());
 
 createRoot(document.getElementById("root")!).render(

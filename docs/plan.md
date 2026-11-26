@@ -100,7 +100,7 @@ everywhere. Users notice speed: every click applies instantly.
 | B5 🟡 | `Store` interface with memory, browser-dev and Tauri adapters (Tauri adapter uses B6's commands; first used by the B8 app) | The app stops caring where data lives | M |
 | B6 ✅ | Rust storage crate (`crates/hermione-store`): atomic writes, fsync, daily backups, attachments, single-writer lock; undo history is a document the shared core writes | Safe saving without Node | L |
 | B7 ✅ | Typed Rust ↔ TypeScript bindings for commands (tauri-specta; `cargo test export_bindings`, checked in CI) | No string-typed calls | S |
-| B8 🟡 | Move pages to a Vite single-page app with TanStack Router; keep every component and style (`apps/app`: shell and board done; other pages next) | Static app that runs on phones | L |
+| B8 🟡 | Move pages to a Vite single-page app with TanStack Router; keep every component and style (`apps/app`: shell, board, backlog, issue list, issue detail, new and edit issue done; other pages next) | Static app that runs on phones | L |
 | B9 | Optimistic updates everywhere, with rollback and an error toast | The "Linear feel" | M |
 | B10 | Assistant executor on the core; model and web calls through Rust | No server needed | M |
 | B11 | Quick capture, reminders, export, CSV import and attachments on the new core | Keep every feature working | M |

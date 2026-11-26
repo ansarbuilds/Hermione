@@ -95,5 +95,10 @@ without copies:
   that need Node (the model server, file dialogs, diagnostics) are stubs until
   they move to Rust (B10).
 
-Ported so far: the shell (sidebar, palette, shortcuts, undo) and the board.
+Pages read the workspace from a small cache in `apps/app/src/data.ts` that
+`commit()` reloads before it returns, so a redirect after a change (to a
+new issue, say) always sees the change.
+
+Ported so far: the shell (sidebar, palette, shortcuts, undo), the board, the
+backlog, the issue list, and viewing, creating and editing an issue.
 Other routes show a short "not here yet" note.

@@ -12,7 +12,7 @@ export function useRouter() {
       replace: (href: string, _options?: { scroll?: boolean }) => void router.history.replace(href),
       back: () => router.history.back(),
       forward: () => router.history.forward(),
-      refresh: () => refreshData(),
+      refresh: () => void refreshData(),
       prefetch: () => {},
     }),
     [],
@@ -33,7 +33,8 @@ export function useParams<T extends Record<string, string>>(): T {
   return params as T;
 }
 
-class NavigationSignal extends Error {
+/** Thrown by redirect() and notFound(), like Next.js. The router's error screen recognises it. */
+export class NavigationSignal extends Error {
   constructor(readonly href: string | null) {
     super(href ? "NEXT_REDIRECT" : "NEXT_HTTP_ERROR_FALLBACK;404");
   }
@@ -44,7 +45,8 @@ class NavigationSignal extends Error {
 
 /** Like Next's redirect: stop here and go to `href`. */
 export function redirect(href: string): never {
-  queueMicrotask(() => void router.history.push(href));
+  // commit() has already reloaded the page cache, so the next page sees the change.
+  void router.history.push(href);
   throw new NavigationSignal(href);
 }
 
