@@ -27,6 +27,9 @@ export function AppShell({
     { kind: "nav", id: "nav-board", label: "Board", href: `${base}/board`, icon: "board" },
     { kind: "nav", id: "nav-backlog", label: "Backlog", href: `${base}/backlog`, icon: "backlog" },
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
+    { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
+    { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
+    { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
     ...workspace.issues
       .slice()
@@ -83,7 +86,10 @@ export function AppShell({
           counts={{
             board: boardCount,
             backlog: backlogIssues(workspace).length,
-            issues: workspace.issues.length,
+            issues: workspace.issues.filter((issue) => !issue.archived).length,
+            sprints: (workspace.sprints ?? []).filter((sprint) => sprint.state !== "closed").length,
+            roadmap: workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived).length,
+            releases: (workspace.releases ?? []).filter((release) => !release.released).length,
             pages: workspace.pages.length,
           }}
         />

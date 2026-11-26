@@ -182,6 +182,8 @@ export interface Issue {
   activity?: Activity[];
   watcherIds?: string[];
   releaseId?: string | null;
+  /** When work is planned to start; the roadmap draws from here to `dueOn`. */
+  startOn?: string | null;
   customFields?: Record<string, string | number | null>;
   archived?: boolean;
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { boardColumns, can } from "@hermione/domain";
 import { IssuePeek } from "@/components/issue-peek";
@@ -122,6 +123,17 @@ export default async function BoardPage({
           </div>
         ) : null}
       </header>
+      {!workspace.sprint ? (
+        <div className="empty-state board-empty">
+          <Icon name="target" size={26} />
+          <strong>No sprint is running.</strong>
+          <p>The board shows the active sprint. Plan one from the backlog and start it.</p>
+          <Link href={`${base}/sprints`} className="button">
+            Go to Sprints
+            <Icon name="arrow-right" size={14} />
+          </Link>
+        </div>
+      ) : (
       <Board
         columns={columns}
         basePath={base}
@@ -131,6 +143,7 @@ export default async function BoardPage({
         users={workspace.users.map((user) => ({ id: user.id, name: user.name }))}
         meId={me?.user.id ?? null}
       />
+      )}
       {peeked ? <IssuePeek issue={peeked} workspace={workspace} closeHref={`${base}/board`} /> : null}
     </section>
   );

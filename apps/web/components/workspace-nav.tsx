@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 
-type SectionId = "board" | "backlog" | "issues" | "pages";
+type SectionId = "board" | "backlog" | "issues" | "sprints" | "roadmap" | "releases" | "pages";
 
 const groups: { label: string; sections: { id: SectionId; label: string }[] }[] = [
   {
@@ -13,6 +13,9 @@ const groups: { label: string; sections: { id: SectionId; label: string }[] }[] 
       { id: "board", label: "Board" },
       { id: "backlog", label: "Backlog" },
       { id: "issues", label: "Issues" },
+      { id: "sprints", label: "Sprints" },
+      { id: "roadmap", label: "Roadmap" },
+      { id: "releases", label: "Releases" },
     ],
   },
   {
@@ -20,6 +23,16 @@ const groups: { label: string; sections: { id: SectionId; label: string }[] }[] 
     sections: [{ id: "pages", label: "Pages" }],
   },
 ];
+
+const iconFor: Record<SectionId, IconName> = {
+  board: "board",
+  backlog: "backlog",
+  issues: "issues",
+  sprints: "target",
+  roadmap: "calendar",
+  releases: "flag",
+  pages: "pages",
+};
 
 export function WorkspaceNav({ slug, counts }: { slug: string; counts: Record<SectionId, number> }) {
   const pathname = usePathname();
@@ -36,7 +49,7 @@ export function WorkspaceNav({ slug, counts }: { slug: string; counts: Record<Se
               <Link key={section.id} href={href} aria-current={active ? "page" : undefined}>
                 <span className="nav-label">
                   <span className="nav-icon" data-section={section.id}>
-                    <Icon name={section.id} size={15} />
+                    <Icon name={iconFor[section.id]} size={15} />
                   </span>
                   {section.label}
                 </span>
