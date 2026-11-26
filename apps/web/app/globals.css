@@ -708,7 +708,11 @@ html.desktop .desktop-drag {
   height: 38px;
   z-index: 30;
 }
-html.desktop .sidebar { padding-top: 44px; }
+/* The macOS window buttons sit over the top-left corner; clear them, and
+   keep the page header below the strip that drags the window. */
+html.desktop .sidebar { padding-top: 48px; }
+html.desktop .workspace-main { padding-top: 46px; }
+html.desktop .topbar { top: 40px; margin-top: 40px; }
 
 /* =============================================================== app shell */
 

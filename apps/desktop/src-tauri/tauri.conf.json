@@ -21,6 +21,7 @@
         "resizable": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.1.0 Tauri",
         "trafficLightPosition": { "x": 16, "y": 22 }
       }
     ],
