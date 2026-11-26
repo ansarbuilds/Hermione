@@ -39,6 +39,7 @@ const nodeSource = bundledNode();
 assertSelfContained(nodeSource);
 cpSync(nodeSource, nodeDest);
 if (process.platform !== "win32") chmodSync(nodeDest, 0o755);
+if (process.platform === "darwin") slimAndSign(nodeDest);
 console.log(`Staged the desktop server at ${appDir}`);
 
 // The app runs its own copy of Node. It has to be a self-contained build:
@@ -112,4 +113,17 @@ function hoistPnpmStore(modules) {
     }
   }
   rmSync(store, { recursive: true, force: true });
+}
+
+// Drop Node's debug symbols (about 37 MB) and sign it again. With
+// APPLE_SIGNING_IDENTITY set, sign for notarization: hardened runtime plus
+// the JIT entitlements V8 needs. Without it, an ad-hoc signature keeps it runnable.
+function slimAndSign(binary) {
+  run("strip", ["-x", binary]);
+  const identity = process.env.APPLE_SIGNING_IDENTITY;
+  const entitlements = path.join(desktop, "src-tauri/Entitlements.plist");
+  const args = identity
+    ? ["--force", "--options", "runtime", "--timestamp", "--entitlements", entitlements, "--sign", identity, binary]
+    : ["--force", "--sign", "-", binary];
+  run("codesign", args);
 }

@@ -17,6 +17,7 @@ import {
   saveStatus,
   updateProject,
 } from "@/app/w/[workspace]/settings/actions";
+import { moveDataFolder, restoreBackup, useDefaultDataFolder } from "@/app/desktop-actions";
 import { Avatar } from "./avatar";
 import { Icon } from "./icons";
 import { Select } from "./select";
@@ -213,8 +214,22 @@ export function FieldSettings({ slug, fields }: { slug: string; fields: CustomFi
   );
 }
 
-export function DataSettings({ slug, dataDir, isSample }: { slug: string; dataDir: string; isSample: boolean }) {
+export function DataSettings({
+  slug,
+  dataDir,
+  isSample,
+  desktop,
+  backups,
+}: {
+  slug: string;
+  dataDir: string;
+  isSample: boolean;
+  desktop: boolean;
+  backups: { name: string; size: number }[];
+}) {
   const { run, pending } = useAction();
+  const [folder, setFolder] = useState(dataDir);
+  const [restoring, setRestoring] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   return (
@@ -256,6 +271,64 @@ export function DataSettings({ slug, dataDir, isSample }: { slug: string; dataDi
           />
           <label htmlFor="csv-import" className="button button-sm button-ghost">{pending ? "Importing…" : "Choose a CSV file"}</label>
         </div>
+      </div>
+      {desktop ? (
+        <div className="data-card wide">
+          <strong>Keep the workspace somewhere else</strong>
+          <span className="muted">
+            Point Hermione at a folder in iCloud Drive or Dropbox to have it on every Mac. The files are copied there; restart Hermione to start using it.
+          </span>
+          <div className="inline-add">
+            <input value={folder} onChange={(event) => setFolder(event.target.value)} aria-label="Folder for the workspace" />
+            <button type="button" className="button button-sm button-ghost" onClick={() => setFolder("~/Library/Mobile Documents/com~apple~CloudDocs/Hermione")}>
+              Use iCloud Drive
+            </button>
+            <button
+              type="button"
+              className="button button-sm"
+              onClick={async () => {
+                const result = await run(() => moveDataFolder(folder));
+                if (result && result.ok) {
+                  window.dispatchEvent(
+                    new CustomEvent("hermione:toast", {
+                      detail: { message: result.value.reused ? "Found a workspace there. Restart Hermione to open it." : "Copied. Restart Hermione to use the new folder.", tone: "success", duration: 9000 },
+                    }),
+                  );
+                }
+              }}
+            >
+              Use this folder
+            </button>
+          </div>
+          <button type="button" className="text-button" onClick={() => run(() => useDefaultDataFolder(), "Back to the app's own folder after a restart.")}>
+            Go back to the default folder
+          </button>
+        </div>
+      ) : null}
+      <div className="data-card wide">
+        <strong>Daily backups</strong>
+        <span className="muted">The first change each day copies the file into backups/. The last fourteen days are kept.</span>
+        {backups.length ? (
+          <ul className="backup-list">
+            {backups.map((backup) => (
+              <li key={backup.name}>
+                <code>{backup.name.replace("workspace-", "").replace(".json", "")}</code>
+                <span className="muted">{Math.max(1, Math.round(backup.size / 1024))} KB</span>
+                {restoring === backup.name ? (
+                  <span className="confirm">
+                    Replace everything with this backup? The current file is kept as a backup first.
+                    <button type="button" className="button button-sm button-danger" onClick={async () => { const ok = await run(() => restoreBackup(backup.name), "Backup restored."); if (ok) setRestoring(null); }}>Restore</button>
+                    <button type="button" className="button button-sm button-ghost" onClick={() => setRestoring(null)}>Cancel</button>
+                  </span>
+                ) : (
+                  <button type="button" className="text-button" onClick={() => setRestoring(backup.name)}>Restore</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="muted">No backups yet. One is made the first time you change something today.</span>
+        )}
       </div>
       <div className="danger-zone">
         <h3>Danger zone</h3>

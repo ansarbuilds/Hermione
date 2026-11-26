@@ -354,3 +354,33 @@ export async function deleteAttachmentFile(id: string): Promise<void> {
   if (!/^[a-zA-Z0-9-]+$/.test(id)) return;
   await rm(path.join(attachmentDir, id), { force: true });
 }
+
+export async function listBackups(): Promise<{ name: string; size: number }[]> {
+  const names = (await readdir(backupDir).catch(() => [] as string[])).filter((name) => /^workspace-\d{4}-\d{2}-\d{2}\.json$/.test(name));
+  const out = [];
+  for (const name of names.sort().reverse()) {
+    const info = await stat(path.join(backupDir, name)).catch(() => null);
+    if (info) out.push({ name, size: info.size });
+  }
+  return out;
+}
+
+/** Make a daily backup the current file. The file as it is now is kept as a backup first. */
+export function restoreBackupFile(name: string): Promise<void> {
+  if (!/^workspace-\d{4}-\d{2}-\d{2}\.json$/.test(name)) return Promise.reject(new Error("That isn't a backup file."));
+  const run = queue.then(async () => {
+    const source = path.join(backupDir, name);
+    const parsed = (await readJson(source)) as Partial<StoreV2> | null;
+    if (!parsed) throw new Error("That backup couldn't be read.");
+    try {
+      await copyFile(storeFile, path.join(backupDir, `before-restore-${Date.now()}.json`));
+    } catch {
+      // Nothing to keep yet.
+    }
+    const temp = `${storeFile}.tmp`;
+    await writeFile(temp, JSON.stringify(parsed, null, 2));
+    await rename(temp, storeFile);
+  });
+  queue = run.catch(() => {});
+  return run;
+}

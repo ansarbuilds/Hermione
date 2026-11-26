@@ -1947,6 +1947,22 @@ html[data-density="compact"] .dash-card { padding: 14px 16px; }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (max-width: 900px) { .sk-grid { grid-template-columns: 1fr 1fr; } }
 
+.data-card.wide { margin-top: 12px; }
+.data-card .inline-add input { min-width: 240px; font-family: var(--font-mono); font-size: 12px; }
+.backup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.backup-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.backup-list li .text-button { margin-left: auto; }
+
+.capture { min-height: 100vh; display: grid; align-content: center; padding: 22px; background: var(--bg); }
+.capture-form { display: grid; gap: 12px; }
+.capture-input { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--accent-soft), var(--shadow); color: var(--accent-text); }
+.capture-input input { flex: 1; height: 54px; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 17px; }
+.capture-row { display: flex; gap: 8px; align-items: center; }
+.capture-row .select { flex: 1; }
+.capture-form .muted { margin: 0; font-size: 12px; }
+html.desktop body:has(.capture) .desktop-drag { display: none; }
+.capture-done { justify-items: center; gap: 12px; text-align: center; font-size: 15px; }
+
 /* ------------------------------------------------------------- select */
 
 .select { position: relative; min-width: 0; }

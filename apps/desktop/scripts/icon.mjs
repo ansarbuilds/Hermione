@@ -5,48 +5,85 @@ import { fileURLToPath } from "node:url";
 
 const size = 1024;
 const raw = Buffer.alloc((size * 4 + 1) * size);
-const radius = size * 0.22;
 
-function inside(x, y) {
-  const left = x < radius;
-  const right = x >= size - radius;
-  const top = y < radius;
-  const bottom = y >= size - radius;
-  if (!left && !right && !top && !bottom) return true;
-  if (left && top) return (x - radius) ** 2 + (y - radius) ** 2 <= radius ** 2;
-  if (right && top) return (x - (size - radius)) ** 2 + (y - radius) ** 2 <= radius ** 2;
-  if (left && bottom) return (x - radius) ** 2 + (y - (size - radius)) ** 2 <= radius ** 2;
-  if (right && bottom) return (x - (size - radius)) ** 2 + (y - (size - radius)) ** 2 <= radius ** 2;
-  return true;
+// macOS-style icon: a gradient squircle inset from the edge, with the
+// Hermione mark (two stems joined by a curved bar) in white.
+const inset = size * 0.1;
+const box = size - inset * 2;
+const radius = box * 0.225;
+const samples = 4;
+
+function inSquircle(x, y) {
+  const lx = x - inset;
+  const ly = y - inset;
+  if (lx < 0 || ly < 0 || lx > box || ly > box) return false;
+  const cx = Math.min(Math.max(lx, radius), box - radius);
+  const cy = Math.min(Math.max(ly, radius), box - radius);
+  return (lx - cx) ** 2 + (ly - cy) ** 2 <= radius ** 2;
 }
 
-function inH(x, y) {
-  const u = x / size;
-  const v = y / size;
-  const stem = (u > 0.3 && u < 0.4) || (u > 0.6 && u < 0.7);
-  const bar = u > 0.3 && u < 0.7 && v > 0.46 && v < 0.56;
-  return v > 0.24 && v < 0.76 && (stem || bar);
+function segmentDistance(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
+
+// The mark in unit coordinates (0..1 across the squircle).
+const stroke = 0.085;
+const stems = [
+  [0.33, 0.27, 0.33, 0.73],
+  [0.67, 0.27, 0.67, 0.73],
+];
+const bar = [];
+for (let i = 0; i <= 24; i++) {
+  const t = i / 24;
+  const u = 0.33 + 0.34 * t;
+  bar.push([u, 0.52 - 0.11 * Math.sin(Math.PI * t)]);
+}
+
+function inMark(u, v) {
+  const half = stroke / 2;
+  for (const [ax, ay, bx, by] of stems) if (segmentDistance(u, v, ax, ay, bx, by) <= half) return true;
+  for (let i = 1; i < bar.length; i++) {
+    if (segmentDistance(u, v, bar[i - 1][0], bar[i - 1][1], bar[i][0], bar[i][1]) <= half) return true;
+  }
+  return false;
+}
+
+const from = [0x43, 0x53, 0xff];
+const to = [0x8b, 0x5c, 0xf6];
 
 for (let y = 0; y < size; y++) {
   const row = y * (size * 4 + 1);
   raw[row] = 0;
   for (let x = 0; x < size; x++) {
     const i = row + 1 + x * 4;
-    if (!inside(x + 0.5, y + 0.5)) {
+    let cover = 0;
+    let mark = 0;
+    for (let sy = 0; sy < samples; sy++) {
+      for (let sx = 0; sx < samples; sx++) {
+        const px = x + (sx + 0.5) / samples;
+        const py = y + (sy + 0.5) / samples;
+        if (!inSquircle(px, py)) continue;
+        cover += 1;
+        if (inMark((px - inset) / box, (py - inset) / box)) mark += 1;
+      }
+    }
+    const total = samples * samples;
+    if (cover === 0) {
       raw[i + 3] = 0;
       continue;
     }
-    if (inH(x, y)) {
-      raw[i] = 246;
-      raw[i + 1] = 241;
-      raw[i + 2] = 231;
-    } else {
-      raw[i] = 33;
-      raw[i + 1] = 92;
-      raw[i + 2] = 69;
-    }
-    raw[i + 3] = 255;
+    const t = ((x - inset) + (y - inset)) / (2 * box);
+    const highlight = Math.max(0, 1 - (y - inset) / (box * 0.55)) * 0.16;
+    const base = from.map((c, k) => c + (to[k] - c) * Math.min(1, Math.max(0, t)));
+    const lit = base.map((c) => c + (255 - c) * highlight);
+    const m = mark / cover;
+    raw[i] = Math.round(lit[0] * (1 - m) + 255 * m);
+    raw[i + 1] = Math.round(lit[1] * (1 - m) + 255 * m);
+    raw[i + 2] = Math.round(lit[2] * (1 - m) + 255 * m);
+    raw[i + 3] = Math.round((cover / total) * 255);
   }
 }
 

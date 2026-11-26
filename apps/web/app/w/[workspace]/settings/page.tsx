@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { demoWorkspace, labelColor } from "@hermione/domain";
 import { Icon } from "@/components/icons";
 import { DataSettings, FieldSettings, LabelSettings, PeopleSettings, ProjectSettings, WorkflowSettings } from "@/components/settings";
-import { dataDir } from "@/lib/local-store";
+import { dataDir, listBackups } from "@/lib/local-store";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -57,7 +57,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ works
           .map((name) => ({ name, color: labelColor(name, workspace), count: workspace.issues.filter((issue) => issue.labels.some((label) => label.toLowerCase() === name.toLowerCase())).length }))}
       />
       <FieldSettings slug={workspace.slug} fields={workspace.customFields ?? []} />
-      <DataSettings slug={workspace.slug} dataDir={dataDir} isSample={workspace.slug === demoWorkspace.slug} />
+      <DataSettings
+        slug={workspace.slug}
+        dataDir={dataDir}
+        isSample={workspace.slug === demoWorkspace.slug}
+        desktop={Boolean(process.env.HERMIONE_CONFIG_DIR)}
+        backups={await listBackups()}
+      />
     </section>
   );
 }

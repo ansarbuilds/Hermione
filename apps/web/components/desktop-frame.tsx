@@ -1,17 +1,88 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { exportToDownloads } from "@/app/desktop-actions";
+import { undoLast } from "@/app/w/[workspace]/settings/actions";
 import { Icon } from "./icons";
+import { toast } from "./toaster";
 
-/** The draggable title strip, plus back and forward buttons, in the desktop app only. */
+declare global {
+  interface Window {
+    hermione?: { run: (command: string) => void };
+  }
+}
+
+/**
+ * The draggable title strip, back and forward buttons, and the bridge the
+ * native menu calls into (window.hermione.run). Desktop app only.
+ */
 export function DesktopFrame() {
   const [desktop, setDesktop] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+
   useEffect(() => {
     if (navigator.userAgent.includes("Tauri")) {
       document.documentElement.classList.add("desktop");
       setDesktop(true);
     }
   }, []);
+
+  useEffect(() => {
+    const slug = /^\/w\/([^/]+)/.exec(pathname)?.[1] ?? null;
+    const go = (path: string) => router.push(slug ? `/w/${slug}${path ? `/${path}` : ""}` : "/app");
+    window.hermione = {
+      run(command) {
+        if (command.startsWith("go:")) return go(command.slice(3));
+        switch (command) {
+          case "settings":
+            return go("settings");
+          case "new-issue":
+            return go("issues/new");
+          case "new-page":
+            return go("pages/new");
+          case "new-project":
+            return router.push("/new");
+          case "palette":
+            return void window.dispatchEvent(new Event("hermione:palette"));
+          case "sidebar":
+            return void window.dispatchEvent(new Event("hermione:toggle-sidebar"));
+          case "shortcuts":
+            return void window.dispatchEvent(new Event("hermione:shortcuts"));
+          case "back":
+            return history.back();
+          case "forward":
+            return history.forward();
+          case "refresh":
+            return router.refresh();
+          case "app-undo":
+            if (slug) {
+              void undoLast(slug, "undo").then((result) => {
+                toast(result.ok ? "Undid the last change." : result.error);
+                router.refresh();
+              });
+            }
+            return;
+          case "export":
+            void exportToDownloads().then((result) => toast(result.ok ? { message: `Saved ${result.value} to Downloads.`, tone: "success" } : { message: result.error, tone: "error" }));
+            return;
+          case "updates":
+            void fetch("/api/update-check")
+              .then((response) => response.json())
+              .then((info: { available: boolean; current: string; latest: string | null; url: string | null; reason?: string }) => {
+                if (info.available && info.url) {
+                  toast({ message: `Hermione ${info.latest} is available (you have ${info.current}).`, duration: 12000, action: { label: "Get it", run: () => (location.href = info.url!) } });
+                } else {
+                  toast(info.reason ?? `You have the latest version (${info.current}).`);
+                }
+              })
+              .catch(() => toast({ message: "Couldn't check for updates. Are you online?", tone: "error" }));
+            return;
+        }
+      },
+    };
+  }, [pathname, router]);
 
   return (
     <div className="desktop-drag" data-tauri-drag-region>

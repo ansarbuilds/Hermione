@@ -2,8 +2,9 @@
 
 This is the inventory of workflows to rebuild. Status means:
 
-- **landed** — usable in the sample, or covered by a domain test
-- **schema** — the table exists, and there is no product behavior yet
+- **landed** — usable in the app, saved to the local workspace file
+- **partial** — usable, with the limits noted
+- **schema** — the Postgres table exists, and the app does not use it
 - **planned** — not built
 
 Jira and Confluence name the category. The Hermione column is our behavior.
@@ -12,62 +13,76 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 
 | Workflow | Hermione | Status |
 | --- | --- | --- |
-| Project with a key and a type | `HER`, software project | landed |
-| Issue types: epic, story, task, bug, subtask | Domain, schema, issue list | landed |
-| Summary, description, priority, points, labels, assignee, reporter | Sample issues | landed |
-| Parent hierarchy | Epic, story, subtask in the sample | landed |
-| Comments on an issue | Sample threads | landed |
-| Watchers | Reporter and assignee seeded | schema |
-| Attachments | | planned |
-| Work logs and time tracking | | planned |
-| Issue links: blocks, duplicates, relates | | planned |
+| Projects with a key and a type | Several projects, each with its own key; switcher in the sidebar; start a blank one at `/new` | landed |
+| Issue types: epic, story, task, bug, subtask | Type glyphs everywhere | landed |
+| Summary, description, priority, points, labels, assignee, reporter | Edited in place on the issue page | landed |
+| Parent hierarchy | Child issues as a checklist with progress; epics roll up on the roadmap | landed |
+| Comments | Add, edit, delete own; Markdown, @mentions, issue-key chips | landed |
+| Watchers | Watch and unwatch; reporter, assignee and commenters watch automatically | landed |
+| Attachments | Up to 15 MB each, stored beside the workspace; images preview | landed |
+| Work logs and time tracking | Log time, original estimate, remaining | landed |
+| Issue links: blocks, duplicates, relates | Kept on both issues | landed |
 | Votes | | planned |
-| Statuses and categories | To do, In progress, In review, Done | landed |
-| Named transitions | Five default transitions seeded | schema |
-| Transition conditions, validators, post-functions | | planned |
-| Screens per transition | | planned |
-| Kanban columns | One column per status | landed |
-| Drag a card, or move it with the status menu | Local to the browser tab | landed |
-| Saved column move | | planned |
-| WIP limits | `wip_limit` column, no enforcement | schema |
-| Swimlanes | | planned |
-| Quick filters | Type filter on the issue list | landed |
-| Backlog of issues with no sprint | Backlog page | landed |
-| Active sprint | Foundation, 17–28 Nov 2026 | landed |
-| Start and complete a sprint | | planned |
-| Story points | Field on the issue | landed |
-| Velocity and burndown | | planned |
-| Releases and fix versions | | planned |
-| Components | | planned |
+| Activity history | Every field change, comment, link, log and attachment | landed |
+| Statuses and categories | Add, rename, recategorise, reorder, remove in Settings | landed |
+| Named transitions, conditions, validators | Any status can move to any other | planned |
+| Kanban columns | One per status, collapsible | landed |
+| Move a card | Drag between and within columns, keyboard moves, status menu, undo | landed |
+| WIP limits | Set per column; the column turns red when over | landed |
+| Swimlanes | By assignee or epic | landed |
+| Quick filters | Board: people, type, label, only mine, search. Lists: text, type, status, priority, assignee, label | landed |
+| Saved filters | Named views on the issue list | landed |
+| Backlog | Ranked by dragging; bulk move into a sprint | landed |
+| Sprints | Plan, start, complete with carry-over; one active at a time | landed |
+| Story points | | landed |
+| Velocity and burndown | Charts with table views; burndown from status history | landed |
+| Sprint report | Committed, completed, carried over | landed |
+| Roadmap | Epics on a timeline; drag dates | landed |
+| Releases and fix versions | Progress per release, mark released | landed |
+| Components | Labels with colours cover this | partial |
+| Custom fields | Text, number, choice, date | landed |
+| Full-text search | Cmd-K over summaries, descriptions, comments and pages | landed |
 | Query language | | planned |
-| Full-text search | | planned |
-| Dashboards | | planned |
-| Project roles | owner, admin, member, guest, plus project admin, contributor, viewer | landed |
-| Permission check on writes | `can()` is tested and unused by the UI | landed |
-| Issue security levels | | planned |
-| Notifications | | planned |
+| Dashboards | Home: your work, sprint, due soon, activity, overview by status/type/priority/assignee | landed |
+| Notifications | Inbox for mentions, comments and assignments; desktop reminders for due work | landed |
+| Bulk edit | Status, assignee, priority, sprint, archive, delete | landed |
+| Import | Issues from CSV | landed |
+| Export | Everything as JSON, issues as CSV | landed |
+| Project roles | owner, admin, member, guest; project admin, contributor, viewer | landed |
+| Permission check on writes | Every server action checks `can()` for the acting person | landed |
+| Accounts and sign-in | One person on one machine | planned |
 | Automation rules | | planned |
-| Bulk edit | | planned |
-| Custom fields | | planned |
-| Workflow editor | | planned |
+| Workflow editor with transitions | Statuses only | partial |
 
 ## Handbook
 
 | Workflow | Hermione | Status |
 | --- | --- | --- |
-| Space | Handbook, key `HAND` | landed |
-| Page tree | Four sample pages | landed |
-| Read a markdown page | Page view | landed |
-| Create and edit a page | | planned |
-| Version history | Version 1 is seeded | schema |
-| Page comments | One comment on Workflow notes | landed |
-| Inline comments | | planned |
-| Templates | | planned |
+| Space and page tree | Drag to reorder or nest | landed |
+| Create and edit a page | Templates; Markdown editor with toolbar, / blocks, @mentions, side-by-side preview | landed |
+| Rich text | Markdown: headings, lists, to-dos, tables, quotes, code, images, links; not WYSIWYG | partial |
+| Version history | Every content change kept; compare any two; restore | landed |
+| Page comments | Page-level and on selected text | landed |
+| Templates | Meeting notes, decision record, retrospective, brief, how-to | landed |
+| Table of contents | For pages with three or more headings | landed |
+| Icons and covers | | landed |
+| Archive and delete | | landed |
+| Links between issues and pages | Issue keys in pages become live chips | landed |
 | Page restrictions | | planned |
 | Labels on pages | | planned |
-| Rich text and macros | Markdown subset first | planned |
 | Blogs | | planned |
-| Search inside pages | | planned |
-| Task lists inside a page | | planned |
 
-When a row moves from planned to landed, update this file in the same change.
+## Desktop
+
+| Capability | Hermione | Status |
+| --- | --- | --- |
+| Runs offline as a Mac app | Bundles its own Node; data in the app's folder or one you pick | landed |
+| Native menus and shortcuts | File, Edit, View, Window, Help | landed |
+| Quick capture | Shift-Cmd-Space from anywhere | landed |
+| Reminders | macOS notifications for work due today or late | landed |
+| Remembers window size and place | | landed |
+| Signed and notarized | Needs an Apple Developer ID; see `docs/desktop-release.md` | partial |
+| Updates | Checks GitHub releases; automatic install needs an update key | partial |
+| Windows | Builds in CI on `windows-latest` | partial |
+
+When a row changes, update this file in the same change.
