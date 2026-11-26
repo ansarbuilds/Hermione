@@ -18,7 +18,7 @@ use tauri_plugin_notification::NotificationExt;
 
 const PORTS: std::ops::Range<u16> = 47321..47340;
 const USER_AGENT: &str =
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.1.0 Tauri";
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.2.0 Tauri";
 
 struct ServerProcess(Mutex<Option<Child>>);
 struct ServerPort(Mutex<Option<u16>>);
