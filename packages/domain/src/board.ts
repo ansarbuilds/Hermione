@@ -14,7 +14,7 @@ export function boardColumns(workspace: Workspace): BoardColumn[] {
   const statuses = [...workspace.workflow.statuses].sort((a, b) => a.position - b.position);
   const sprintId = workspace.sprint?.id;
   const issues = sprintId
-    ? workspace.issues.filter((issue) => issue.sprintId === sprintId).sort((a, b) => a.rank - b.rank)
+    ? workspace.issues.filter((issue) => issue.sprintId === sprintId && !issue.archived).sort((a, b) => a.rank - b.rank)
     : [];
 
   return statuses.map((status) => ({
@@ -24,7 +24,15 @@ export function boardColumns(workspace: Workspace): BoardColumn[] {
 }
 
 export function backlogIssues(workspace: Workspace): Issue[] {
-  return workspace.issues.filter((issue) => issue.sprintId === null).sort((a, b) => a.rank - b.rank);
+  // Not archived, and not in a sprint that is still open (active or future).
+  const open = new Set(
+    [...(workspace.sprints ?? []), ...(workspace.sprint ? [workspace.sprint] : [])]
+      .filter((sprint) => sprint.state !== "closed")
+      .map((sprint) => sprint.id),
+  );
+  return workspace.issues
+    .filter((issue) => !issue.archived && (issue.sprintId === null || !open.has(issue.sprintId)))
+    .sort((a, b) => a.rank - b.rank);
 }
 
 export function buildPageTree(pages: Page[]): PageNode[] {

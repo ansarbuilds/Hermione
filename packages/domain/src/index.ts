@@ -5,3 +5,5 @@ export * from "./workflow";
 export * from "./board";
 export * from "./markdown";
 export * from "./fixtures";
+export * from "./normalize";
+export * from "./history";

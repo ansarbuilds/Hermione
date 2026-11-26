@@ -1,27 +1,44 @@
 import "server-only";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Issue, Page } from "@hermione/domain";
+import { demoWorkspace, normalizeWorkspace, type Issue, type Page, type Workspace } from "@hermione/domain";
 
-// Changes to the sample workspace, saved as JSON files on this machine.
-// Each saved issue or page is a full copy that replaces the sample item with the same id,
-// or is added if no sample item has that id.
+// Everything Hermione saves lives in one JSON file on this machine.
+//
+// Version 2 keeps each workspace whole. Version 1 kept only the issues and
+// pages that differed from the built-in sample; it is migrated on first read.
+
 export type PageVersion = { title: string; body: string; authorId: string; savedAt: string };
-type LocalWorkspace = {
+
+type StoreV2 = {
+  version: 2;
+  /** Goes up by one on every save; lets an open window notice someone else's change. */
+  revision: number;
+  workspaces: Record<string, Workspace>;
+  /** Earlier versions of each page, oldest first. */
+  pageVersions: Record<string, Record<string, PageVersion[]>>;
+  /** Slugs in sidebar order. */
+  order: string[];
+  /** Sample slugs the person removed, so they don't come back on the next read. */
+  removed: string[];
+  lastOpened: string | null;
+};
+
+type LegacyWorkspace = {
   issues?: Record<string, Issue>;
   pages?: Record<string, Page>;
-  // Earlier versions of each page, oldest first.
   pageVersions?: Record<string, PageVersion[]>;
 };
-type LocalStore = Record<string, LocalWorkspace>;
 
 // The desktop app sets HERMIONE_HOME to its own data folder. `pnpm dev` keeps using the repo.
-const dir = process.env.HERMIONE_HOME
+export const dataDir = process.env.HERMIONE_HOME
   ? path.resolve(process.env.HERMIONE_HOME)
   : path.join(process.cwd(), ".hermione");
-const storeFile = path.join(dir, "workspace.json");
-// Written by the first version of board saving: { [slug]: { [issueId]: statusId } }.
-const legacyMovesFile = path.join(dir, "board-moves.json");
+const storeFile = path.join(dataDir, "workspace.json");
+const legacyMovesFile = path.join(dataDir, "board-moves.json");
+const backupDir = path.join(dataDir, "backups");
+export const attachmentDir = path.join(dataDir, "attachments");
+const keepBackups = 14;
 
 async function readJson(file: string): Promise<unknown> {
   try {
@@ -34,65 +51,248 @@ async function readJson(file: string): Promise<unknown> {
   }
 }
 
-async function readStore(): Promise<LocalStore> {
-  const parsed = await readJson(storeFile);
-  return parsed && typeof parsed === "object" ? (parsed as LocalStore) : {};
+function emptyStore(): StoreV2 {
+  return { version: 2, revision: 0, workspaces: {}, pageVersions: {}, order: [], removed: [], lastOpened: null };
 }
 
-export type LocalChanges = {
-  issues: Record<string, Issue>;
-  pages: Record<string, Page>;
-  legacyMoves: Record<string, string>;
-};
+/** Turn a version 1 file (changes on top of the sample) into whole workspaces. */
+async function migrate(legacy: Record<string, LegacyWorkspace>): Promise<StoreV2> {
+  const store = emptyStore();
+  const moves = (await readJson(legacyMovesFile)) as Record<string, Record<string, string>> | null;
+  const slug = demoWorkspace.slug;
+  const saved = legacy[slug] ?? {};
+  const statusIds = new Set(demoWorkspace.workflow.statuses.map((status) => status.id));
+  const sampleIssueIds = new Set(demoWorkspace.issues.map((issue) => issue.id));
+  const samplePageIds = new Set(demoWorkspace.pages.map((page) => page.id));
+  const issues = [
+    ...demoWorkspace.issues.map((issue) => {
+      if (saved.issues?.[issue.id]) return saved.issues[issue.id]!;
+      const statusId = moves?.[slug]?.[issue.id];
+      return statusId && statusIds.has(statusId) ? { ...issue, statusId } : issue;
+    }),
+    ...Object.values(saved.issues ?? {}).filter((issue) => !sampleIssueIds.has(issue.id)),
+  ];
+  const pages = [
+    ...demoWorkspace.pages.map((page) => saved.pages?.[page.id] ?? page),
+    ...Object.values(saved.pages ?? {}).filter((page) => !samplePageIds.has(page.id)),
+  ];
+  if (saved.issues || saved.pages || moves?.[slug]) {
+    store.workspaces[slug] = normalizeWorkspace({ ...demoWorkspace, issues, pages });
+    store.order = [slug];
+  }
+  if (saved.pageVersions) store.pageVersions[slug] = saved.pageVersions;
+  return store;
+}
 
-export async function readLocalChanges(slug: string): Promise<LocalChanges> {
-  const [store, legacy] = await Promise.all([readStore(), readJson(legacyMovesFile)]);
-  const legacyMoves =
-    legacy && typeof legacy === "object" ? ((legacy as Record<string, Record<string, string>>)[slug] ?? {}) : {};
-  return { issues: store[slug]?.issues ?? {}, pages: store[slug]?.pages ?? {}, legacyMoves };
+async function readStore(): Promise<StoreV2> {
+  const parsed = (await readJson(storeFile)) as Record<string, unknown> | null;
+  if (!parsed || typeof parsed !== "object") return emptyStore();
+  if (parsed.version === 2) {
+    return { ...emptyStore(), ...(parsed as Partial<StoreV2>) } as StoreV2;
+  }
+  return migrate(parsed as Record<string, LegacyWorkspace>);
+}
+
+/** A workspace as stored, or the built-in sample when it was never changed. */
+function workspaceIn(store: StoreV2, slug: string): Workspace | null {
+  const saved = store.workspaces[slug];
+  if (saved) return normalizeWorkspace(saved);
+  if (slug === demoWorkspace.slug && !store.removed.includes(slug)) return normalizeWorkspace(demoWorkspace);
+  return null;
+}
+
+export async function readWorkspace(slug: string): Promise<Workspace | null> {
+  return workspaceIn(await readStore(), slug);
+}
+
+export async function readRevision(): Promise<number> {
+  return (await readStore()).revision;
+}
+
+export async function listWorkspaces(): Promise<{ slug: string; name: string; key: string }[]> {
+  const store = await readStore();
+  const slugs = [...store.order];
+  if (!store.removed.includes(demoWorkspace.slug) && !slugs.includes(demoWorkspace.slug)) slugs.unshift(demoWorkspace.slug);
+  for (const slug of Object.keys(store.workspaces)) if (!slugs.includes(slug)) slugs.push(slug);
+  return slugs
+    .map((slug) => workspaceIn(store, slug))
+    .filter((workspace): workspace is Workspace => Boolean(workspace))
+    .map((workspace) => ({ slug: workspace.slug, name: workspace.project.name, key: workspace.project.key }));
+}
+
+export async function lastOpenedWorkspace(): Promise<string | null> {
+  const store = await readStore();
+  const list = await listWorkspaces();
+  if (store.lastOpened && list.some((item) => item.slug === store.lastOpened)) return store.lastOpened;
+  return list[0]?.slug ?? null;
 }
 
 export async function readPageVersions(slug: string, pageId: string): Promise<PageVersion[]> {
-  return (await readStore())[slug]?.pageVersions?.[pageId] ?? [];
+  return (await readStore()).pageVersions[slug]?.[pageId] ?? [];
 }
 
-// Writes run one after another so two quick saves can't overwrite each other.
-let queue: Promise<void> = Promise.resolve();
+export async function exportStore(): Promise<StoreV2> {
+  const store = await readStore();
+  for (const item of await listWorkspaces()) {
+    if (!store.workspaces[item.slug]) store.workspaces[item.slug] = workspaceIn(store, item.slug)!;
+  }
+  return store;
+}
 
-function update(slug: string, change: (workspace: LocalWorkspace) => LocalWorkspace): Promise<void> {
+// ------------------------------------------------------------------ writes
+
+// Writes run one after another so two quick saves can't overwrite each other.
+let queue: Promise<unknown> = Promise.resolve();
+
+async function backupToday() {
+  try {
+    await stat(storeFile);
+  } catch {
+    return;
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  const target = path.join(backupDir, `workspace-${day}.json`);
+  try {
+    await stat(target);
+    return;
+  } catch {
+    // No backup yet today.
+  }
+  await mkdir(backupDir, { recursive: true });
+  await copyFile(storeFile, target);
+  const files = (await readdir(backupDir)).filter((name) => name.startsWith("workspace-")).sort();
+  for (const old of files.slice(0, Math.max(0, files.length - keepBackups))) {
+    await rm(path.join(backupDir, old), { force: true });
+  }
+}
+
+function write<T>(change: (store: StoreV2) => T): Promise<T> {
   const run = queue.then(async () => {
     const store = await readStore();
-    store[slug] = change(store[slug] ?? {});
-    await mkdir(dir, { recursive: true });
+    const result = change(store);
+    store.revision += 1;
+    await mkdir(dataDir, { recursive: true });
+    await backupToday();
     const temp = `${storeFile}.tmp`;
     await writeFile(temp, JSON.stringify(store, null, 2));
     await rename(temp, storeFile);
+    return result;
   });
   queue = run.catch(() => {});
   return run;
 }
 
-export function saveIssue(slug: string, issue: Issue): Promise<void> {
-  return update(slug, (workspace) => ({ ...workspace, issues: { ...workspace.issues, [issue.id]: issue } }));
+/**
+ * Change one workspace. `change` gets a normalized copy and returns the next
+ * version (or mutates and returns nothing). Resolves with what was saved.
+ */
+export function mutateWorkspace(slug: string, change: (workspace: Workspace) => Workspace | void): Promise<Workspace> {
+  return write((store) => {
+    const current = workspaceIn(store, slug);
+    if (!current) throw new Error(`Workspace ${slug} not found`);
+    const draft = structuredClone(current);
+    const next = normalizeWorkspace(change(draft) ?? draft);
+    store.workspaces[slug] = next;
+    if (!store.order.includes(slug)) store.order.push(slug);
+    return next;
+  });
 }
 
-// Saves a page. When `previous` is given, it is kept in the page's history.
-export function savePage(slug: string, page: Page, previous: Page | null): Promise<void> {
-  return update(slug, (workspace) => {
-    const versions = workspace.pageVersions ?? {};
-    const history = versions[page.id] ?? [];
-    return {
-      ...workspace,
-      pages: { ...workspace.pages, [page.id]: page },
-      pageVersions: previous
-        ? {
-            ...versions,
-            [page.id]: [
-              ...history,
-              { title: previous.title, body: previous.body, authorId: previous.authorId, savedAt: previous.updatedAt },
-            ],
-          }
-        : versions,
-    };
+export function saveIssue(slug: string, issue: Issue): Promise<Workspace> {
+  return mutateWorkspace(slug, (workspace) => {
+    const index = workspace.issues.findIndex((item) => item.id === issue.id);
+    if (index >= 0) workspace.issues[index] = issue;
+    else workspace.issues.push(issue);
   });
+}
+
+/** Saves a page. When `previous` is given, it is kept in the page's history. */
+export function savePage(slug: string, page: Page, previous: Page | null): Promise<Workspace> {
+  return write((store) => {
+    const current = workspaceIn(store, slug);
+    if (!current) throw new Error(`Workspace ${slug} not found`);
+    const index = current.pages.findIndex((item) => item.id === page.id);
+    if (index >= 0) current.pages[index] = page;
+    else current.pages.push(page);
+    store.workspaces[slug] = current;
+    if (!store.order.includes(slug)) store.order.push(slug);
+    if (previous) {
+      const versions = (store.pageVersions[slug] ??= {});
+      (versions[page.id] ??= []).push({
+        title: previous.title,
+        body: previous.body,
+        authorId: previous.authorId,
+        savedAt: previous.updatedAt,
+      });
+    }
+    return current;
+  });
+}
+
+export function createWorkspace(workspace: Workspace): Promise<void> {
+  return write((store) => {
+    if (workspaceIn(store, workspace.slug)) throw new Error("A workspace with that address already exists.");
+    store.workspaces[workspace.slug] = normalizeWorkspace(workspace);
+    store.order.push(workspace.slug);
+    store.removed = store.removed.filter((slug) => slug !== workspace.slug);
+    store.lastOpened = workspace.slug;
+  });
+}
+
+export function deleteWorkspace(slug: string): Promise<void> {
+  return write((store) => {
+    delete store.workspaces[slug];
+    delete store.pageVersions[slug];
+    store.order = store.order.filter((item) => item !== slug);
+    if (slug === demoWorkspace.slug && !store.removed.includes(slug)) store.removed.push(slug);
+    if (store.lastOpened === slug) store.lastOpened = null;
+  });
+}
+
+/** Put the built-in sample back the way it ships. */
+export function resetSample(): Promise<void> {
+  return write((store) => {
+    delete store.workspaces[demoWorkspace.slug];
+    delete store.pageVersions[demoWorkspace.slug];
+    store.removed = store.removed.filter((slug) => slug !== demoWorkspace.slug);
+    if (!store.order.includes(demoWorkspace.slug)) store.order.unshift(demoWorkspace.slug);
+  });
+}
+
+export function rememberOpened(slug: string): Promise<void> {
+  return write((store) => {
+    store.lastOpened = slug;
+  });
+}
+
+export function importStore(next: unknown): Promise<void> {
+  return write((store) => {
+    const parsed = next as Partial<StoreV2>;
+    if (parsed?.version !== 2 || typeof parsed.workspaces !== "object") throw new Error("That file isn't a Hermione export.");
+    store.workspaces = Object.fromEntries(
+      Object.entries(parsed.workspaces ?? {}).map(([slug, workspace]) => [slug, normalizeWorkspace(workspace)]),
+    );
+    store.pageVersions = parsed.pageVersions ?? {};
+    store.order = parsed.order ?? Object.keys(store.workspaces);
+    store.removed = parsed.removed ?? [];
+  });
+}
+
+export async function saveAttachmentFile(id: string, data: Uint8Array): Promise<void> {
+  await mkdir(attachmentDir, { recursive: true });
+  await writeFile(path.join(attachmentDir, id), data);
+}
+
+export async function readAttachmentFile(id: string): Promise<Buffer | null> {
+  if (!/^[a-zA-Z0-9-]+$/.test(id)) return null;
+  try {
+    return await readFile(path.join(attachmentDir, id));
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteAttachmentFile(id: string): Promise<void> {
+  if (!/^[a-zA-Z0-9-]+$/.test(id)) return;
+  await rm(path.join(attachmentDir, id), { force: true });
 }

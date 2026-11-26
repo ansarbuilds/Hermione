@@ -52,6 +52,8 @@ export interface Status {
   name: string;
   category: StatusCategory;
   position: number;
+  /** Most issues the column should hold before the board warns. */
+  wipLimit?: number | null;
 }
 
 export interface Workflow {
@@ -67,6 +69,17 @@ export interface Sprint {
   state: SprintState;
   startsOn: string;
   endsOn: string;
+  /** Set when the sprint is completed. */
+  completedAt?: string | null;
+  /** Points done and committed when it closed, kept for velocity. */
+  report?: SprintReport | null;
+}
+
+export interface SprintReport {
+  committedPoints: number;
+  completedPoints: number;
+  completedIssueIds: string[];
+  carriedIssueIds: string[];
 }
 
 export interface Comment {
@@ -74,6 +87,72 @@ export interface Comment {
   authorId: string;
   body: string;
   createdAt: string;
+  editedAt?: string | null;
+  /** For a comment on selected page text: the quoted text. */
+  anchor?: string | null;
+}
+
+export type LinkType = "blocks" | "is_blocked_by" | "relates" | "duplicates" | "is_duplicated_by";
+
+export interface IssueLink {
+  type: LinkType;
+  issueId: string;
+}
+
+export interface Worklog {
+  id: string;
+  authorId: string;
+  minutes: number;
+  note: string;
+  loggedAt: string;
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  size: number;
+  contentType: string;
+  addedAt: string;
+  authorId: string;
+}
+
+export interface Activity {
+  id: string;
+  actorId: string;
+  at: string;
+  /** "created", a field name, or an event like "comment" or "link". */
+  field: string;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface Release {
+  id: string;
+  name: string;
+  description: string;
+  releaseOn: string | null;
+  released: boolean;
+}
+
+export interface LabelMeta {
+  name: string;
+  color: string;
+}
+
+export type CustomFieldType = "text" | "number" | "select" | "date";
+
+export interface CustomField {
+  id: string;
+  name: string;
+  type: CustomFieldType;
+  options?: string[];
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  /** The issue list's query string, e.g. "status=todo&assignee=…". */
+  query: string;
 }
 
 export interface Issue {
@@ -96,6 +175,15 @@ export interface Issue {
   comments: Comment[];
   createdAt: string;
   updatedAt: string;
+  links?: IssueLink[];
+  worklogs?: Worklog[];
+  estimateMinutes?: number | null;
+  attachments?: Attachment[];
+  activity?: Activity[];
+  watcherIds?: string[];
+  releaseId?: string | null;
+  customFields?: Record<string, string | number | null>;
+  archived?: boolean;
 }
 
 export interface Space {
@@ -116,6 +204,10 @@ export interface Page {
   authorId: string;
   updatedAt: string;
   comments: Comment[];
+  /** An emoji shown beside the title. */
+  icon?: string | null;
+  /** A CSS gradient or colour name for the cover band. */
+  cover?: string | null;
 }
 
 export interface Workspace {
@@ -126,8 +218,16 @@ export interface Workspace {
   workflow: Workflow;
   users: User[];
   memberships: Membership[];
+  /** The active sprint, kept in step with `sprints`. */
   sprint: Sprint | null;
   issues: Issue[];
   space: Space;
   pages: Page[];
+  sprints?: Sprint[];
+  releases?: Release[];
+  labels?: LabelMeta[];
+  customFields?: CustomField[];
+  savedViews?: SavedView[];
+  /** When the inbox was last opened. */
+  inboxReadAt?: string | null;
 }

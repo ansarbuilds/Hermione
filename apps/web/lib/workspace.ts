@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { demoWorkspace, type Membership, type User, type Workspace } from "@hermione/domain";
-import { readLocalChanges } from "./local-store";
+import type { Membership, User, Workspace } from "@hermione/domain";
+import { readWorkspace } from "./local-store";
 
 export type WorkspaceSource = "local";
 
@@ -11,24 +11,8 @@ export type LoadedWorkspace = {
 };
 
 export const getWorkspace = cache(async (slug: string): Promise<LoadedWorkspace | null> => {
-  if (slug !== demoWorkspace.slug) return null;
-  const { issues: saved, pages: savedPages, legacyMoves } = await readLocalChanges(slug);
-  const statusIds = new Set(demoWorkspace.workflow.statuses.map((status) => status.id));
-  const sampleIds = new Set(demoWorkspace.issues.map((issue) => issue.id));
-  const issues = [
-    ...demoWorkspace.issues.map((issue) => {
-      if (saved[issue.id]) return saved[issue.id];
-      const statusId = legacyMoves[issue.id];
-      return statusId && statusIds.has(statusId) ? { ...issue, statusId } : issue;
-    }),
-    ...Object.values(saved).filter((issue) => !sampleIds.has(issue.id)),
-  ];
-  const samplePageIds = new Set(demoWorkspace.pages.map((page) => page.id));
-  const pages = [
-    ...demoWorkspace.pages.map((page) => savedPages[page.id] ?? page),
-    ...Object.values(savedPages).filter((page) => !samplePageIds.has(page.id)),
-  ];
-  return { workspace: { ...demoWorkspace, issues, pages }, source: "local" };
+  const workspace = await readWorkspace(slug);
+  return workspace ? { workspace, source: "local" } : null;
 });
 
 // One person uses the workspace. Changes are saved as that person.
