@@ -8,7 +8,11 @@ import { TauriStore } from "@hermione/core/tauri";
 
 function pickStore(): Store {
   if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) return new TauriStore();
-  if (typeof indexedDB !== "undefined") return new BrowserStore("hermione");
+  if (typeof indexedDB !== "undefined") {
+    // Ask the browser not to clear this data when space runs low. It may say no; nothing else changes.
+    void navigator.storage?.persist?.().catch(() => false);
+    return new BrowserStore("hermione");
+  }
   return new MemoryStore();
 }
 

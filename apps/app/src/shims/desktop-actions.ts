@@ -4,7 +4,7 @@ import type { IssueType } from "@hermione/domain";
 import { attempt } from "@/lib/attempt";
 import { backupFileName } from "@/lib/export";
 import { commit } from "../commit";
-import { exportStore, readWorkspace, refreshData, restoreBackupFile } from "../data";
+import { exportStore, importStore, readWorkspace, refreshData, restoreBackupFile } from "../data";
 import { saveFile } from "../files";
 
 // Stands in for apps/web/app/desktop-actions.ts, with the same exports.
@@ -35,6 +35,20 @@ export async function useDefaultDataFolder() {
 export async function restoreBackup(name: string) {
   return attempt(async () => {
     await restoreBackupFile(name);
+    await refreshData();
+  });
+}
+
+/** Replace everything with an "Everything (JSON)" export. The data as it was is kept as a backup first. */
+export async function importEverything(text: string) {
+  return attempt(async () => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error("That file isn't a Hermione export.");
+    }
+    await importStore(parsed);
     await refreshData();
   });
 }

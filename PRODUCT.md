@@ -20,7 +20,7 @@ The workflows are the familiar ones. The code is original, Apache-2.0, and not a
 
 ## Operating Context
 
-The person runs `pnpm dev` or the desktop app and works in one local workspace. Issues, board moves, and pages save to a file on the machine (`apps/web/.hermione/workspace.json` in the browser; the desktop app uses its own folder). Deleting that file resets the sample. Postgres schema exists in the repo and is not what the app uses today.
+The person runs the desktop app (or `pnpm dev`, the same interface in a browser tab) and works in one local workspace. Issues, board moves, and pages save to a file in the app's data folder (the browser version keeps them in the browser). **Settings → Your data → Reset the sample** starts over. Postgres schema exists in the repo and is not what the app uses today.
 
 ## Capabilities and Constraints
 

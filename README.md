@@ -14,7 +14,7 @@ The GitHub repository is private while this foundation is in progress: https://g
 ## Install
 
 - **Mac app:** download the `.dmg` from [Releases](https://github.com/ansarbuilds/Hermione/releases), drag Hermione into Applications, and right-click → **Open** the first time. Full steps: [docs/install.md](docs/install.md).
-- **From source:** `pnpm install && pnpm dev`, then open http://localhost:3000.
+- **From source:** `pnpm install && pnpm dev`, then open http://localhost:5173.
 
 New here? Read the [user guide](docs/user-guide.md).
 
@@ -41,7 +41,7 @@ New here? Read the [user guide](docs/user-guide.md).
   <img src="docs/screenshots/page-dark.jpg" alt="A handbook page" width="49%">
 </p>
 
-Delete the workspace file to reset, or use **Settings → Your data → Reset the sample**. In the browser that file is `apps/web/.hermione/workspace.json`; the desktop app uses its own folder, or one you choose.
+Reset with **Settings → Your data → Reset the sample**. The desktop app keeps your data in its own folder, or one you choose; the browser version keeps it in that browser.
 
 ## Run it
 
@@ -50,7 +50,16 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:5173. This is the desktop app's interface in a browser
+tab, with your data kept in that browser (IndexedDB) and changes to the code
+showing as you save. It's for development and demos; use **Settings → Your
+data → Export** to keep a copy, and **Restore from an export** to move it into
+the desktop app.
+
+The Next.js version (`apps/web`, which keeps its data in `apps/web/.hermione`)
+still runs with `pnpm dev:web` on http://localhost:3000, while the move to the
+single-page app finishes. To bring its data over, export **Everything (JSON)**
+there and restore it in the new version.
 
 ## Desktop app
 
@@ -66,7 +75,7 @@ A packaged app (`.app` and `.dmg` on a Mac, an installer when the same command i
 pnpm desktop:build
 ```
 
-The desktop window keeps your changes in the app's own folder (`~/Library/Application Support/com.ansarbuilds.hermione` on a Mac). `pnpm dev` still uses `apps/web/.hermione`.
+The desktop window keeps your changes in the app's own folder (`~/Library/Application Support/com.ansarbuilds.hermione` on a Mac).
 
 ## Map
 
@@ -94,7 +103,7 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 pnpm test        # domain rules and web helpers
 pnpm typecheck
 pnpm e2e         # browser tests and an accessibility scan of the desktop app's pages; uses your installed Chrome
-pnpm e2e:web     # the same tests on the Next.js version (stop pnpm dev first)
+pnpm e2e:web     # the same tests on the Next.js version (stop pnpm dev:web first)
 pnpm smoke       # starts a built desktop app on a copy of old data (see docs/desktop-release.md)
 pnpm screenshots # refreshes the images in docs/screenshots
 ```

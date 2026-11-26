@@ -53,7 +53,7 @@ of the sidebar.
 | Running as | Folder |
 | --- | --- |
 | Mac app | `~/Library/Application Support/com.ansarbuilds.hermione/` (or a folder you chose) |
-| From source | `apps/web/.hermione/` in the repository |
+| From source (`pnpm dev`) | the browser you open it in (IndexedDB); `pnpm dev:web` uses `apps/web/.hermione/` |
 
 Inside it:
 
@@ -95,8 +95,11 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://localhost:3000>. The first visit asks who you are, then opens your
-workspace.
+Open <http://localhost:5173>. The first visit asks who you are, then opens your
+workspace. This browser version keeps its data in the browser (IndexedDB), so
+export a copy from **Settings → Your data** now and then; **Restore from an
+export** there brings it into the desktop app. The older Next.js version runs
+with `pnpm dev:web` on <http://localhost:3000>.
 
 Useful commands:
 
@@ -104,8 +107,9 @@ Useful commands:
 pnpm test         # unit tests
 pnpm typecheck
 pnpm e2e          # browser tests + accessibility scan of the desktop app's pages (uses your installed Chrome)
-pnpm e2e:web      # the same tests on the Next.js version (stop pnpm dev first)
-pnpm build        # production build of the web app
+pnpm e2e:web      # the same tests on the Next.js version (stop pnpm dev:web first)
+pnpm build        # static build of the app (apps/app/dist), the same files the desktop app ships
+pnpm build:web    # production build of the Next.js version
 ```
 
 ## Build the Mac app yourself
@@ -166,5 +170,6 @@ switch back to the window to refresh immediately.
 **The assistant says it can't reach my model.** Check the server is running
 (`curl http://127.0.0.1:8080/v1/models`) and the address in Settings matches.
 
-**`pnpm dev` says the port is in use.** Something else is on 3000; stop it or run
-`pnpm --filter @hermione/web exec next dev --port 3001`.
+**`pnpm dev` says the port is in use.** Something else is on 5173 (perhaps
+`pnpm desktop`, which uses the same server); stop it or run
+`pnpm --filter @hermione/app exec vite --port 5174`.

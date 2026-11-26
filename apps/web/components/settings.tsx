@@ -18,7 +18,7 @@ import {
   updateProject,
 } from "@/app/w/[workspace]/settings/actions";
 import { ExportLink } from "./file-links";
-import { moveDataFolder, restoreBackup, useDefaultDataFolder } from "@/app/desktop-actions";
+import { importEverything, moveDataFolder, restoreBackup, useDefaultDataFolder } from "@/app/desktop-actions";
 import { saveYou } from "@/app/profile-actions";
 import { Avatar } from "./avatar";
 import { Icon } from "./icons";
@@ -265,16 +265,36 @@ export function DataSettings({
   const [folder, setFolder] = useState(dataDir);
   const [restoring, setRestoring] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const everythingFile = useRef<HTMLInputElement>(null);
+  /** A chosen "Everything (JSON)" export, waiting for the person to confirm. */
+  const [incoming, setIncoming] = useState<{ name: string; text: string } | null>(null);
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   return (
-    <Section id="data" title="Your data" description="Everything is saved in one file on this machine, with a daily backup kept for two weeks.">
+    <Section
+      id="data"
+      title="Your data"
+      description={
+        dataDir
+          ? "Everything is saved in one file on this machine, with a daily backup kept for two weeks."
+          : "Everything is saved in this browser, for this address only, with a daily backup kept for two weeks."
+      }
+    >
       <div className="data-grid">
-        <div className="data-card">
-          <Icon name="hard-drive" size={18} />
-          <strong>Saved in</strong>
-          <code className="path">{dataDir}</code>
-          <span className="muted">workspace.json, plus backups/ and attachments/</span>
-        </div>
+        {dataDir ? (
+          <div className="data-card">
+            <Icon name="hard-drive" size={18} />
+            <strong>Saved in</strong>
+            <code className="path">{dataDir}</code>
+            <span className="muted">workspace.json, plus backups/ and attachments/</span>
+          </div>
+        ) : (
+          // The browser version (apps/app in a tab) keeps its data in IndexedDB.
+          <div className="data-card">
+            <Icon name="hard-drive" size={18} />
+            <strong>Saved in this browser</strong>
+            <span className="muted">Clearing this site&apos;s data in the browser deletes it. Export a copy to keep it safe or move it to the desktop app.</span>
+          </div>
+        )}
         <div className="data-card">
           <Icon name="arrow-right" size={18} style={{ transform: "rotate(90deg)" }} />
           <strong>Export</strong>
@@ -308,6 +328,45 @@ export function DataSettings({
             }}
           />
           <label htmlFor="csv-import" className="button button-sm button-ghost">{pending ? "Importing…" : "Choose a CSV file"}</label>
+        </div>
+        <div className="data-card">
+          <Icon name="history" size={18} />
+          <strong>Restore from an export</strong>
+          <span className="muted">Replaces every project with an &ldquo;Everything (JSON)&rdquo; file, say from another Mac or the browser version.</span>
+          <input
+            ref={everythingFile}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            id="everything-import"
+            onChange={async (event) => {
+              const chosen = event.target.files?.[0];
+              if (chosen) setIncoming({ name: chosen.name, text: await chosen.text() });
+              if (everythingFile.current) everythingFile.current.value = "";
+            }}
+          />
+          {incoming ? (
+            <span className="confirm">
+              Replace everything with {incoming.name}? What you have now is kept as a backup first.
+              <button
+                type="button"
+                className="button button-sm button-danger"
+                onClick={async () => {
+                  const ok = await run(() => importEverything(incoming.text));
+                  if (ok) {
+                    setIncoming(null);
+                    // Projects may have new addresses: start again from the one last opened.
+                    window.location.assign("/app");
+                  }
+                }}
+              >
+                Replace
+              </button>
+              <button type="button" className="button button-sm button-ghost" onClick={() => setIncoming(null)}>Cancel</button>
+            </span>
+          ) : (
+            <label htmlFor="everything-import" className="button button-sm button-ghost">Choose a JSON file</label>
+          )}
         </div>
       </div>
       {desktop ? (

@@ -8,7 +8,7 @@ import { attempt } from "@/lib/attempt";
 import { issueTypes } from "@hermione/core";
 import type { IssueType } from "@hermione/domain";
 import { commit } from "@/lib/commit";
-import { copyDataTo, dataDir, exportStore, readWorkspace, restoreBackupFile } from "@/lib/local-store";
+import { copyDataTo, dataDir, exportStore, importStore, readWorkspace, restoreBackupFile } from "@/lib/local-store";
 import { currentMember } from "@/lib/workspace";
 
 /** Write a full backup into ~/Downloads (the desktop window can't download files). */
@@ -57,6 +57,20 @@ export async function useDefaultDataFolder() {
 export async function restoreBackup(name: string) {
   return attempt(async () => {
     await restoreBackupFile(name);
+    revalidatePath("/", "layout");
+  });
+}
+
+/** Replace everything with an "Everything (JSON)" export. The data as it was is kept as a backup first. */
+export async function importEverything(text: string) {
+  return attempt(async () => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error("That file isn't a Hermione export.");
+    }
+    await importStore(parsed);
     revalidatePath("/", "layout");
   });
 }

@@ -442,9 +442,21 @@ export function createLibrary(store: Store) {
     });
   }
 
-  function importStore(next: unknown): Promise<void> {
+  /**
+   * Replace every workspace with an export's. The data as it was is kept as a
+   * backup first, and undo history is cleared (its steps belong to the old data).
+   */
+  async function importStore(next: unknown): Promise<void> {
+    if (!next || typeof next !== "object") throw new Error("That file isn't a Hermione export.");
+    upgrade(next as Record<string, unknown>);
+    const run = queue.then(async () => {
+      const current = await store.read(storeDoc);
+      if (current !== null) await store.write(`backups/before-import-${Date.now()}`, current);
+      await store.remove(undoDoc);
+    });
+    queue = run.catch(() => {});
+    await run;
     return write((store) => {
-      if (!next || typeof next !== "object") throw new Error("That file isn't a Hermione export.");
       const parsed = upgrade(next as Record<string, unknown>);
       store.workspaces = Object.fromEntries(Object.entries(parsed.workspaces).map(([slug, record]) => [slug, toRecord(fromRecord(record))]));
       store.pageVersions = parsed.pageVersions ?? {};
@@ -489,6 +501,8 @@ export function createLibrary(store: Store) {
       if (current !== null) await store.write(`backups/before-restore-${Date.now()}`, current);
       fileVersion = 3;
       await store.write(storeDoc, JSON.stringify(data, null, 2));
+      // Undo steps belong to the data before the restore.
+      await store.remove(undoDoc);
     });
     queue = run.catch(() => {});
     return run;

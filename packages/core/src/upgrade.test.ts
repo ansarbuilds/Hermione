@@ -47,7 +47,9 @@ const page1 = sample.pages[0]!.id;
 const sideAttachment = "0190b000-0000-4000-8000-000000000001";
 
 /** What each folder holds, checked through the current library. */
-const expectations: Record<string, (library: ReturnType<typeof createLibrary>) => Promise<void>> = {
+/** `undo: false` after a restore or an import, which clear undo history. */
+type Options = { undo?: boolean };
+const expectations: Record<string, (library: ReturnType<typeof createLibrary>, options?: Options) => Promise<void>> = {
   "v0-board-moves": async (library) => {
     const workspace = (await library.readWorkspace("hermione"))!;
     assert.equal(workspace.issues.find((issue) => issue.id === issue3)!.statusId, done);
@@ -65,7 +67,7 @@ const expectations: Record<string, (library: ReturnType<typeof createLibrary>) =
 for (const label of ["v2-first", "v2-undo", "v2-0.2.0", "v2-last", "v3"]) {
   // v3 is v2-last after one save by the current code.
   const step = label === "v2-0.2.0" ? "v0.2.0" : label === "v3" ? "v2-last" : label;
-  expectations[label] = async (library) => {
+  expectations[label] = async (library, { undo = true } = {}) => {
     const workspace = (await library.readWorkspace("hermione"))!;
     assert.equal(workspace.issues.find((issue) => issue.id === issue2)!.summary, `Model an issue (edited in ${step})`);
     assert.ok(workspace.issues.some((issue) => issue.summary === `An issue created in ${step}`));
@@ -82,7 +84,7 @@ for (const label of ["v2-first", "v2-undo", "v2-0.2.0", "v2-last", "v3"]) {
     assert.equal(new TextDecoder().decode((await library.readAttachmentFile(sideAttachment))!), "hello");
     assert.equal((await library.listBackups()).length, 1);
 
-    if (label !== "v2-first") {
+    if (label !== "v2-first" && undo) {
       // The last change was undone, so there is one step to redo.
       const depth = await library.undoDepthFor("hermione");
       assert.ok(depth.undo >= 3 && depth.redo === 1, JSON.stringify(depth));
@@ -155,14 +157,22 @@ for (const label of labels) {
       await library.restoreBackupFile(backup!.name);
       assert.equal(JSON.parse((await store.read("workspace"))!).version, 3);
       assert.ok((await store.list("backups/before-restore-")).length === 1);
+      assert.equal(await store.read("undo"), null, "a restore clears undo history");
 
       // An old file used as an export: importing it into the same machine gives the same data back.
       // (An import replaces workspaces; profile, assistant and licence stay as they are.)
       const target = await load(label);
       const exported = JSON.parse((await target.read("workspace"))!);
       const other = createLibrary(target);
+      const before = await target.read("workspace");
       await other.importStore(exported);
-      await expectations[label]!(other);
+      await expectations[label]!(other, { undo: false });
+      const kept = await target.list("backups/before-import-");
+      assert.equal(kept.length, 1);
+      assert.equal(await target.read(kept[0]!), before, "the data before the import is kept");
+      assert.equal(await target.read("undo"), null, "an import clears undo history");
+      await assert.rejects(other.importStore({ version: 9 }), /isn't a Hermione export/);
+      assert.equal((await target.list("backups/before-import-")).length, 1, "a refused file changes nothing");
     });
   }
 }

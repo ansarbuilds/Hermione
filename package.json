@@ -8,8 +8,10 @@
     "node": ">=20.9.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @hermione/web dev",
-    "build": "pnpm --filter @hermione/web build",
+    "dev": "pnpm --filter @hermione/app dev",
+    "dev:web": "pnpm --filter @hermione/web dev",
+    "build": "pnpm --filter @hermione/app build",
+    "build:web": "pnpm --filter @hermione/web build",
     "desktop": "pnpm --filter @hermione/desktop dev",
     "desktop:build": "pnpm --filter @hermione/desktop build",
     "typecheck": "pnpm -r --if-present typecheck",
@@ -22,8 +24,6 @@
     "e2e": "pnpm --filter @hermione/app e2e",
     "screenshots": "pnpm --filter @hermione/web screenshots",
     "ai:schema": "pnpm --filter @hermione/web ai:schema",
-    "app": "pnpm --filter @hermione/app dev",
-    "app:build": "pnpm --filter @hermione/app build",
     "e2e:web": "pnpm --filter @hermione/web e2e",
     "smoke": "pnpm --filter @hermione/desktop smoke"
   }
