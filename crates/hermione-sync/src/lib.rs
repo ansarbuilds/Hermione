@@ -16,6 +16,8 @@
 
 pub mod envelope;
 pub mod exchange;
+pub mod keys;
+pub mod pairing;
 mod reconcile;
 mod schema;
 

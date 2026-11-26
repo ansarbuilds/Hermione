@@ -189,6 +189,30 @@ an X25519 key for receiving the vault key, and the vault keys of every epoch.
 - **Lost everything:** no devices and no phrase means no data. The app says
   this at setup, plainly, like Obsidian and Anytype do.
 
+**Built (E5):** `crates/hermione-sync/src/keys.rs` and `pairing.rs`, the
+relay's side in `crates/hermione-relay/src/keys.rs`, and the Keychain in
+`apps/desktop/src-tauri/src/keychain.rs`. Details settled while building:
+
+- Each device signs its X25519 box key with its Ed25519 key, and a key box is
+  sealed only for a signed box key, so nobody can slip in their own key under
+  a device's name. Key boxes use a fresh X25519 key each time and
+  XChaCha20-Poly1305; each holds every epoch's key.
+- The phrase derives three things (HKDF): the key that seals its copy, a
+  lookup the relay files the copy under, and an Ed25519 access key. To
+  recover, a new device signs a one-time challenge with the access key, which
+  also names the new device, and the relay adds it. The phrase and its sealing
+  key never leave the device.
+- The relay's pairing mailbox is addressed by an id derived from the invite's
+  secret, so the relay never sees the secret. A paired device opens it; the
+  new device leaves its hello without an account; only a device of that vault
+  can leave the welcome; each is written once, and the mailbox closes after
+  six minutes.
+- The welcome is signed by the device that sends it, and the new device checks
+  that device is in the vault's list once it signs in.
+- The six-digit code comes from the invite's secret and the new device's keys,
+  so a second device answering the same QR code shows a different code.
+- On a Mac the keys are in the login keychain, which stays on that Mac.
+
 ### 5. The relay
 
 A small Rust HTTP service (axum) with SQLite for logs and the filesystem (or

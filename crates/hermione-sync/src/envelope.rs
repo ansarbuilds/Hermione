@@ -137,6 +137,11 @@ impl Keyring {
         self.keys.insert(key.epoch, key);
     }
 
+    /// Every key, oldest epoch first.
+    pub fn all(&self) -> impl Iterator<Item = &VaultKey> {
+        self.keys.values()
+    }
+
     /// The newest key: the one new envelopes are sealed with.
     pub fn current(&self) -> Option<&VaultKey> {
         self.keys.values().next_back()

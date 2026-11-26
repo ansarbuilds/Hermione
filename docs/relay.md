@@ -81,7 +81,7 @@ keep their own copies, and can upload again to a new relay.
 | Request | Does |
 | --- | --- |
 | `GET /health` | `ok` |
-| `POST /v1/vaults` | create a vault: `{vault, device, signature}`, signed over `hermione-relay/v1/create` + vault + device |
+| `POST /v1/vaults` | create a vault: `{vault, device, signature}`, signed over `hermione-relay/v1/create` + vault + device, and optionally the device's `boxKey` and `boxSignature` |
 | `POST /v1/vaults/{vault}/challenge` | `{device}` → a challenge, good for a minute and once |
 | `POST /v1/vaults/{vault}/session` | `{device, challenge, signature}`, signed over `hermione-relay/v1/session` + vault + device + challenge → `{token}` |
 | `POST /v1/vaults/{vault}/docs/{doc}` | upload envelopes (each a 4-byte length, then its bytes) → `{stored, cursor}` |
@@ -91,6 +91,12 @@ keep their own copies, and can upload again to a new relay.
 | `DELETE /v1/vaults/{vault}/devices/{device}` | remove a device |
 | `DELETE /v1/vaults/{vault}` | delete the vault and everything stored for it |
 | WebSocket `/v1/vaults/{vault}/watch?token=…` | `{"cursor": n}` on connecting and whenever something new arrives |
+| `GET`/`PUT /v1/vaults/{vault}/devices/{device}/keys` | a device's sealed vault keys: any paired device may leave them, only that device may take them |
+| `PUT /v1/vaults/{vault}/recovery` | the keys sealed for the recovery phrase: `{lookup, access, box}` |
+| `POST /v1/recovery/{lookup}/challenge` | a one-time challenge for a phrase's access key |
+| `POST /v1/recovery/{lookup}/open` | `{challenge, signature, device, boxKey, boxSignature}`, signed by the access key over `hermione-relay/v1/recovery` + lookup + challenge + device → `{vault, box}`, and the device joins the vault |
+| `POST /v1/vaults/{vault}/pairing` | `{mailbox}`: open a pairing mailbox for six minutes |
+| `GET`/`PUT /v1/pairing/{mailbox}/hello` and `…/welcome` | the new device's sealed hello (no sign-in needed) and the paired device's sealed welcome (signed in); each written once, `204` until it comes |
 
 Ids are hex. Every request after sign-in sends `Authorization: Bearer <token>`.
 Errors are `{"error": "..."}`; a numbering conflict also says which number

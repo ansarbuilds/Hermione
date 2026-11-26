@@ -9,6 +9,8 @@
 //! Devices sign in by signing a one-time challenge with their device key and
 //! get a token for an hour. A revoked device's token stops working at once.
 
+mod keys;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -19,10 +21,11 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{DefaultBodyLimit, Path as UrlPath, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use ed25519_dalek::{Signature, VerifyingKey};
 use hermione_sync::envelope::{self, DeviceId, Devices, VaultId};
+use hermione_sync::keys::SignedBoxKey;
 use rand_core::{OsRng, RngCore};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
@@ -33,8 +36,17 @@ use tokio::sync::broadcast;
 pub const CREATE_CONTEXT: &[u8] = b"hermione-relay/v1/create";
 /// What a device signs to sign in: this, the vault id, its id, then the challenge.
 pub const SESSION_CONTEXT: &[u8] = b"hermione-relay/v1/session";
+/// What the recovery phrase's access key signs: this, the lookup, the
+/// challenge, then the id of the device joining with it.
+pub const RECOVERY_CONTEXT: &[u8] = b"hermione-relay/v1/recovery";
+/// A pairing mailbox stays open this long: the invite's five minutes and a margin.
+pub(crate) const MAILBOX_LIFE: Duration =
+    Duration::from_secs(hermione_sync::pairing::INVITE_LIFE + 60);
+pub(crate) const MAX_MAILBOXES: usize = 10_000;
+/// Hellos and welcomes are small; key boxes hold a few keys.
+pub(crate) const MAX_SMALL: usize = 16 << 10;
 
-const CHALLENGE_LIFE: Duration = Duration::from_secs(60);
+pub(crate) const CHALLENGE_LIFE: Duration = Duration::from_secs(60);
 const SESSION_LIFE: Duration = Duration::from_secs(3600);
 /// Envelopes per upload and per download page.
 pub const MAX_BATCH: usize = 1000;
@@ -66,10 +78,21 @@ struct Pending {
     until: Instant,
 }
 
+/// Where a new device and a paired one swap their sealed hello and welcome.
+/// A recovery challenge: which phrase lookup it's for, and until when.
+pub(crate) type RecoveryChallenge = ([u8; 16], Instant);
+
+pub(crate) struct Mailbox {
+    pub(crate) vault: VaultId,
+    pub(crate) until: Instant,
+    pub(crate) hello: Option<Vec<u8>>,
+    welcome: Option<Vec<u8>>,
+}
+
 #[derive(Clone)]
-struct Session {
+pub(crate) struct Session {
     vault: VaultId,
-    device: DeviceId,
+    pub(crate) device: DeviceId,
     until: Instant,
 }
 
@@ -80,6 +103,9 @@ pub struct Relay {
     sessions: Mutex<HashMap<String, Session>>,
     /// "Something new" pings per vault, carrying the vault's latest cursor.
     watchers: Mutex<HashMap<VaultId, broadcast::Sender<u64>>>,
+    pub(crate) mailboxes: Mutex<HashMap<[u8; 16], Mailbox>>,
+    /// One-time challenges for a recovery phrase, by challenge: its lookup.
+    pub(crate) recovery_challenges: Mutex<HashMap<[u8; 32], RecoveryChallenge>>,
 }
 
 const SCHEMA: &str = "
@@ -96,7 +122,23 @@ CREATE TABLE IF NOT EXISTS devices (
   added_at INTEGER NOT NULL,
   revoked_at INTEGER,
   last_seen INTEGER,
+  box_key BLOB,
+  box_signature BLOB,
   PRIMARY KEY (vault, id)
+);
+CREATE TABLE IF NOT EXISTS key_boxes (
+  vault BLOB NOT NULL,
+  device BLOB NOT NULL,
+  body BLOB NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (vault, device)
+);
+CREATE TABLE IF NOT EXISTS recovery (
+  lookup BLOB PRIMARY KEY,
+  vault BLOB NOT NULL UNIQUE,
+  access BLOB NOT NULL,
+  body BLOB NOT NULL,
+  at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS envelopes (
   vault BLOB NOT NULL,
@@ -126,10 +168,12 @@ impl Relay {
             challenges: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             watchers: Mutex::new(HashMap::new()),
+            mailboxes: Mutex::new(HashMap::new()),
+            recovery_challenges: Mutex::new(HashMap::new()),
         }))
     }
 
-    fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
+    pub(crate) fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.db
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -146,7 +190,7 @@ impl Relay {
             .clone()
     }
 
-    fn active_devices(&self, vault: &VaultId) -> Result<Devices, Fail> {
+    pub(crate) fn active_devices(&self, vault: &VaultId) -> Result<Devices, Fail> {
         let db = self.db();
         let mut query = db
             .prepare("SELECT id FROM devices WHERE vault = ?1 AND revoked_at IS NULL")
@@ -164,7 +208,7 @@ impl Relay {
     }
 
     /// The session behind a token, if it's for this vault, unexpired, and its device still paired.
-    fn session(&self, token: Option<&str>, vault: &VaultId) -> Result<Session, Fail> {
+    pub(crate) fn session(&self, token: Option<&str>, vault: &VaultId) -> Result<Session, Fail> {
         let refused = || Fail::new(StatusCode::UNAUTHORIZED, "Sign in again.");
         let token = token.ok_or_else(refused)?;
         let session = {
@@ -206,11 +250,11 @@ impl Relay {
 pub struct Fail(StatusCode, Value);
 
 impl Fail {
-    fn new(status: StatusCode, message: &str) -> Fail {
+    pub(crate) fn new(status: StatusCode, message: &str) -> Fail {
         Fail(status, json!({ "error": message }))
     }
 
-    fn db(error: rusqlite::Error) -> Fail {
+    pub(crate) fn db(error: rusqlite::Error) -> Fail {
         eprintln!("relay: storage error: {error}");
         Fail::new(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -225,7 +269,7 @@ impl IntoResponse for Fail {
     }
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs() as i64)
@@ -235,7 +279,7 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn unhex<const N: usize>(text: &str, what: &str) -> Result<[u8; N], Fail> {
+pub(crate) fn unhex<const N: usize>(text: &str, what: &str) -> Result<[u8; N], Fail> {
     let bad = || {
         Fail::new(
             StatusCode::BAD_REQUEST,
@@ -252,7 +296,7 @@ fn unhex<const N: usize>(text: &str, what: &str) -> Result<[u8; N], Fail> {
     Ok(out)
 }
 
-fn signed_by(device: &DeviceId, message: &[&[u8]], signature: &str) -> Result<(), Fail> {
+pub(crate) fn signed_by(device: &DeviceId, message: &[&[u8]], signature: &str) -> Result<(), Fail> {
     let refused = || {
         Fail::new(
             StatusCode::UNAUTHORIZED,
@@ -265,7 +309,7 @@ fn signed_by(device: &DeviceId, message: &[&[u8]], signature: &str) -> Result<()
         .map_err(|_| refused())
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::AUTHORIZATION)?
         .to_str()
@@ -273,13 +317,93 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
         .strip_prefix("Bearer ")
 }
 
-type Shared = State<Arc<Relay>>;
+pub(crate) type Shared = State<Arc<Relay>>;
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CreateVault {
     vault: String,
     device: String,
     signature: String,
+    #[serde(default)]
+    box_key: Option<String>,
+    #[serde(default)]
+    box_signature: Option<String>,
+}
+
+/// A device's box key and its signature, checked, if the request carried them.
+pub(crate) fn box_key(
+    device: &DeviceId,
+    key: &Option<String>,
+    signature: &Option<String>,
+) -> Result<Option<SignedBoxKey>, Fail> {
+    match (key, signature) {
+        (None, None) => Ok(None),
+        (Some(key), Some(signature)) => {
+            let signed = SignedBoxKey {
+                device: *device,
+                box_key: unhex(key, "box key")?,
+                signature: unhex(signature, "box key signature")?,
+            };
+            signed.verify().map_err(|_| {
+                Fail::new(
+                    StatusCode::BAD_REQUEST,
+                    "The box key isn't signed by its device.",
+                )
+            })?;
+            Ok(Some(signed))
+        }
+        _ => Err(Fail::new(
+            StatusCode::BAD_REQUEST,
+            "Send the box key and its signature together.",
+        )),
+    }
+}
+
+/// Add a device to a vault, or fill in its box key. A removed device can't come back.
+pub(crate) fn insert_device(
+    db: &Connection,
+    vault: &VaultId,
+    device: &DeviceId,
+    boxed: Option<&SignedBoxKey>,
+) -> Result<StatusCode, Fail> {
+    VerifyingKey::from_bytes(device)
+        .map_err(|_| Fail::new(StatusCode::BAD_REQUEST, "That isn't a device key."))?;
+    let revoked: Option<Option<i64>> = db
+        .query_row(
+            "SELECT revoked_at FROM devices WHERE vault = ?1 AND id = ?2",
+            params![&vault[..], &device[..]],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(Fail::db)?;
+    let (key, signature) = boxed.map_or((None, None), |boxed| {
+        (Some(boxed.box_key.to_vec()), Some(boxed.signature.to_vec()))
+    });
+    match revoked {
+        Some(Some(_)) => Err(Fail::new(
+            StatusCode::CONFLICT,
+            "That device was removed; pair it again with a new device key.",
+        )),
+        Some(None) => {
+            if key.is_some() {
+                db.execute(
+                    "UPDATE devices SET box_key = ?3, box_signature = ?4 WHERE vault = ?1 AND id = ?2",
+                    params![&vault[..], &device[..], key, signature],
+                )
+                .map_err(Fail::db)?;
+            }
+            Ok(StatusCode::OK)
+        }
+        None => {
+            db.execute(
+                "INSERT INTO devices (vault, id, added_at, box_key, box_signature) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![&vault[..], &device[..], now(), key, signature],
+            )
+            .map_err(Fail::db)?;
+            Ok(StatusCode::CREATED)
+        }
+    }
 }
 
 async fn create_vault(
@@ -298,6 +422,7 @@ async fn create_vault(
     let vault: VaultId = unhex(&body.vault, "vault id")?;
     let device: DeviceId = unhex(&body.device, "device id")?;
     signed_by(&device, &[CREATE_CONTEXT, &vault, &device], &body.signature)?;
+    let boxed = box_key(&device, &body.box_key, &body.box_signature)?;
     let mut db = relay.db();
     let tx = db.transaction().map_err(Fail::db)?;
     let made = tx
@@ -312,11 +437,7 @@ async fn create_vault(
             "That vault already exists.",
         ));
     }
-    tx.execute(
-        "INSERT INTO devices (vault, id, added_at) VALUES (?1, ?2, ?3)",
-        params![&vault[..], &device[..], now()],
-    )
-    .map_err(Fail::db)?;
+    insert_device(&tx, &vault, &device, boxed.as_ref())?;
     tx.commit().map_err(Fail::db)?;
     Ok((StatusCode::CREATED, Json(json!({ "vault": body.vault }))))
 }
@@ -645,7 +766,7 @@ async fn list_devices(
     let vault: VaultId = unhex(&vault, "vault id")?;
     relay.session(bearer(&headers), &vault)?;
     let db = relay.db();
-    let mut query = db.prepare("SELECT id, added_at, revoked_at, last_seen FROM devices WHERE vault = ?1 ORDER BY added_at, id").map_err(Fail::db)?;
+    let mut query = db.prepare("SELECT id, added_at, revoked_at, last_seen, box_key, box_signature FROM devices WHERE vault = ?1 ORDER BY added_at, id").map_err(Fail::db)?;
     let devices = query
         .query_map([&vault[..]], |row| {
             Ok(json!({
@@ -653,6 +774,8 @@ async fn list_devices(
                 "addedAt": row.get::<_, i64>(1)?,
                 "revokedAt": row.get::<_, Option<i64>>(2)?,
                 "lastSeenAt": row.get::<_, Option<i64>>(3)?,
+                "boxKey": row.get::<_, Option<Vec<u8>>>(4)?.map(|key| hex(&key)),
+                "boxSignature": row.get::<_, Option<Vec<u8>>>(5)?.map(|signature| hex(&signature)),
             }))
         })
         .map_err(Fail::db)?
@@ -662,8 +785,13 @@ async fn list_devices(
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct AddDevice {
     device: String,
+    #[serde(default)]
+    box_key: Option<String>,
+    #[serde(default)]
+    box_signature: Option<String>,
 }
 
 /// A paired device adds a new one (after pairing, E5). A revoked device can't come back.
@@ -676,34 +804,8 @@ async fn add_device(
     let vault: VaultId = unhex(&vault, "vault id")?;
     relay.session(bearer(&headers), &vault)?;
     let device: DeviceId = unhex(&body.device, "device id")?;
-    VerifyingKey::from_bytes(&device)
-        .map_err(|_| Fail::new(StatusCode::BAD_REQUEST, "That isn't a device key."))?;
-    let revoked: Option<Option<i64>> = relay
-        .db()
-        .query_row(
-            "SELECT revoked_at FROM devices WHERE vault = ?1 AND id = ?2",
-            params![&vault[..], &device[..]],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(Fail::db)?;
-    match revoked {
-        Some(Some(_)) => Err(Fail::new(
-            StatusCode::CONFLICT,
-            "That device was removed; pair it again with a new device key.",
-        )),
-        Some(None) => Ok(StatusCode::OK),
-        None => {
-            relay
-                .db()
-                .execute(
-                    "INSERT INTO devices (vault, id, added_at) VALUES (?1, ?2, ?3)",
-                    params![&vault[..], &device[..], now()],
-                )
-                .map_err(Fail::db)?;
-            Ok(StatusCode::CREATED)
-        }
-    }
+    let boxed = box_key(&device, &body.box_key, &body.box_signature)?;
+    insert_device(&relay.db(), &vault, &device, boxed.as_ref())
 }
 
 async fn revoke_device(
@@ -742,6 +844,8 @@ async fn delete_vault(
         for table in [
             "envelopes WHERE vault",
             "devices WHERE vault",
+            "key_boxes WHERE vault",
+            "recovery WHERE vault",
             "vaults WHERE id",
         ] {
             tx.execute(&format!("DELETE FROM {table} = ?1"), [&vault[..]])
@@ -755,6 +859,11 @@ async fn delete_vault(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .remove(&vault);
+    relay
+        .mailboxes
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .retain(|_, mailbox| mailbox.vault != vault);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -819,6 +928,10 @@ async fn watching(
 }
 
 pub fn router(relay: Arc<Relay>) -> Router {
+    use keys::{
+        get_key_box, get_mailbox, open_mailbox, put_key_box, put_mailbox, put_recovery,
+        recovery_challenge, recovery_open,
+    };
     let limit = relay.config.max_request;
     Router::new()
         .route("/health", get(|| async { "ok" }))
@@ -832,6 +945,18 @@ pub fn router(relay: Arc<Relay>) -> Router {
             get(list_devices).post(add_device),
         )
         .route("/v1/vaults/{vault}/devices/{device}", delete(revoke_device))
+        .route(
+            "/v1/vaults/{vault}/devices/{device}/keys",
+            get(get_key_box).put(put_key_box),
+        )
+        .route("/v1/vaults/{vault}/recovery", put(put_recovery))
+        .route("/v1/vaults/{vault}/pairing", post(open_mailbox))
+        .route("/v1/recovery/{lookup}/challenge", post(recovery_challenge))
+        .route("/v1/recovery/{lookup}/open", post(recovery_open))
+        .route(
+            "/v1/pairing/{mailbox}/{slot}",
+            get(get_mailbox).put(put_mailbox),
+        )
         .route("/v1/vaults/{vault}/watch", get(watch))
         .route("/v1/vaults/{vault}/docs/{*doc}", get(read).post(append))
         .layer(DefaultBodyLimit::max(limit))

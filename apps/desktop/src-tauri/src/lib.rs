@@ -12,6 +12,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 mod desktop_commands;
+mod keychain;
 mod models;
 mod net_commands;
 mod store_commands;
