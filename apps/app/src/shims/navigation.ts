@@ -53,3 +53,20 @@ export function redirect(href: string): never {
 export function notFound(): never {
   throw new NavigationSignal(null);
 }
+
+/**
+ * What Next.js does around a server action: when the action ends in
+ * redirect(), the navigation has started and the caller's await never
+ * finishes (the page it was waiting on goes away), instead of seeing an error.
+ * vite.config.ts wraps every export of a "use server" module in this.
+ */
+export function serverAction<A extends unknown[], R>(action: (...args: A) => Promise<R>) {
+  return async (...args: A): Promise<R> => {
+    try {
+      return await action(...args);
+    } catch (error) {
+      if (error instanceof NavigationSignal && error.href) return new Promise<R>(() => {});
+      throw error;
+    }
+  };
+}

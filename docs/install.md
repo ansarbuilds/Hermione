@@ -103,7 +103,8 @@ Useful commands:
 ```bash
 pnpm test         # unit tests
 pnpm typecheck
-pnpm e2e          # browser tests + accessibility scan (uses your installed Chrome; stop pnpm dev first)
+pnpm e2e          # browser tests + accessibility scan of the desktop app's pages (uses your installed Chrome)
+pnpm e2e:web      # the same tests on the Next.js version (stop pnpm dev first)
 pnpm build        # production build of the web app
 ```
 

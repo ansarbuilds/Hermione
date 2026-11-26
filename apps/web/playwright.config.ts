@@ -16,7 +16,9 @@ const seed = JSON.stringify({
 });
 
 export default defineConfig({
-  testDir: "./e2e",
+  // The same tests as the desktop app's pages (apps/app/e2e), on the Next.js server.
+  testDir: "../app/e2e",
+  testMatch: /\.spec\.ts$/,
   timeout: 90_000,
   // The dev server compiles each route on its first visit.
   expect: { timeout: 20_000 },

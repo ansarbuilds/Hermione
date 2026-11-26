@@ -60,6 +60,23 @@ function swapWebModules(): Plugin {
   };
 }
 
+/** Wrap each export of a "use server" module so a redirect() at its end behaves as in Next.js. */
+function serverActions(): Plugin {
+  const navigation = path.join(shims, "navigation.ts");
+  return {
+    name: "hermione-server-actions",
+    transform(code, id) {
+      if (!/^\s*["']use server["']/.test(code) || id.includes("/node_modules/")) return null;
+      const names = [...code.matchAll(/^export async function (\w+)/gm)].map((match) => match[1]!);
+      if (!names.length) return null;
+      const body = code.replace(/^export async function (\w+)/gm, "async function $1");
+      const wrapped = names.map((name) => `const __action_${name} = __serverAction(${name});`).join("\n");
+      const exports = `export { ${names.map((name) => `__action_${name} as ${name}`).join(", ")} };`;
+      return { code: `${body}\nimport { serverAction as __serverAction } from ${JSON.stringify(navigation)};\n${wrapped}\n${exports}\n`, map: null };
+    },
+  };
+}
+
 /** The same before-first-paint script as apps/web/app/layout.tsx (theme, accent, density). */
 function bootScript(): Plugin {
   return {
@@ -75,7 +92,7 @@ function bootScript(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [swapWebModules(), bootScript(), react()],
+  plugins: [swapWebModules(), serverActions(), bootScript(), react()],
   resolve: {
     alias: [
       { find: /^next\/link$/, replacement: path.join(shims, "link.tsx") },

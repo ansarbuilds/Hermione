@@ -41,3 +41,4 @@ playwright-report
 test-results
 research_notes/
 reports/
+apps/app/e2e/.state.json

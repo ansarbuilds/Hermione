@@ -8,7 +8,8 @@
     "dev": "tauri dev",
     "prebuild": "node scripts/ensure-resources.mjs",
     "build": "tauri build",
-    "icon": "node scripts/icon.mjs && tauri icon icon-source.png"
+    "icon": "node scripts/icon.mjs && tauri icon icon-source.png",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.1.0"

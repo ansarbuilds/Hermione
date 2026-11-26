@@ -57,6 +57,13 @@ one at once. Back it up.
 
 1. Bump `version` in `apps/desktop/src-tauri/tauri.conf.json` and add the
    release to `apps/web/lib/changelog.ts` (it's shown once after the update).
+   Run the smoke test: it starts a release build on a copy of an old (v2) data
+   folder, waits for the page to read it through the Rust store, and checks the
+   log stays clean. Your own data isn't touched.
+   ```bash
+   HERMIONE_SKIP_LLAMA=1 pnpm --filter @hermione/desktop exec tauri build --no-bundle
+   pnpm smoke
+   ```
 2. Tag and push: `git tag v0.3.0 && git push origin v0.3.0`.
 3. CI builds the Mac and Windows apps, signs them, writes `latest.json` and
    makes a **draft** release. Check it, then press **Publish**. Apps see the

@@ -37,15 +37,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @hermione/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @hermione/app exec playwright install --with-deps chromium
+      # The desktop app's pages on IndexedDB, then the Next.js version used for development.
       - run: pnpm e2e
+        env:
+          E2E_BROWSER: chromium
+      - run: pnpm e2e:web
         env:
           E2E_BROWSER: chromium
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
-          path: apps/web/playwright-report
+          path: |
+            apps/app/playwright-report
+            apps/web/playwright-report
 
   rust:
     runs-on: macos-latest

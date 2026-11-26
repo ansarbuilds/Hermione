@@ -93,7 +93,9 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 ```bash
 pnpm test        # domain rules and web helpers
 pnpm typecheck
-pnpm e2e         # browser tests and an accessibility scan; uses your installed Chrome (stop pnpm dev first)
+pnpm e2e         # browser tests and an accessibility scan of the desktop app's pages; uses your installed Chrome
+pnpm e2e:web     # the same tests on the Next.js version (stop pnpm dev first)
+pnpm smoke       # starts a built desktop app on a copy of old data (see docs/desktop-release.md)
 pnpm screenshots # refreshes the images in docs/screenshots
 ```
 

@@ -88,7 +88,8 @@ pub fn run() {
 // ------------------------------------------------------------------ windows
 
 fn state_file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_data_dir().ok().map(|dir| dir.join("window.json"))
+    let dir = std::env::var_os("HERMIONE_DATA_DIR").filter(|dir| !dir.is_empty()).map(PathBuf::from);
+    dir.or_else(|| app.path().app_data_dir().ok()).map(|dir| dir.join("window.json"))
 }
 
 fn saved_state(app: &AppHandle) -> Option<WindowState> {
@@ -398,6 +399,10 @@ fn on_menu(app: &AppHandle, id: &str) {
 
 /// Where the workspace file lives: the app's data folder, unless the person picked another.
 pub(crate) fn data_dir(app: &AppHandle) -> Option<PathBuf> {
+    // A folder of its own for the smoke test (scripts/smoke.mjs), never the user's data.
+    if let Some(dir) = std::env::var_os("HERMIONE_DATA_DIR").filter(|dir| !dir.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
     let base = app.path().app_data_dir().ok()?;
     let chosen = std::fs::read_to_string(base.join("location.json"))
         .ok()
