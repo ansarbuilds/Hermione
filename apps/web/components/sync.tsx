@@ -63,19 +63,27 @@ export function SyncStatusLine() {
     );
   }
   const waiting = status.waiting > 0 ? ` · ${status.waiting} waiting` : "";
+  const nearby = status.nearby > 0;
   const [label, tone] =
     busy || status.state === "syncing"
       ? ["Syncing…", "busy"]
       : status.state === "synced"
         ? ["Synced", "ok"]
-        : status.state === "offline"
-          ? [`Offline${waiting}`, "warn"]
+        : status.state === "offline" && nearby
+          ? ["Synced over Wi-Fi", "ok"]
+          : status.state === "offline"
+            ? [`Offline${waiting}`, "warn"]
           : status.state === "removed"
             ? ["Removed from sync", "bad"]
             : [`Sync error${waiting}`, "bad"];
+  const near = nearby
+    ? ` Up to date with ${status.nearby === 1 ? "a device" : `${status.nearby} devices`} on this Wi-Fi.`
+    : "";
   const title =
-    status.state === "synced"
-      ? `Last synced ${ago(status.lastSyncedAt)}. Click to sync now.`
+    status.state === "offline" && nearby
+      ? `The sync server is out of reach.${near} Changes reach it when you're back online.`
+      : status.state === "synced"
+      ? `Last synced ${ago(status.lastSyncedAt)}.${near} Click to sync now.`
       : status.error
         ? `${status.error} Click to try now.`
         : "Click to sync now.";
@@ -113,7 +121,7 @@ function Section({ children }: { children: React.ReactNode }) {
       <div className="settings-intro">
         <h2 id="sync-title">Sync</h2>
         <p className="muted">
-          Keep this Mac, your other Macs and (soon) your iPhone and iPad in step. Everything is sealed on this device before it leaves, so the sync server stores only what it can&apos;t read.
+          Keep this Mac, your other Macs and (soon) your iPhone and iPad in step. Everything is sealed on this device before it leaves, so the sync server stores only what it can&apos;t read. Devices on the same Wi-Fi also sync with each other directly, even without internet.
         </p>
       </div>
       <div className="settings-body">{children}</div>

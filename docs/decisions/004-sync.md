@@ -278,6 +278,9 @@ nonce with its device key and must be on the trusted list, then each sends the
 envelopes the other lacks from an envelope log, so changes hop through a third
 device. The connection isn't encrypted because what crosses it already is:
 someone on the network sees device and document ids and sizes, never content.
+A device uploads only its own envelopes to the relay, never ones it got
+over Wi-Fi, and remembers the last of its own the relay took per document, so
+what it sealed for a nearby device while offline goes up once it's back.
 Iroh (encrypted transport, hole punching) stays an option later. It's a
 second way to deliver envelopes, not a second format, and it works without
 internet. iCloud (CloudKit) could be a third, Apple-only route later; live

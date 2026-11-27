@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use crate::envelope::{self, DeviceId, DeviceKey, Devices, Keyring, Sequences, VaultId, VaultKey};
 use crate::exchange::{self, Outbox, Rotation};
 use crate::keys::{BoxKey, KeyBox, RecoveryPhrase, SignedBoxKey};
-use crate::nearby::EnvelopeLog;
+use crate::nearby::{self, Beacon, EnvelopeLog, Exchanged, Local};
 use crate::pairing::Invite;
 use crate::{PageConflict, Replica};
 
@@ -220,6 +220,10 @@ pub struct Engine {
     /// Envelopes read per document since its last snapshot.
     since_snapshot: BTreeMap<String, u64>,
     log: EnvelopeLog,
+    /// For each document, the last of this device's envelopes the relay took.
+    /// Envelopes sealed while the relay was out of reach (a Wi-Fi sync, say)
+    /// wait in the log until then.
+    uploaded: BTreeMap<String, u64>,
     token: Option<(String, u64)>,
     pub last_synced: Option<u64>,
     /// A pairing this device is showing, and the hello once it comes.
@@ -236,6 +240,54 @@ pub struct Engine {
     prev_base: Option<Value>,
     /// The revision and fingerprint of the file sync last wrote.
     written: Option<(i64, [u8; 32])>,
+}
+
+/// Who this device is on the local network (see [`Engine::nearby_id`]).
+#[derive(Clone)]
+pub struct NearbyId {
+    pub vault: VaultId,
+    keys: Keyring,
+    pub me: DeviceId,
+}
+
+impl NearbyId {
+    /// The beacon saying this device takes connections on `port`.
+    pub fn beacon(&self, port: u16) -> Option<Beacon> {
+        Beacon::for_device(&self.vault, &self.keys, &self.me, port)
+    }
+
+    /// Whether a beacon is from another device of this vault.
+    pub fn knows(&self, beacon: &Beacon) -> bool {
+        beacon.is_ours(&self.vault, &self.keys, &self.me)
+    }
+}
+
+/// A Wi-Fi exchange ready to run, away from the engine (see [`Engine::nearby_offer`]).
+pub struct NearbyOffer {
+    vault: VaultId,
+    device: DeviceKey,
+    devices: Devices,
+    log: EnvelopeLog,
+}
+
+impl NearbyOffer {
+    fn local(&self) -> Local<'_> {
+        Local {
+            vault: &self.vault,
+            device: &self.device,
+            devices: &self.devices,
+        }
+    }
+
+    /// Connect to a nearby device of the vault and swap envelopes.
+    pub fn connect(&self, address: std::net::SocketAddr) -> nearby::Result<Exchanged> {
+        nearby::sync_with(address, &self.local(), &self.log)
+    }
+
+    /// Answer a nearby device that connected.
+    pub fn answer(&self, stream: std::net::TcpStream) -> nearby::Result<Exchanged> {
+        nearby::answer(stream, &self.local(), &self.log)
+    }
 }
 
 /// A new device waiting to be let in.
@@ -301,6 +353,7 @@ impl Engine {
             cursor: 0,
             since_snapshot: BTreeMap::new(),
             log: EnvelopeLog::default(),
+            uploaded: BTreeMap::new(),
             token: None,
             last_synced: None,
             inviting: None,
@@ -546,26 +599,16 @@ impl Engine {
             }
         }
 
-        // Send (a device that just joined has nothing of its own to send yet).
-        if !self.fresh {
-            let edits = self.local_edits(store);
-            self.replica.commit(&edits)?;
-        }
-        let sealed = self.outbox.seal(
-            &mut self.replica,
-            &self.vault,
-            &self.secrets.device,
-            &self.secrets.keys,
-        )?;
-        let mut by_doc: BTreeMap<String, Vec<Vec<u8>>> = BTreeMap::new();
-        for bytes in sealed {
-            let header = envelope::header(&bytes)?;
-            by_doc.entry(header.doc).or_default().push(bytes);
-        }
-        for (doc, envelopes) in by_doc {
+        // Send what this device sealed since the relay last took something,
+        // now or while it was out of reach.
+        self.seal_local(store)?;
+        let unsent = self
+            .log
+            .from_sender_after(&self.device_id(), &self.uploaded);
+        for (doc, envelopes) in unsent {
             for batch in envelopes.chunks(PAGE) {
                 let mut body = Vec::new();
-                for bytes in batch {
+                for (_, bytes) in batch {
                     body.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
                     body.extend_from_slice(bytes);
                 }
@@ -580,9 +623,9 @@ impl Engine {
                     &[200],
                 )?;
                 out.sent += batch.len();
-            }
-            for bytes in envelopes {
-                self.log.add(bytes);
+                if let Some((seq, _)) = batch.last() {
+                    self.uploaded.insert(doc.clone(), *seq);
+                }
             }
         }
 
@@ -654,19 +697,7 @@ impl Engine {
                     let Some(bytes) = rest.get(12..12 + len) else {
                         break;
                     };
-                    let got = exchange::receive(
-                        &mut self.replica,
-                        &[bytes.to_vec()],
-                        &self.vault,
-                        &signers,
-                        &self.secrets.keys,
-                        &mut self.seen,
-                    );
-                    if got.refused.is_empty() {
-                        self.log.add(bytes.to_vec());
-                    }
-                    out.received += got.merged;
-                    conflicts.extend(got.conflicts);
+                    out.received += self.take_envelope(bytes, &signers, &mut conflicts);
                     *self.since_snapshot.entry(doc.to_string()).or_default() += 1;
                     after = after.max(at);
                     rest = &rest[12 + len..];
@@ -695,6 +726,61 @@ impl Engine {
             self.put_snapshot(transport, &token, &doc, self.cursor)?;
         }
 
+        self.settle(store, &conflicts, &mut out)?;
+        self.last_synced = Some(now());
+        Ok(out)
+    }
+
+    /// Commit this device's edits and seal them into the log, where the relay
+    /// upload and nearby devices find them. A device that just joined has
+    /// nothing of its own to send yet.
+    fn seal_local(&mut self, store: &Value) -> Result<()> {
+        if !self.fresh {
+            let edits = self.local_edits(store);
+            self.replica.commit(&edits)?;
+        }
+        let sealed = self.outbox.seal(
+            &mut self.replica,
+            &self.vault,
+            &self.secrets.device,
+            &self.secrets.keys,
+        )?;
+        for bytes in sealed {
+            self.log.add(bytes);
+        }
+        Ok(())
+    }
+
+    /// Open and merge one envelope from another device; keep it in the log to
+    /// pass on if it merged. Returns how many merged (0 or 1).
+    fn take_envelope(
+        &mut self,
+        bytes: &[u8],
+        signers: &Devices,
+        conflicts: &mut Vec<PageConflict>,
+    ) -> usize {
+        let got = exchange::receive(
+            &mut self.replica,
+            &[bytes.to_vec()],
+            &self.vault,
+            signers,
+            &self.secrets.keys,
+            &mut self.seen,
+        );
+        if got.refused.is_empty() {
+            self.log.add(bytes.to_vec());
+        }
+        conflicts.extend(got.conflicts);
+        got.merged
+    }
+
+    /// The file to write after taking other devices' changes, if it differs.
+    fn settle(
+        &mut self,
+        store: &Value,
+        conflicts: &[PageConflict],
+        out: &mut Synced,
+    ) -> Result<()> {
         // What other devices changed, as the file to write.
         let mut next = self.replica.projection(store);
         if !conflicts.is_empty() {
@@ -702,7 +788,7 @@ impl Engine {
             let author = store["profile"]["id"].as_str().unwrap_or("").to_string();
             let at = iso_now();
             out.conflicts =
-                exchange::keep_conflicts(&mut next, &conflicts, &me, &author, &at.0, &at.1);
+                exchange::keep_conflicts(&mut next, conflicts, &me, &author, &at.0, &at.1);
             if out.conflicts > 0 {
                 self.replica.commit(&next)?;
                 next = self.replica.projection(store);
@@ -715,7 +801,48 @@ impl Engine {
             next["revision"] = json!(store["revision"].as_i64().unwrap_or(0) + 1);
             out.store = Some(next);
         }
-        self.last_synced = Some(now());
+        Ok(())
+    }
+
+    /// Who this device is on the local network: enough to send beacons and
+    /// recognise the vault's other devices.
+    pub fn nearby_id(&self) -> NearbyId {
+        NearbyId {
+            vault: self.vault,
+            keys: self.secrets.keys.clone(),
+            me: self.device_id(),
+        }
+    }
+
+    /// Get ready to sync with a device on the same Wi-Fi (E7): seal this
+    /// device's edits, then copy out what the exchange needs, so the engine
+    /// isn't held while the network is slow. Pass what comes back to
+    /// [`Engine::nearby_take`] with the same `store`.
+    pub fn nearby_offer(&mut self, store: &Value) -> Result<NearbyOffer> {
+        self.seal_local(store)?;
+        Ok(NearbyOffer {
+            vault: self.vault,
+            device: DeviceKey::from_bytes(&self.secrets.device.secret()),
+            devices: self.replica.trusted(),
+            log: self.log.clone(),
+        })
+    }
+
+    /// Merge what a nearby device sent. Its envelopes also reach the relay
+    /// from that device, so they aren't uploaded from here.
+    pub fn nearby_take(&mut self, store: &Value, received: &[Vec<u8>]) -> Result<Synced> {
+        let mut out = Synced::default();
+        if received.is_empty() {
+            return Ok(out);
+        }
+        let signers = self.replica.trusted();
+        let mut conflicts = Vec::new();
+        for bytes in received {
+            out.received += self.take_envelope(bytes, &signers, &mut conflicts);
+        }
+        if out.received > 0 {
+            self.settle(store, &conflicts, &mut out)?;
+        }
         Ok(out)
     }
 
@@ -814,6 +941,7 @@ impl Engine {
             "relay": self.relay,
             "name": self.name,
             "outbox": self.outbox.to_json(),
+            "uploaded": self.uploaded,
             "seen": self.seen.to_json(),
             "cursor": self.cursor,
             "sinceSnapshot": self.since_snapshot,
@@ -851,6 +979,9 @@ impl Engine {
             replica,
         );
         engine.outbox = Outbox::from_json(&state["outbox"]);
+        // Before Wi-Fi sync, everything sealed went to the relay at once.
+        engine.uploaded = serde_json::from_value(state["uploaded"].clone())
+            .unwrap_or_else(|_| engine.outbox.seqs().clone());
         engine.seen = Sequences::from_json(&state["seen"]);
         engine.cursor = state["cursor"].as_i64().unwrap_or(0);
         engine.since_snapshot =

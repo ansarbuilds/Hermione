@@ -285,6 +285,8 @@ export type SyncStatus_Deserialize = {
 	conflicts: number,
 	/**  A device being added, or this device joining, is waiting on the other side. */
 	pairing: boolean,
+	/**  Devices of this vault synced with over Wi-Fi in the last minute. */
+	nearby: number,
 };
 
 /**  What the status icon and the settings screen show. */
@@ -302,6 +304,8 @@ export type SyncStatus_Serialize = {
 	conflicts: number,
 	/**  A device being added, or this device joining, is waiting on the other side. */
 	pairing: boolean,
+	/**  Devices of this vault synced with over Wi-Fi in the last minute. */
+	nearby: number,
 };
 
 /**  The machine, for the diagnostics report. No names, paths outside the home folder are kept. */

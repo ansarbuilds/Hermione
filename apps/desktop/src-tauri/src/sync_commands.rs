@@ -9,13 +9,22 @@
 //! - the workspace: the same `workspace.json` the app reads and writes. Sync
 //!   reads it, and writes it back (with a higher revision, so open windows
 //!   reload) only when another device changed something.
+//!
+//! Wi-Fi sync (E7) runs next to the relay loop while sync is on: a beacon
+//! every few seconds, a listener for the vault's other devices, and an
+//! exchange with each one found, so devices on the same network keep each
+//! other current with no internet. What they swap still reaches the relay
+//! from the device that wrote it, once it's back online.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::net::{SocketAddr, TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use hermione_sync::engine::{self, Engine, EngineError, Joining, Reply, Secrets, Transport};
+use hermione_sync::engine::{self, Engine, EngineError, Joining, NearbyOffer, Reply, Secrets, Transport};
+use hermione_sync::envelope::DeviceId;
+use hermione_sync::nearby::{self, Beacon, Exchanged};
 use hermione_sync::keys::RecoveryPhrase;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,6 +36,15 @@ use crate::store_commands::DataStore;
 
 /// How often the loop syncs while the app is open.
 const EVERY: Duration = Duration::from_secs(30);
+/// How often this device says it's here and listens for the others.
+const BEACON_EVERY: Duration = Duration::from_secs(5);
+/// The least time between two Wi-Fi exchanges with the same device.
+const NEARBY_EVERY: Duration = Duration::from_secs(10);
+/// A device whose id is lower connects; this long without an exchange, the
+/// other one does too (in case beacons only get through one way).
+const NEARBY_FALLBACK: Duration = Duration::from_secs(45);
+/// How long a device counts as nearby after the last exchange with it.
+const NEARBY_FRESH: Duration = Duration::from_secs(60);
 
 /// The relay over HTTPS. Engine calls run on their own thread, so each call
 /// waits on the async client here.
@@ -82,6 +100,8 @@ pub struct SyncStatus {
     pub conflicts: u32,
     /// A device being added, or this device joining, is waiting on the other side.
     pub pairing: bool,
+    /// Devices of this vault synced with over Wi-Fi in the last minute.
+    pub nearby: u32,
 }
 
 #[derive(Default)]
@@ -96,6 +116,11 @@ pub struct Sync {
     status: Arc<Mutex<SyncStatus>>,
     /// When the loop last ran, so "sync now" and the timer don't pile up.
     last_run: Arc<Mutex<Option<Instant>>>,
+    /// Held for a whole round, relay or Wi-Fi, so two rounds don't both
+    /// read the file, sync and write it at once.
+    round: Arc<Mutex<()>>,
+    /// When this device last exchanged with each nearby device.
+    nearby: Arc<Mutex<HashMap<DeviceId, Instant>>>,
 }
 
 #[derive(Serialize, Deserialize, Type)]
@@ -213,6 +238,7 @@ fn set_status(sync: &Sync, change: impl FnOnce(&mut SyncStatus)) {
 
 /// One round: send, receive, write. Runs on the caller's thread.
 fn run_once(app: &AppHandle, sync: &Sync) {
+    let _round = sync.round.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if inner.engine.is_none() {
         match load_engine(app) {
@@ -289,8 +315,131 @@ fn run_once(app: &AppHandle, sync: &Sync) {
     }
 }
 
+/// How many devices this one synced with over Wi-Fi lately.
+fn nearby_count(sync: &Sync) -> u32 {
+    let seen = sync.nearby.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    seen.values().filter(|at| at.elapsed() < NEARBY_FRESH).count() as u32
+}
+
+/// One Wi-Fi round with a device: seal, swap envelopes (with the engine let
+/// go meanwhile), merge, write. `run` is the connecting or the answering side.
+fn nearby_round(app: &AppHandle, sync: &Sync, run: impl FnOnce(&NearbyOffer) -> nearby::Result<Exchanged>) {
+    let (offer, store, vault) = {
+        let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let Some(engine) = inner.engine.as_mut() else { return };
+        let Ok(store) = read_store(app) else { return };
+        let Ok(offer) = engine.nearby_offer(&store) else { return };
+        (offer, store, engine.vault)
+    };
+    let got = match run(&offer) {
+        Ok(got) => got,
+        Err(error) => {
+            eprintln!("Wi-Fi sync didn't go through: {error}");
+            return;
+        }
+    };
+    let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // Sync was turned off, or another vault joined, while the network talked.
+    let Some(engine) = inner.engine.as_mut().filter(|engine| engine.vault == vault) else { return };
+    match engine.nearby_take(&store, &got.received) {
+        Ok(synced) => {
+            if let Some(next) = &synced.store {
+                if let Ok(true) = write_store(app, store["revision"].as_i64(), next) {
+                    engine.written(next);
+                }
+            }
+            if let Err(message) = save_engine(app, engine) {
+                eprintln!("{message}");
+            }
+            if synced.conflicts > 0 {
+                set_status(sync, |status| status.conflicts = synced.conflicts as u32);
+            }
+        }
+        Err(error) => eprintln!("Couldn't merge what came over Wi-Fi: {error}"),
+    }
+    drop(inner);
+    sync.nearby.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(got.peer, Instant::now());
+    let count = nearby_count(sync);
+    set_status(sync, |status| status.nearby = count);
+}
+
+/// Answer each device that connects, on a thread of its own.
+fn nearby_listen(app: AppHandle, listener: TcpListener) {
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else { continue };
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let sync = app.state::<Sync>();
+            // Busy with another round (perhaps connecting to this very
+            // device): turn it away at once rather than keep it waiting.
+            let Ok(_round) = sync.round.try_lock() else { return };
+            nearby_round(&app, &sync, |offer| offer.answer(stream));
+        });
+    }
+}
+
+/// Beacons out, beacons in, and an exchange with each device heard.
+fn nearby_beacons(app: AppHandle, port: u16) {
+    let Ok(send) = UdpSocket::bind(("0.0.0.0", 0)) else { return };
+    // Another copy of Hermione may hold the port: then this one only announces.
+    let hear = UdpSocket::bind(("0.0.0.0", nearby::BEACON_PORT)).ok();
+    let mut buffer = [0u8; 256];
+    let mut first_heard: HashMap<DeviceId, Instant> = HashMap::new();
+    loop {
+        let sync = app.state::<Sync>();
+        let id = sync.inner.lock().ok().and_then(|inner| inner.engine.as_ref().map(Engine::nearby_id));
+        let Some(id) = id else {
+            std::thread::sleep(BEACON_EVERY);
+            continue;
+        };
+        if let Some(beacon) = id.beacon(port) {
+            let _ = nearby::announce(&send, &beacon);
+        }
+        let Some(hear) = &hear else {
+            std::thread::sleep(BEACON_EVERY);
+            continue;
+        };
+        let until = Instant::now() + BEACON_EVERY;
+        let mut heard: Vec<(DeviceId, SocketAddr)> = Vec::new();
+        while let Some(left) = until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()) {
+            let _ = hear.set_read_timeout(Some(left));
+            let Ok((len, from)) = hear.recv_from(&mut buffer) else { break };
+            if let Some(beacon) = Beacon::parse(&buffer[..len]) {
+                if id.knows(&beacon) && !heard.iter().any(|(device, _)| *device == beacon.device) {
+                    heard.push((beacon.device, SocketAddr::new(from.ip(), beacon.port)));
+                }
+            }
+        }
+        for (peer, address) in heard {
+            let last = sync.nearby.lock().ok().and_then(|seen| seen.get(&peer).map(Instant::elapsed));
+            let heard_for = first_heard.entry(peer).or_insert_with(Instant::now).elapsed();
+            // The lower id connects; the other waits, in case beacons only get through one way.
+            let due = if id.me < peer {
+                last.is_none_or(|since| since >= NEARBY_EVERY)
+            } else {
+                last.unwrap_or(heard_for) >= NEARBY_FALLBACK
+            };
+            if due {
+                let _round = sync.round.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                nearby_round(&app, &sync, |offer| offer.connect(address));
+            }
+        }
+        let count = nearby_count(&sync);
+        set_status(&sync, |status| status.nearby = count);
+    }
+}
+
 /// Start the loop at launch. It does nothing until sync is on.
 pub fn start(app: &AppHandle) {
+    match TcpListener::bind(("0.0.0.0", 0)).and_then(|listener| Ok((listener.local_addr()?.port(), listener))) {
+        Ok((port, listener)) => {
+            let listening = app.clone();
+            std::thread::spawn(move || nearby_listen(listening, listener));
+            let beaconing = app.clone();
+            std::thread::spawn(move || nearby_beacons(beaconing, port));
+        }
+        Err(error) => eprintln!("Wi-Fi sync is off: {error}"),
+    }
     let app = app.clone();
     std::thread::spawn(move || loop {
         let sync = app.state::<Sync>();

@@ -57,6 +57,11 @@ impl Outbox {
         Ok(out)
     }
 
+    /// The last number sealed for each document.
+    pub fn seqs(&self) -> &BTreeMap<String, u64> {
+        &self.seq
+    }
+
     pub fn to_json(&self) -> Value {
         json!({ "heads": self.heads, "seq": self.seq })
     }

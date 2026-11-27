@@ -137,6 +137,30 @@ impl EnvelopeLog {
         out
     }
 
+    /// One sender's envelopes numbered above `after[doc]`, by document and in
+    /// order: what this device sealed that the relay hasn't taken yet.
+    pub fn from_sender_after(
+        &self,
+        device: &DeviceId,
+        after: &BTreeMap<String, u64>,
+    ) -> BTreeMap<String, Vec<(u64, Vec<u8>)>> {
+        let mut out = BTreeMap::new();
+        for ((sender, doc), held) in &self.envelopes {
+            if sender != device {
+                continue;
+            }
+            let from = after.get(doc).copied().unwrap_or(0);
+            let rest: Vec<(u64, Vec<u8>)> = held
+                .range(from + 1..)
+                .map(|(seq, bytes)| (*seq, bytes.clone()))
+                .collect();
+            if !rest.is_empty() {
+                out.insert(doc.clone(), rest);
+            }
+        }
+        out
+    }
+
     /// Drop a sender's envelopes up to `seq` for a document: once a snapshot
     /// holds them (E11), no device needs them one by one.
     pub fn forget_through(&mut self, device: &DeviceId, doc: &str, seq: u64) {
@@ -193,6 +217,20 @@ impl Beacon {
         Some(Beacon {
             tag: tag(vault, keys.current()?),
             device: device.id(),
+            port,
+        })
+    }
+
+    /// The same, from the device's id alone.
+    pub fn for_device(
+        vault: &VaultId,
+        keys: &Keyring,
+        device: &DeviceId,
+        port: u16,
+    ) -> Option<Beacon> {
+        Some(Beacon {
+            tag: tag(vault, keys.current()?),
+            device: *device,
             port,
         })
     }

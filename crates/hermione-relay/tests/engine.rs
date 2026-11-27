@@ -278,3 +278,120 @@ fn many_changes_leave_a_snapshot_and_a_new_device_starts_from_it() {
     apply(&mut late_file, synced, &mut late);
     assert_eq!(late_file["workspaces"], mac_file["workspaces"]);
 }
+
+/// Run one Wi-Fi exchange between two engines over a real local connection:
+/// `server` listens, `client` connects. Returns what each merged.
+fn wifi(
+    client: &mut Engine,
+    client_file: &mut Value,
+    server: &mut Engine,
+    server_file: &mut Value,
+) -> (usize, usize) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let serving = server.nearby_offer(server_file).unwrap();
+    let answering = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        serving.answer(stream).unwrap()
+    });
+    let offer = client.nearby_offer(client_file).unwrap();
+    let got = offer.connect(address).unwrap();
+    let answered = answering.join().unwrap();
+    assert_eq!(got.peer, server.device_id());
+    assert_eq!(answered.peer, client.device_id());
+    let synced = client.nearby_take(client_file, &got.received).unwrap();
+    let client_merged = synced.received;
+    apply(client_file, synced, client);
+    let synced = server.nearby_take(server_file, &answered.received).unwrap();
+    let server_merged = synced.received;
+    apply(server_file, synced, server);
+    (client_merged, server_merged)
+}
+
+#[test]
+fn wifi_sync_with_no_relay_then_the_relay_catches_up() {
+    let net = Local {
+        relay: Relay::open(None, Config::default()).unwrap(),
+        runtime: tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    };
+    let relay = "https://relay.test";
+
+    // Paired through the relay, as always.
+    let mut mac_file = fixture();
+    let (mut mac, _) = Engine::create(&net, relay, "Test Mac", &mac_file, None).unwrap();
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    let (link, _, _) = mac.invite(&net).unwrap();
+    let joining = Joining::start(&net, &link, "Test iPad").unwrap();
+    mac.invite_answer(&net).unwrap().unwrap();
+    let synced = mac.invite_confirm(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    let Ok(mut ipad) = joining.finish(&net).unwrap() else {
+        panic!("welcomed")
+    };
+    let mut ipad_file = fixture();
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    apply(&mut ipad_file, synced, &mut ipad);
+    assert_eq!(ipad_file["workspaces"], mac_file["workspaces"]);
+
+    // The internet goes. The Mac's edit reaches the iPad over Wi-Fi.
+    mac_file = edit(&mac_file, "Over Wi-Fi from the Mac");
+    assert!(matches!(
+        mac.sync(&Offline, &mac_file),
+        Err(EngineError::Offline(_))
+    ));
+    let (to_ipad, to_mac) = wifi(&mut ipad, &mut ipad_file, &mut mac, &mut mac_file);
+    assert_eq!((to_ipad, to_mac), (1, 0));
+    assert_eq!(summary(&ipad_file), json!("Over Wi-Fi from the Mac"));
+
+    // And back the other way, with the Mac connecting this time.
+    ipad_file = edit(&ipad_file, "Over Wi-Fi from the iPad");
+    let (to_mac, to_ipad) = wifi(&mut mac, &mut mac_file, &mut ipad, &mut ipad_file);
+    assert_eq!((to_mac, to_ipad), (1, 0));
+    assert_eq!(summary(&mac_file), json!("Over Wi-Fi from the iPad"));
+    assert_eq!(ipad_file["workspaces"], mac_file["workspaces"]);
+
+    // Nothing new: nothing moves.
+    assert_eq!(
+        wifi(&mut mac, &mut mac_file, &mut ipad, &mut ipad_file),
+        (0, 0)
+    );
+
+    // The Mac restarts before the internet is back: what it sealed for the
+    // iPad still waits for the relay.
+    let (documents, log) = mac.documents();
+    let secrets = Secrets::from_bytes(&mac.secrets().to_bytes()).unwrap();
+    let mut mac = Engine::load(&mac.state(), &documents, &log, secrets).unwrap();
+
+    // The internet's back. Each sends its own; the other's is already merged.
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    assert_eq!(synced.sent, 1, "the Wi-Fi edit, uploaded late");
+    apply(&mut mac_file, synced, &mut mac);
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    assert_eq!(synced.sent, 1);
+    assert!(
+        synced.store.is_none(),
+        "the Mac's edit came by Wi-Fi already"
+    );
+    apply(&mut ipad_file, synced, &mut ipad);
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    assert!(synced.store.is_none());
+
+    // A device that only ever used the relay sees both edits.
+    let (link, _, _) = mac.invite(&net).unwrap();
+    let joining = Joining::start(&net, &link, "Test Phone").unwrap();
+    mac.invite_answer(&net).unwrap().unwrap();
+    let synced = mac.invite_confirm(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    let Ok(mut phone) = joining.finish(&net).unwrap() else {
+        panic!("welcomed")
+    };
+    let mut phone_file = fixture();
+    let synced = phone.sync(&net, &phone_file).unwrap();
+    apply(&mut phone_file, synced, &mut phone);
+    assert_eq!(summary(&phone_file), json!("Over Wi-Fi from the iPad"));
+    assert_eq!(phone_file["workspaces"], mac_file["workspaces"]);
+}
