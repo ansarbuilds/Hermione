@@ -36,6 +36,22 @@ export function setProjectArchived(workspace: Workspace, archived: boolean) {
 
 // ---------------------------------------------------------------- workflow
 
+const requirable = ["assigneeId", "storyPoints", "dueOn", "description", "estimateMinutes"] as const;
+
+/** Which statuses may move into this one, and what an issue needs first (C26). */
+export function setStatusRules(workspace: Workspace, statusId: string, from: string[] | null, requires: string[]) {
+  const status = workspace.workflow.statuses.find((item) => item.id === statusId);
+  if (!status) invalid("That status no longer exists.");
+  const known = new Set(workspace.workflow.statuses.map((item) => item.id));
+  const sources = (from ?? []).filter((id) => known.has(id) && id !== statusId);
+  if (sources.length) status!.from = sources;
+  else delete status!.from;
+  const needs = requires.filter((field): field is (typeof requirable)[number] => (requirable as readonly string[]).includes(field));
+  if (needs.length) status!.requires = [...new Set(needs)];
+  else delete status!.requires;
+}
+
+
 export function saveStatus(workspace: Workspace, input: { id?: string; name: string; category: StatusCategory }, ctx: Ctx) {
   const name = input.name.trim().slice(0, 40);
   if (!name) invalid("Name the status.");

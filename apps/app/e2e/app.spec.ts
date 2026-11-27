@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -249,6 +249,28 @@ test("a goal links an epic and shows its progress", async ({ page }) => {
   await page.getByRole("option", { name: /HER-1 / }).click();
   await expect(card.locator(".goal-epics")).toContainText("HER-1");
   await expect(card.locator(".goal-percent")).toHaveText(/\d+%/);
+});
+
+test("a status rule asks for an assignee before an issue can move in", async ({ page }) => {
+  await page.goto(`${W}/settings?section=workflow`);
+  await settle(page);
+  const review = page.locator(".settings-list li").filter({ has: page.getByRole("textbox", { name: /^Name of / }) }).nth(2);
+  const name = (await review.getByRole("textbox").inputValue()).trim();
+  await review.getByRole("button", { name: `Rules for ${name}` }).click();
+  await review.getByRole("checkbox", { name: "Assignee" }).check();
+  await expect(page.getByText("Rules saved.")).toBeVisible();
+  await expect(review.locator(".rule-chip")).toBeVisible();
+  await page.goto(`${W}/issues/new`);
+  await page.getByLabel("Summary").fill("Nobody owns this yet");
+  await page.getByRole("button", { name: "Create issue" }).click();
+  await expect(page).toHaveURL(/\/issues\/HER-\d+$/);
+  await page.getByRole("button", { name: /^Status: / }).click();
+  await page.getByRole("option", { name }).click();
+  await expect(page.getByText(new RegExp(`needs an assignee before it can move to ${name}`))).toBeVisible();
+  await page.goto(`${W}/settings?section=workflow`);
+  await review.getByRole("button", { name: `Rules for ${name}` }).click();
+  await review.getByRole("checkbox", { name: "Assignee" }).uncheck();
+  await expect(review.locator(".rule-chip")).toHaveCount(0);
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {

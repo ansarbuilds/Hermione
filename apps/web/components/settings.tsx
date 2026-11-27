@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { CustomField, CustomFieldType, Recurring, StatusCategory } from "@hermione/domain";
+import type { CustomField, CustomFieldType, Recurring, RequirableField, StatusCategory } from "@hermione/domain";
 import { localDay, projectColors } from "@hermione/core";
 import { formatTimestamp } from "@/lib/format";
 import { purgeTrash, restoreFromTrash } from "@/app/w/[workspace]/settings/trash-actions";
@@ -20,6 +20,7 @@ import {
   savePerson,
   saveStatus,
   updateProject,
+  saveStatusRules,
   setProjectArchived,
   setProjectLook,
 } from "@/app/w/[workspace]/settings/actions";
@@ -137,8 +138,60 @@ export function ProjectSettings({ slug, name, description, projectKey, icon = nu
   );
 }
 
-export function WorkflowSettings({ slug, statuses }: { slug: string; statuses: { id: string; name: string; key: string; category: StatusCategory; count: number }[] }) {
+const requirableOptions: { value: RequirableField; label: string }[] = [
+  { value: "assigneeId", label: "Assignee" },
+  { value: "storyPoints", label: "Story points" },
+  { value: "estimateMinutes", label: "Estimate" },
+  { value: "dueOn", label: "Due date" },
+  { value: "description", label: "Description" },
+];
+
+/** Which statuses can move into this one, and what an issue needs first (C26). */
+function StatusRules({ slug, status, statuses }: { slug: string; status: { id: string; name: string; from?: string[]; requires?: RequirableField[] }; statuses: { id: string; name: string }[] }) {
   const { run } = useAction();
+  // Shown at once; the saved rules come back with the next render.
+  const [from, setFrom] = useState(status.from ?? []);
+  const [requires, setRequires] = useState<RequirableField[]>(status.requires ?? []);
+  const save = async (next: { from?: string[]; requires?: RequirableField[] }) => {
+    const before = { from, requires };
+    if (next.from) setFrom(next.from);
+    if (next.requires) setRequires(next.requires);
+    const ok = await run(() => saveStatusRules(slug, status.id, next.from ?? from, next.requires ?? requires), "Rules saved.");
+    if (!ok) {
+      setFrom(before.from);
+      setRequires(before.requires);
+    }
+  };
+  return (
+    <div className="status-rules">
+      <fieldset>
+        <legend>Can come from</legend>
+        <label className="check">
+          <input type="checkbox" checked={!from.length} onChange={() => save({ from: [] })} /> Any status
+        </label>
+        {statuses
+          .filter((other) => other.id !== status.id)
+          .map((other) => (
+            <label key={other.id} className="check">
+              <input type="checkbox" checked={from.includes(other.id)} onChange={(event) => save({ from: event.target.checked ? [...from, other.id] : from.filter((id) => id !== other.id) })} /> {other.name}
+            </label>
+          ))}
+      </fieldset>
+      <fieldset>
+        <legend>Needs before moving in</legend>
+        {requirableOptions.map((option) => (
+          <label key={option.value} className="check">
+            <input type="checkbox" checked={requires.includes(option.value)} onChange={(event) => save({ requires: event.target.checked ? [...requires, option.value] : requires.filter((field) => field !== option.value) })} /> {option.label}
+          </label>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+export function WorkflowSettings({ slug, statuses }: { slug: string; statuses: { id: string; name: string; key: string; category: StatusCategory; count: number; from?: string[]; requires?: RequirableField[] }[] }) {
+  const { run } = useAction();
+  const [rules, setRules] = useState<string | null>(null);
   const [adding, setAdding] = useState({ name: "", category: "in_progress" as StatusCategory });
   const [removing, setRemoving] = useState<string | null>(null);
   const [target, setTarget] = useState("");
@@ -151,7 +204,11 @@ export function WorkflowSettings({ slug, statuses }: { slug: string; statuses: {
             <input className="inline-field small wide" defaultValue={status.name} aria-label={`Name of ${status.name}`} onBlur={(event) => event.target.value.trim() !== status.name && run(() => saveStatus(slug, { id: status.id, name: event.target.value, category: status.category }), "Status renamed.")} />
             <Select className="mini-select" label={`Category of ${status.name}`} value={status.category} onChange={(value) => run(() => saveStatus(slug, { id: status.id, name: status.name, category: value as StatusCategory }), "Category saved.")} options={categories} />
             <span className="muted">{status.count} issues</span>
+            {status.from?.length || status.requires?.length ? <span className="rule-chip" title="This status has rules">Rules</span> : null}
             <span className="row-tools">
+              <button type="button" className="text-button" aria-expanded={rules === status.id} aria-label={`Rules for ${status.name}`} onClick={() => setRules(rules === status.id ? null : status.id)}>
+                Rules
+              </button>
               <button type="button" className="icon-button small" aria-label={`Move ${status.name} left`} disabled={index === 0} onClick={() => run(() => moveStatus(slug, status.id, -1))}>
                 <Icon name="chevron-down" size={14} style={{ transform: "rotate(180deg)" }} />
               </button>
@@ -170,6 +227,7 @@ export function WorkflowSettings({ slug, statuses }: { slug: string; statuses: {
                 <button type="button" className="button button-sm button-ghost" onClick={() => setRemoving(null)}>Keep</button>
               </span>
             ) : null}
+            {rules === status.id ? <StatusRules slug={slug} status={status} statuses={statuses} /> : null}
           </li>
         ))}
       </ol>

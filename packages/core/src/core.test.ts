@@ -286,3 +286,18 @@ test("goals: epics link to a goal and its progress counts the issues under them"
   w = apply(w, { type: "goal.delete", goalId }, ctx()).workspace;
   assert.equal(w.issues.find((issue) => issue.id === epic.id)!.goalId, undefined);
 });
+
+test("workflow rules: a status can limit where issues come from and what they need", () => {
+  let w = ws();
+  const [todo, doing, done] = ["todo", "in_progress", "done"].map((category) => w.workflow.statuses.find((s) => s.category === category)!);
+  w = apply(w, { type: "status.rules", statusId: done.id, from: [doing.id], requires: ["assigneeId", "storyPoints"] }, ctx()).workspace;
+  const issue = w.issues.find((item) => item.statusId === todo.id && item.type !== "epic")!;
+  assert.throws(() => apply(w, { type: "issue.move", issueId: issue.id, statusId: done.id }, ctx()), /only takes issues from/);
+  w = apply(w, { type: "issue.update", issueIds: [issue.id], fields: { assigneeId: null, storyPoints: null } }, ctx()).workspace;
+  w = apply(w, { type: "issue.move", issueId: issue.id, statusId: doing.id }, ctx()).workspace;
+  assert.throws(() => apply(w, { type: "issue.move", issueId: issue.id, statusId: done.id }, ctx()), /needs an assignee and story points before it can move to/);
+  w = apply(w, { type: "issue.update", issueIds: [issue.id], fields: { assigneeId: owner, storyPoints: 3, statusId: done.id } }, ctx()).workspace;
+  assert.equal(w.issues.find((item) => item.id === issue.id)!.statusId, done.id);
+  w = apply(w, { type: "status.rules", statusId: done.id, from: null, requires: [] }, ctx()).workspace;
+  assert.equal(w.workflow.statuses.find((s) => s.id === done.id)!.from, undefined);
+});

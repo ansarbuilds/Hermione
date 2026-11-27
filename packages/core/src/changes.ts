@@ -75,6 +75,7 @@ export type Change =
   | { type: "goal.link"; issueIds: string[]; goalId: string | null }
   | { type: "status.save"; id?: string; name: string; category: StatusCategory }
   | { type: "status.move"; statusId: string; direction: -1 | 1 }
+  | { type: "status.rules"; statusId: string; from: string[] | null; requires: string[] }
   | { type: "status.delete"; statusId: string; targetId: string }
   | { type: "person.save"; id?: string; name: string; handle: string; email: string }
   | { type: "person.remove"; userId: string }
@@ -220,6 +221,7 @@ export function permissionFor(change: Change): Action {
     case "goal.link":
     case "project.triage":
     case "status.save":
+    case "status.rules":
     case "status.move":
     case "status.delete":
     case "label.save":
@@ -422,6 +424,9 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "project.look":
       project.setProjectLook(draft, c);
+      break;
+    case "status.rules":
+      project.setStatusRules(draft, c.statusId, c.from, c.requires);
       break;
     case "goal.save":
       result = { id: goals.saveGoal(draft, c, ctx) };

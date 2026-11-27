@@ -2190,6 +2190,11 @@ html[data-text="larger"] body { zoom: 1.22; }
 .filter-problem { margin: 0; font-size: 12px; color: color-mix(in srgb, var(--p-high) 58%, var(--ink)); }
 .grid-table .group-row th { position: sticky; top: 0; z-index: 1; padding: 14px 12px 6px; background: var(--bg); text-align: left; font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .grid-table .group-row .count { margin-left: 6px; color: var(--ink-soft); font-weight: 500; }
+.status-rules { display: flex; flex-wrap: wrap; gap: 12px 28px; width: 100%; margin: 8px 0 4px 22px; padding: 12px 14px; border-radius: 12px; background: var(--bg); }
+.status-rules fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.status-rules legend { margin-bottom: 4px; font-size: 12px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+.status-rules .check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.rule-chip { padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 11px; font-weight: 700; }
 .goals { display: grid; gap: 22px; max-width: 920px; }
 .goal-add { max-width: 720px; }
 .goal-quarter .section-title { margin-bottom: 10px; }

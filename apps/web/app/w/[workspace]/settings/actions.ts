@@ -27,6 +27,10 @@ async function actor(slug: string, action: Action) {
 
 const done = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
 
+export async function saveStatusRules(slug: string, statusId: string, from: string[], requires: string[]) {
+  return attempt(() => commit(slug, { type: "status.rules", statusId, from, requires }));
+}
+
 export async function setProjectLook(slug: string, look: { icon?: string | null; color?: string | null }) {
   return attempt(() => commit(slug, { type: "project.look", ...look }));
 }

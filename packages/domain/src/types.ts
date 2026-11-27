@@ -62,7 +62,13 @@ export interface Status {
   position: number;
   /** Most issues the column should hold before the board warns. */
   wipLimit?: number | null;
+  /** Only issues in these statuses may move here (C26); any when empty or unset. */
+  from?: string[];
+  /** Fields an issue needs before it can move here (C26). */
+  requires?: RequirableField[];
 }
+
+export type RequirableField = "assigneeId" | "storyPoints" | "dueOn" | "description" | "estimateMinutes";
 
 export interface Workflow {
   id: string;
