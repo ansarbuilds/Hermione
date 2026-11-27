@@ -53,6 +53,9 @@ cd "$ML"
 say "Installing the training tools"
 python3 -c "import unsloth" 2>/dev/null || pip install -q -r requirements.txt
 
+say "Preparing llama.cpp"
+(cd "$OUT" && "$ML/export_gguf.sh" --setup-only)
+
 say "Writing the training data ($COUNT examples each)"
 python3 generate_dataset.py --count "$COUNT" --out "$OUT/data-ai"
 python3 generate_dataset.py --count "$COUNT" --out "$OUT/data-ai-web" --web
@@ -93,7 +96,10 @@ for size in $SIZES; do
 
     say "$name: scoring the untrained base model"
     base_file="$OUT/base-$size.gguf"
-    [ -f "$base_file" ] || curl -fL --retry 3 -o "$base_file" "$(base_gguf "$size")"
+    if [ ! -f "$base_file" ]; then
+      curl -fL --retry 3 -o "$base_file.tmp" "$(base_gguf "$size")"
+      mv "$base_file.tmp" "$base_file"
+    fi
     score "$base_file" "$data" "$run/base.json" || true
 
     say "$name: training $(base_model "$size")"
@@ -104,7 +110,9 @@ for size in $SIZES; do
     file="$OUT/$name-Q4_K_M.gguf"
 
     say "$name: scoring the trained model (pass mark $MIN_EXACT)"
-    if ! score "$file" "$data" "$run/trained.json" --compare "$run/base.json" --min-exact "$MIN_EXACT"; then
+    compare_args=()
+    [ -f "$run/base.json" ] && compare_args=(--compare "$run/base.json")
+    if ! score "$file" "$data" "$run/trained.json" "${compare_args[@]}" --min-exact "$MIN_EXACT"; then
       echo "$name is below the pass mark. Look at the misses above, improve the data, and run again; nothing was published." >&2
       exit 1
     fi
@@ -113,7 +121,12 @@ for size in $SIZES; do
     if [ -n "${HF_REPO:-}" ] && [ -n "${HF_TOKEN:-}" ]; then
       say "$name: uploading to $HF_REPO"
       pip install -q huggingface_hub
-      huggingface-cli upload "$HF_REPO" "$file" "$(basename "$file")"
+      python3 - "$HF_REPO" "$file" "$(basename "$file")" <<'PY'
+import os, sys
+from huggingface_hub import HfApi
+repo_id, path, dest = sys.argv[1:]
+HfApi(token=os.environ["HF_TOKEN"]).upload_file(path_or_fileobj=path, path_in_repo=dest, repo_id=repo_id, repo_type="model")
+PY
       url="https://huggingface.co/$HF_REPO/resolve/main/$(basename "$file")"
     fi
     python3 - "$file" "$name" "$size" "$kind" "$url" "$(memory "$size")" "$run/trained.json" >>"$ENTRIES" <<'PY'

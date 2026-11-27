@@ -4,8 +4,13 @@
 # Produces hermione-2b-Q4_K_M.gguf (about 1.3 GB for 2B, 2.5 GB for 4B) and an Ollama Modelfile.
 # Also prints its SHA-256 for HERMIONE_MODEL_SHA256.
 set -euo pipefail
-MERGED=${1:?path to the merged model}
-NAME=${2:-hermione}
+SETUP_ONLY=0
+if [ "${1:-}" = "--setup-only" ]; then
+  SETUP_ONLY=1
+else
+  MERGED=${1:?path to the merged model}
+  NAME=${2:-hermione}
+fi
 QUANT=${QUANT:-Q4_K_M}
 
 if [ ! -d llama.cpp ]; then
@@ -17,12 +22,16 @@ fi
 # (CUDA on a GPU pod, Metal by default on a Mac; needs cmake).
 QUANTIZE=$(command -v llama-quantize || true)
 if [ -z "$QUANTIZE" ]; then
-  if [ ! -x llama.cpp/build/bin/llama-quantize ]; then
+  if [ ! -x llama.cpp/build/bin/llama-quantize ] || [ ! -x llama.cpp/build/bin/llama-server ]; then
     GPU_FLAG=""; command -v nvcc >/dev/null && GPU_FLAG="-DGGML_CUDA=ON"
     cmake -S llama.cpp -B llama.cpp/build $GPU_FLAG >/dev/null
     cmake --build llama.cpp/build --target llama-quantize llama-server -j >/dev/null
   fi
   QUANTIZE=llama.cpp/build/bin/llama-quantize
+fi
+
+if [ "$SETUP_ONLY" = 1 ]; then
+  exit 0
 fi
 
 python3 llama.cpp/convert_hf_to_gguf.py "$MERGED" --outtype f16 --outfile "$NAME-f16.gguf"
@@ -35,7 +44,15 @@ PARAMETER temperature 0.1
 PARAMETER num_ctx 8192
 MODEL
 
+sha256_file() {
+  if command -v sha256sum >/dev/null; then
+    sha256sum "$1" | cut -d" " -f1
+  else
+    shasum -a 256 "$1" | cut -d" " -f1
+  fi
+}
+
 echo "Done: $NAME-$QUANT.gguf"
-echo "SHA-256: $(shasum -a 256 "$NAME-$QUANT.gguf" | cut -d" " -f1)"
+echo "SHA-256: $(sha256_file "$NAME-$QUANT.gguf")"
 echo "Serve it:  llama-server -m $NAME-$QUANT.gguf --jinja --port 8080"
 echo "Or Ollama: ollama create hermione -f Modelfile && ollama serve"
