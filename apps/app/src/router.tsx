@@ -12,6 +12,7 @@ import { CaptureForm } from "@/components/capture-form";
 import { TodayPanel } from "@/components/today-panel";
 import { currentMember, localDay, todayFor } from "@hermione/core";
 import { useDueReminders } from "./reminders";
+import { useSpotlight } from "./spotlight";
 import { inTauri, tauriCommands } from "@hermione/core/tauri";
 
 // Pages ported so far. Everything else under a workspace shows a note and a
@@ -76,6 +77,7 @@ function PageError({ error }: { error: unknown }) {
 
 function Root() {
   useDueReminders();
+  useSpotlight();
   return (
     <>
       <DesktopFrame />

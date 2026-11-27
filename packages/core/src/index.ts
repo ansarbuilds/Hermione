@@ -35,3 +35,4 @@ export * from "./markdown-export";
 export * from "./csv";
 export * from "./importers";
 export * from "./reports";
+export * from "./spotlight";

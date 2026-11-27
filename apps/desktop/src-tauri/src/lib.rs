@@ -16,6 +16,7 @@ mod desktop_commands;
 mod keychain;
 mod models;
 mod net_commands;
+mod spotlight;
 mod store_commands;
 mod sync_commands;
 
@@ -70,6 +71,7 @@ pub fn run() {
             let handle = app.handle().clone();
             build_main_window(&handle)?;
             sync_commands::start(&handle);
+            spotlight::install(&handle);
             build_menu(&handle)?;
             build_tray(&handle)?;
             let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);

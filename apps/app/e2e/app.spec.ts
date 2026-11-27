@@ -816,6 +816,18 @@ test("off a Mac, shortcuts are shown with Ctrl", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Search and commands" })).toBeVisible();
 });
 
+test("a Spotlight result opens its issue or page, and nothing else", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.evaluate(() => (window as unknown as { hermione: { run(command: string): void } }).hermione.run("open:/w/hermione/settings"));
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/board$/);
+  await page.evaluate(() => (window as unknown as { hermione: { run(command: string): void } }).hermione.run("open:/w/hermione/issues/HER-2"));
+  await expect(page).toHaveURL(/\/issues\/HER-2$/);
+  await page.evaluate(() => (window as unknown as { hermione: { run(command: string): void } }).hermione.run("open:/w/hermione/pages/getting-started"));
+  await expect(page.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

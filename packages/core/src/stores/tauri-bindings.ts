@@ -59,6 +59,13 @@ export const commands = {
 	 *  decides when (once a day, after the hour the person picked) and what it says.
 	 */
 	notifyDigest: (title: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notify_digest", { title, body }, options),
+	/**
+	 *  Put these items in Spotlight, replacing what this run put there before.
+	 *  Returns how many were indexed.
+	 */
+	spotlightIndex: (items: SpotItem[], options?: InvokeOptions) => __TAURI_INVOKE<number>("spotlight_index", { items }, options),
+	/**  Take everything Hermione put in Spotlight out again (the setting turned off). */
+	spotlightClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("spotlight_clear", undefined, options),
 	/**  Compare this build with the latest GitHub release (used when the build has no updater key). */
 	updateInfo: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize>("update_info", undefined, options),
 	/**  Where the data is kept now. */
@@ -249,6 +256,13 @@ export type ServerView_Serialize = {
 	modelId: string | null,
 	memoryMb: number | null,
 	error?: string,
+};
+
+export type SpotItem = {
+	/**  The app path it opens, e.g. /w/hermione/issues/HER-3. */
+	id: string,
+	title: string,
+	description: string,
 };
 
 export type SyncAnswer = {

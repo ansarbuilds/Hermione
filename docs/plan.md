@@ -137,7 +137,7 @@ items.
 | C12 ✅ | Dependencies on the roadmap: blocked-by arrows, warnings | Plan realistically | L |
 | C13 ✅ | Workload view: points per person per sprint | Spot overload | M |
 | C14 ✅ | "My day": pick today's issues, a focused list | The Things-style daily habit | M |
-| C15 | Spotlight indexing: find issues from macOS search | Native feel | M |
+| C15 ✅ | Spotlight indexing: find issues from macOS search. Every live issue and page goes into CoreSpotlight (`src-tauri/src/spotlight.rs`, through the objc2 crates Tauri already builds), refreshed when the data changes; choosing a result opens it in Hermione. "Show issues and pages in Spotlight" in Settings → Privacy turns it off and empties the index. Choosing a result needs the signed app to check by hand | Native feel | M |
 | C16 ✅ | Recent items and search filters in ⌘K | Faster jumping | S |
 | C17 ✅ | Every action and setting searchable in ⌘K | Keyboard-first | S |
 

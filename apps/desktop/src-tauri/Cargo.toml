@@ -40,3 +40,7 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["typescript"] }
 # through rustls's platform verifier, so nothing new is built.
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = { version = "3", default-features = false }
+# Spotlight (src/spotlight.rs). Already built for Tauri's window code (tao), so nothing new is downloaded.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray", "NSDictionary", "NSDate"] }
+block2 = "0.6"

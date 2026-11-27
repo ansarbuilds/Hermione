@@ -38,6 +38,12 @@ export function DesktopFrame() {
     window.hermione = {
       run(command) {
         if (command.startsWith("go:")) return go(command.slice(3));
+        // A Spotlight result (C15): a full app path, checked by Rust and again here.
+        if (command.startsWith("open:")) {
+          const path = command.slice(5);
+          if (/^\/w\/[a-z0-9-]+\/(issues|pages)\/[A-Za-z0-9-]+$/.test(path)) router.push(path);
+          return;
+        }
         if (command.startsWith("toast:")) return void toast(command.slice(6));
         if (command.startsWith("update-ready:")) {
           return void toast({

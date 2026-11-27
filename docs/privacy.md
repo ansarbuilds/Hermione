@@ -17,6 +17,10 @@ Your projects, issues, sprints, pages, comments, attachments, settings and
 undo history are stored in a data folder on your Mac (shown in Settings →
 About). We never receive them. Deleting that folder removes them.
 
+Unless you turn it off in Settings → Privacy, issue and page titles and the
+start of their text are added to the Spotlight index on your Mac, so macOS
+search finds them. That index stays on the Mac.
+
 The assistant runs on your Mac, using the built-in engine or Hermione AI. Your
 requests and project data are not sent anywhere.
 
