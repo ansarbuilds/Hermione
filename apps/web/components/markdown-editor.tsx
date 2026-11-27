@@ -26,7 +26,9 @@ const commands: Command[] = [
 ];
 
 /**
- * A Markdown textarea with Write and Preview tabs (or both side by side),
+ * A Markdown textarea with Write, Visual and Preview tabs (or both side by side),
+ * Visual (C18) shows the text formatted and edits one block's Markdown in place, so
+ * the Markdown underneath never changes behind your back.
  * a formatting toolbar, ⌘B/⌘I/⌘K, and a / menu at the start of a line.
  * Works inside a form (pass `name`) or controlled (`value` + `onChange`).
  */
@@ -64,8 +66,17 @@ export function MarkdownEditor({
   const [inner, setInner] = useState(defaultValue);
   const apple = useApple();
   const [uploading, setUploading] = useState(0);
-  const text = value ?? inner;
-  const [mode, setMode] = useState<"write" | "preview" | "split">("write");
+  const full = value ?? inner;
+  const [mode, setMode] = useState<"write" | "visual" | "preview" | "split">(() => {
+    try {
+      return localStorage.getItem(modeKey) === "visual" ? "visual" : "write";
+    } catch {
+      return "write";
+    }
+  });
+  // Visual mode: the block being edited sits between these two fixed parts of the text.
+  const [edit, setEdit] = useState<{ before: string; after: string } | null>(null);
+  const text = edit && mode === "visual" ? full.slice(edit.before.length, full.length - edit.after.length) : full;
   const [slash, setSlash] = useState<{ start: number; query: string; active: number } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const [mention, setMention] = useState<{ start: number; query: string; active: number } | null>(null);
@@ -81,9 +92,14 @@ export function MarkdownEditor({
     update(next, mention.start + person.handle.length + 2);
   }
 
-  function update(next: string, caretStart?: number, caretEnd?: number) {
+  function setAll(next: string) {
     if (value === undefined) setInner(next);
     onChange?.(next);
+  }
+
+  /** `next` replaces what the textarea holds: the whole text, or in Visual mode the block being edited. */
+  function update(next: string, caretStart?: number, caretEnd?: number) {
+    setAll(edit && mode === "visual" ? edit.before + next + edit.after : next);
     if (caretStart !== undefined) {
       requestAnimationFrame(() => {
         area.current?.focus();
@@ -158,17 +174,76 @@ export function MarkdownEditor({
     { label: keyText("Link (⌘K)", apple), icon: "link", run: () => wrap("[", "](https://)", "link text") },
   ];
 
+  function choose(next: typeof mode) {
+    setMode(next);
+    setEdit(null);
+    if (next === "write" || next === "visual") {
+      try {
+        localStorage.setItem(modeKey, next);
+      } catch {
+        // Remembering the choice is a convenience.
+      }
+    }
+  }
+
+  /** Start editing the block at [start, end) of the whole text. */
+  function open(start: number, end: number) {
+    setEdit({ before: full.slice(0, start), after: full.slice(end) });
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      const length = end - start;
+      area.current?.setSelectionRange(length, length);
+    });
+  }
+
+  /** Stop editing; a block left empty takes its blank lines with it. */
+  function finish() {
+    if (!edit) return;
+    if (!text.trim()) {
+      const before = edit.before.replace(/\s+$/, "");
+      const after = edit.after.replace(/^\s+/, "");
+      setAll(before && after ? `${before}\n\n${after}` : before || after);
+    }
+    setEdit(null);
+  }
+
+  function addBlock() {
+    const before = full.trim() ? `${full.replace(/\s+$/, "")}\n\n` : "";
+    setAll(before);
+    setEdit({ before, after: "" });
+    requestAnimationFrame(() => area.current?.focus());
+  }
+
+  const blocksOf = (source: string, offset: number) =>
+    blockRanges(source).map(([start, end], index) => (
+      <div
+        key={`${offset + start}-${index}`}
+        className="md-block"
+        onClick={(event) => {
+          if ((event.target as Element).closest("a, button, input, summary, details")) return;
+          open(offset + start, offset + end);
+        }}
+      >
+        <Markdown source={source.slice(start, end)} />
+        <button type="button" className="md-block-edit" aria-label={`Edit block: ${source.slice(start, end).replace(/[#>*_`\-\[\]]/g, "").trim().slice(0, 40)}`} onClick={() => open(offset + start, offset + end)}>
+          <Icon name="edit" size={13} />
+        </button>
+      </div>
+    ));
+
+  const visual = mode === "visual";
+
   return (
     <div className="md-editor" data-mode={mode}>
       <div className="md-tabs">
         <div role="tablist" aria-label={`${label} view`} className="md-tablist">
-          {(["write", "preview", ...(allowSplit ? (["split"] as const) : [])] as const).map((item) => (
-            <button key={item} type="button" role="tab" aria-selected={mode === item} onClick={() => setMode(item)}>
-              {item === "write" ? "Write" : item === "preview" ? "Preview" : "Side by side"}
+          {(["write", "visual", "preview", ...(allowSplit ? (["split"] as const) : [])] as const).map((item) => (
+            <button key={item} type="button" role="tab" aria-selected={mode === item} onClick={() => choose(item)}>
+              {item === "write" ? "Write" : item === "visual" ? "Visual" : item === "preview" ? "Preview" : "Side by side"}
             </button>
           ))}
         </div>
-        {mode !== "preview" ? (
+        {mode !== "preview" && (!visual || edit) ? (
           <div className="md-toolbar" role="toolbar" aria-label="Formatting">
             {tools.map((tool) => (
               <button key={tool.label} type="button" title={tool.label} aria-label={tool.label} onMouseDown={(event) => event.preventDefault()} onClick={tool.run}>
@@ -179,13 +254,40 @@ export function MarkdownEditor({
         ) : null}
       </div>
       <div className="md-panes">
+        {visual && name ? <input type="hidden" name={name} value={full} /> : null}
+        {visual ? (
+          <div className="md-visual" aria-label={`${label}, visual`} role="group">
+            {edit ? blocksOf(edit.before, 0) : blocksOf(full, 0)}
+            {edit ? writer() : null}
+            {edit ? blocksOf(edit.after, full.length - edit.after.length) : null}
+            {!full.trim() && !edit ? <p className="muted md-visual-empty">{placeholder}</p> : null}
+            {!edit ? (
+              <button type="button" className="text-button md-block-add" onClick={addBlock}>
+                <Icon name="plus" size={13} /> Add a block
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          writer()
+        )}
+        {mode === "preview" || mode === "split" ? (
+          <div className="md-preview" aria-label={`${label} preview`}>
+            {text.trim() ? <Markdown source={text} /> : <p className="muted">Nothing to preview yet.</p>}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  function writer() {
+    return (
         <div className="md-write" hidden={mode === "preview"}>
           <textarea
             ref={area}
             id={id}
-            name={name}
-            aria-label={label}
-            rows={rows}
+            name={visual ? undefined : name}
+            aria-label={visual ? `${label}, this block` : label}
+            rows={visual ? Math.max(2, text.split("\n").length + 1) : rows}
             value={text}
             placeholder={placeholder}
             autoFocus={autoFocus}
@@ -226,6 +328,11 @@ export function MarkdownEditor({
                 setSlash(null);
                 return;
               }
+              if (visual && event.key === "Escape") {
+                event.preventDefault();
+                finish();
+                return;
+              }
               if (event.metaKey || event.ctrlKey) {
                 const key = event.key.toLowerCase();
                 if (key === "b") {
@@ -263,6 +370,8 @@ export function MarkdownEditor({
               window.setTimeout(() => {
                 setSlash(null);
                 setMention(null);
+                // Leaving the block in Visual mode shows it formatted again.
+                if (visual && document.activeElement !== area.current) finish();
               }, 150)
             }
             onPaste={(event) => {
@@ -327,12 +436,33 @@ export function MarkdownEditor({
             </ul>
           ) : null}
         </div>
-        {mode !== "write" ? (
-          <div className="md-preview" aria-label={`${label} preview`}>
-            {text.trim() ? <Markdown source={text} /> : <p className="muted">Nothing to preview yet.</p>}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
+    );
+  }
+}
+
+const modeKey = "hermione.editor-mode";
+
+/**
+ * The top-level blocks of Markdown text as [start, end) ranges: runs of lines
+ * between blank lines, with a ``` fence kept whole even when it has blank lines.
+ */
+export function blockRanges(source: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  let start = -1;
+  let fence = false;
+  let at = 0;
+  for (const line of source.split("\n")) {
+    const end = at + line.length;
+    const blank = line.trim() === "";
+    if (!fence && blank) {
+      if (start >= 0) ranges.push([start, at - 1]);
+      start = -1;
+    } else {
+      if (start < 0) start = at;
+      if (line.trimStart().startsWith("```")) fence = !fence;
+    }
+    at = end + 1;
+  }
+  if (start >= 0) ranges.push([start, source.length]);
+  return ranges;
 }

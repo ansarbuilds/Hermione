@@ -490,6 +490,43 @@ test("a page draws Mermaid flowcharts and sequence diagrams, and keeps other kin
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).slice(0, 3).join(" | ")}`)).toEqual([]);
 });
 
+test("Visual mode shows a page formatted and edits one block's Markdown at a time", async ({ page }) => {
+  await page.goto(`${W}/pages/new?template=blank`);
+  await settle(page);
+  await page.getByLabel("Title").fill("Written visually");
+  await page.getByRole("tab", { name: "Visual" }).click();
+  const visual = page.getByRole("group", { name: "Content, visual" });
+  await visual.getByRole("button", { name: "Add a block" }).click();
+  const block = page.getByRole("textbox", { name: "Content, this block" });
+  await block.fill("## Plan");
+  await block.press("Escape");
+  await expect(visual.getByRole("heading", { name: /^Plan(Link|$)/ })).toBeVisible();
+  await visual.getByRole("button", { name: "Add a block" }).click();
+  await block.fill("Ship it **soon**.\n\n```\na\n\nb\n```");
+  await block.press("Escape");
+  await expect(visual.locator("strong", { hasText: "soon" })).toBeVisible();
+  // A code fence with a blank line inside stays one block.
+  await expect(visual.locator(".md-block")).toHaveCount(3);
+  await settle(page);
+  const axe = await new AxeBuilder({ page }).include(".md-visual").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(axe.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).slice(0, 2).join(" | ")}`)).toEqual([]);
+  await visual.getByRole("button", { name: "Edit block: Plan" }).click();
+  await expect(block).toHaveValue("## Plan");
+  await block.fill("## Plan B");
+  await block.press("Escape");
+  await expect(visual.getByRole("heading", { name: /^Plan B/ })).toBeVisible();
+  // Write mode shows the whole Markdown, unchanged around the edit.
+  await page.getByRole("tab", { name: "Write" }).click();
+  await expect(page.getByRole("textbox", { name: "Content" })).toHaveValue("## Plan B\n\nShip it **soon**.\n\n```\na\n\nb\n```");
+  await page.getByRole("tab", { name: "Visual" }).click();
+  await page.getByRole("button", { name: "Create page" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Written visually" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Plan B/ })).toBeVisible();
+  await expect(page.locator("article strong", { hasText: "soon" })).toBeVisible();
+  // The choice is remembered; put it back for the other tests.
+  await page.evaluate(() => localStorage.removeItem("hermione.editor-mode"));
+});
+
 test("a page saved as a template starts new pages, and the template can be removed", async ({ page }) => {
   await page.goto(`${W}/pages/getting-started`);
   await settle(page);

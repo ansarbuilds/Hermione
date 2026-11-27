@@ -145,7 +145,7 @@ items.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| C18 | Rich-text editor (WYSIWYG, Markdown underneath) for pages and descriptions | Non-technical users | L |
+| C18 ✅ | Rich-text editor (WYSIWYG, Markdown underneath) for pages and descriptions: a Visual tab in every editor shows the text formatted, block by block; click a block (or its Edit button) to change just its Markdown, with the toolbar, / menu, @mentions and files working there. No editor library: the Markdown is always the source, so nothing is converted back from HTML. Remembers Write or Visual | Non-technical users | L |
 | C19 ✅ | Right-click menus on cards, rows and pages | Expected on the Mac | M |
 | C20 ✅ | Board multi-select (shift/⌘-click) with bulk move and edit | Fewer repeated drags | M |
 | C21 ✅ | Reorder sub-issues; turn a checklist line into an issue | Breaking work down | S |
