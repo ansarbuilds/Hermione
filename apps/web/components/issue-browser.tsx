@@ -4,7 +4,7 @@ import { ExampleButton } from "./example-button";
 import { EmptyArt } from "./illustrations";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import { compareRank, type IssueType, type Priority } from "@hermione/domain";
 import { matchesFilter, parseFilter, type FilterContext } from "@hermione/core";
 import { bulkUpdate, deleteIssues, deleteView, rankIssue, saveView, setArchived, type EditableField } from "@/app/w/[workspace]/issues/work-actions";
@@ -146,7 +146,38 @@ export function IssueBrowser({
     .filter((row) => !query.terms.length && !query.text.length ? true : matchesFilter(row, query, context))
     .sort((a, b) => compare(a, b, sort) * dir);
 
-  const canRank = rankable && editable && sort === "rank" && dir === 1 && !filtered;
+  // Group by (C10): rows keep their sort inside each group.
+  const groupBy = (["status", "assignee", "priority", "label", "parent", "sprint"] as const).find((name) => name === get("group")) ?? null;
+  const groupOf = (row: IssueRow): { id: string; name: string; order: number | string } => {
+    switch (groupBy) {
+      case "status":
+        return { id: row.statusId, name: row.statusName, order: row.statusPosition };
+      case "assignee":
+        return { id: row.assigneeId ?? "", name: row.assigneeName ?? "Unassigned", order: row.assigneeName ? `a${row.assigneeName}` : "z" };
+      case "priority":
+        return { id: row.priority, name: priorityLabel[row.priority], order: priorityOrder.indexOf(row.priority) };
+      case "label":
+        return { id: row.labels[0] ?? "", name: row.labels[0] ?? "No label", order: row.labels[0] ? `a${row.labels[0].toLowerCase()}` : "z" };
+      case "parent":
+        return { id: row.parentKey ?? "", name: row.parentKey ?? "No parent", order: row.parentKey ? `a${String(row.parentKey).padStart(12, "0")}` : "z" };
+      case "sprint":
+        return { id: row.sprintName ?? "", name: row.sprintName ?? "Backlog", order: row.sprintName ? `a${row.sprintName}` : "z" };
+      default:
+        return { id: "", name: "", order: 0 };
+    }
+  };
+  if (groupBy) {
+    const order = (row: IssueRow) => groupOf(row).order;
+    visible.sort((a, b) => {
+      const x = order(a);
+      const y = order(b);
+      return x === y ? 0 : x < y ? -1 : 1;
+    });
+  }
+  const groupCounts = new Map<string, number>();
+  if (groupBy) for (const row of visible) groupCounts.set(groupOf(row).id, (groupCounts.get(groupOf(row).id) ?? 0) + 1);
+
+  const canRank = rankable && editable && sort === "rank" && dir === 1 && !filtered && !groupBy;
   const allSelected = visible.length > 0 && visible.every((row) => selected.has(row.id));
   const visibleIds = new Set(visible.map((row) => row.id));
   const ids = [...selected].filter((id) => visibleIds.has(id));
@@ -240,6 +271,21 @@ export function IssueBrowser({
             }}
           />
         </label>
+        <Select
+          className="toolbar-select"
+          label="Group by"
+          value={groupBy ?? ""}
+          onChange={(value) => set({ group: value })}
+          options={[
+            { value: "", label: "No grouping", icon: <Icon name="layers" /> },
+            { value: "status", label: "Group by status" },
+            { value: "assignee", label: "Group by assignee" },
+            { value: "priority", label: "Group by priority" },
+            { value: "parent", label: "Group by epic / parent" },
+            { value: "label", label: "Group by label" },
+            { value: "sprint", label: "Group by sprint" },
+          ]}
+        />
         <Select
           className="toolbar-select"
           label="Type"
@@ -383,6 +429,14 @@ export function IssueBrowser({
             </thead>
             <tbody>
               {shown.map((row, index) => (
+                <Fragment key={row.id}>
+                {groupBy && (index === 0 || groupOf(shown[index - 1]!).id !== groupOf(row).id) ? (
+                  <tr className="group-row">
+                    <th scope="rowgroup" colSpan={7 + (editable ? 1 : 0)}>
+                      {groupOf(row).name} <span className="count">{groupCounts.get(groupOf(row).id) ?? 0}</span>
+                    </th>
+                  </tr>
+                ) : null}
                 <tr
                   key={row.id}
                   style={{ "--i": Math.min(index, 14) } as React.CSSProperties}
@@ -488,6 +542,7 @@ export function IssueBrowser({
                     )}
                   </td>
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -233,6 +233,15 @@ test("board filters can be saved as a view and applied again", async ({ page }) 
   await expect(mine).toHaveAttribute("aria-pressed", "true");
   await page.goto(`${W}/issues`);
   await expect(page.locator(".views")).not.toContainText("Just mine");
+});
+
+test("the issue list groups by status with a count per group", async ({ page }) => {
+  await page.goto(`${W}/issues?group=status`);
+  await settle(page);
+  const groups = page.locator("tbody tr.group-row");
+  expect(await groups.count()).toBeGreaterThan(1);
+  const counted = await groups.locator(".count").allTextContents();
+  expect(counted.reduce((sum, n) => sum + Number(n), 0)).toBe(await page.locator("tbody tr:not(.group-row)").count());
 });
 
 test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {

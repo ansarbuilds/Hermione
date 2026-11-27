@@ -132,7 +132,7 @@ items.
 | --- | --- | --- | --- |
 | C8 ✅ | Filter language: `status:open assignee:me due<7d label:web` (and @name, #label, p1, is:late, -negation, "phrases") in the issue list and backlog, with clickable building blocks | Power users, and the assistant can write it | L |
 | C9 ✅ | Saved views on board and backlog, not just the list (each page keeps its own) | Everyone has their own board | M |
-| C10 | Group by assignee, status, epic or label in the list | Scan work faster | M |
+| C10 ✅ | Group by assignee, status, epic, label, priority or sprint in the list and backlog, with counts; saved with views | Scan work faster | M |
 | C11 | Calendar view by due date | Deadlines at a glance | M |
 | C12 | Dependencies on the roadmap: blocked-by arrows, warnings | Plan realistically | L |
 | C13 | Workload view: points per person per sprint | Spot overload | M |
