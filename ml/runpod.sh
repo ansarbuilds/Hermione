@@ -24,6 +24,7 @@
 #   HF_REPO=you/hermione-models   where to upload (needs HF_TOKEN); else upload by hand
 #   QUICK=1              a smoke run: 600 examples, a few steps, no pass mark
 set -euo pipefail
+export PIP_BREAK_SYSTEM_PACKAGES=1
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ML="$ROOT/ml"
@@ -54,7 +55,7 @@ say "Installing the training tools"
 python3 -c "import unsloth" 2>/dev/null || pip install -q -r requirements.txt
 
 say "Preparing llama.cpp"
-(cd "$OUT" && "$ML/export_gguf.sh" --setup-only)
+(cd "$OUT" && bash "$ML/export_gguf.sh" --setup-only)
 
 say "Writing the training data ($COUNT examples each)"
 python3 generate_dataset.py --count "$COUNT" --out "$OUT/data-ai"
@@ -106,7 +107,7 @@ for size in $SIZES; do
     python3 train.py --model "$(base_model "$size")" --data "$data" --out "$run" --epochs "$EPOCHS"
 
     say "$name: exporting"
-    (cd "$OUT" && "$ML/export_gguf.sh" "$run/merged" "$name")
+    (cd "$OUT" && bash "$ML/export_gguf.sh" "$run/merged" "$name")
     file="$OUT/$name-Q4_K_M.gguf"
 
     say "$name: scoring the trained model (pass mark $MIN_EXACT)"

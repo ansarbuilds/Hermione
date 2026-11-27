@@ -4,6 +4,7 @@
 # Produces hermione-2b-Q4_K_M.gguf (about 1.3 GB for 2B, 2.5 GB for 4B) and an Ollama Modelfile.
 # Also prints its SHA-256 for HERMIONE_MODEL_SHA256.
 set -euo pipefail
+export PIP_BREAK_SYSTEM_PACKAGES=1
 SETUP_ONLY=0
 if [ "${1:-}" = "--setup-only" ]; then
   SETUP_ONLY=1
