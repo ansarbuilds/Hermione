@@ -257,6 +257,10 @@ export interface Page {
   icon?: string | null;
   /** A CSS gradient or colour name for the cover band. */
   cover?: string | null;
+  /** Labels for finding pages (C35). */
+  labels?: string[];
+  /** Only its author sees a private page (C35). */
+  private?: boolean;
 }
 
 /** An automation rule (C27): when something happens to an issue, do one thing. */

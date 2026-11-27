@@ -5,7 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { CommentThread } from "@/components/issue-panels";
 import { Markdown } from "@/components/markdown";
-import { InlineCommenter, PageLook, PageMenu, RestoreVersion, SaveAsTemplate, TableOfContents } from "@/components/page-tools";
+import { InlineCommenter, PageLook, PageMenu, PageMeta, RestoreVersion, SaveAsTemplate, TableOfContents } from "@/components/page-tools";
 import { PageTree } from "@/components/page-tree";
 import { Backlinks } from "@/components/backlinks";
 import { IssueQuery } from "@/components/issue-query";
@@ -71,6 +71,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
             ))}
           </p>
           <h1>{shown ? shown.title : page.title}</h1>
+          {!shown ? <PageMeta slug={workspace.slug} pageId={page.id} labels={page.labels ?? []} isPrivate={Boolean(page.private)} isAuthor={me?.user.id === page.authorId} editable={editable} /> : null}
           {archived ? (
             <p className="archived-note">
               <Icon name="folder" size={14} /> Archived. It's hidden from the page tree until you restore it.

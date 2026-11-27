@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addComment } from "@/app/w/[workspace]/issues/work-actions";
-import { deletePage, deletePageTemplate, restorePageVersion, savePageTemplate, setPageArchived, setPageLook } from "@/app/w/[workspace]/pages/actions";
+import { deletePage, deletePageTemplate, restorePageVersion, savePageTemplate, setPageArchived, setPageLook, setPageMeta } from "@/app/w/[workspace]/pages/actions";
 import { Icon } from "./icons";
 import { useAction } from "./use-action";
 
@@ -112,6 +113,68 @@ export function PageMenu({ slug, pageId, archived, hasChildren }: { slug: string
         </button>
       )}
     </>
+  );
+}
+
+/** A page's labels and, for its author, the Private switch (C35). */
+export function PageMeta({ slug, pageId, labels, isPrivate, isAuthor, editable }: { slug: string; pageId: string; labels: string[]; isPrivate: boolean; isAuthor: boolean; editable: boolean }) {
+  const { run, pending } = useAction();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(labels.join(", "));
+  const [priv, setPriv] = useState(isPrivate);
+  useEffect(() => setPriv(isPrivate), [isPrivate]);
+  return (
+    <div className="page-meta">
+      {priv ? (
+        <span className="private-badge">
+          <Icon name="shield" size={11} /> Private, only you can see it
+        </span>
+      ) : null}
+      {!editing
+        ? labels.map((label) => (
+            <Link key={label} className="page-label" href={`/w/${slug}/pages?label=${encodeURIComponent(label)}`}>
+              #{label}
+            </Link>
+          ))
+        : null}
+      {editable && editing ? (
+        <form
+          className="page-meta-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const ok = await run(() => setPageMeta(slug, pageId, { labels: text.split(",").map((item) => item.trim()).filter(Boolean) }), "Labels saved.");
+            if (ok) setEditing(false);
+          }}
+        >
+          <input type="text" autoFocus value={text} onChange={(event) => setText(event.target.value)} aria-label="Page labels, separated by commas" placeholder="design, onboarding" />
+          <button type="submit" className="button button-sm" disabled={pending}>
+            Save
+          </button>
+          <button type="button" className="button button-sm button-ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </form>
+      ) : editable ? (
+        <button type="button" className="text-button" onClick={() => setEditing(true)}>
+          {labels.length ? "Edit labels" : "Add labels"}
+        </button>
+      ) : null}
+      {isAuthor && editable ? (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={priv}
+            onChange={async (event) => {
+              const next = event.target.checked;
+              setPriv(next);
+              const ok = await run(() => setPageMeta(slug, pageId, { private: next }), next ? "Only you can see this page now." : "The page is shared with the project again.");
+              if (!ok) setPriv(!next);
+            }}
+          />
+          Private
+        </label>
+      ) : null}
+    </div>
   );
 }
 

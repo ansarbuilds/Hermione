@@ -30,12 +30,15 @@ function parentPath(pages: Page[], page: Page): string | null {
 import type { Workspace } from "@hermione/domain";
 
 /** Shared by the Next.js page and the Vite app. */
-export function PagesView({ workspace, canSave }: { workspace: Workspace; canSave: boolean }) {
+export function PagesView({ workspace, canSave, label }: { workspace: Workspace; canSave: boolean; label?: string }) {
   const base = `/w/${workspace.slug}`;
 
   const archived = workspace.pages.filter((page) => page.status === "archived");
+  const allLabels = [...new Set(workspace.pages.flatMap((page) => page.labels ?? []))].sort((a, b) => a.localeCompare(b));
+  const wanted = label?.toLowerCase();
   const pages = workspace.pages
     .filter((page) => page.status !== "archived")
+    .filter((page) => !wanted || (page.labels ?? []).some((item) => item.toLowerCase() === wanted))
     .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
 
   return (
@@ -57,7 +60,22 @@ export function PagesView({ workspace, canSave }: { workspace: Workspace; canSav
         ) : null}
       </header>
 
-      {pages.length === 0 ? (
+      {allLabels.length ? (
+        <nav className="page-label-filter" aria-label="Filter pages by label">
+          <Link href={`${base}/pages`} className="chip" aria-current={!wanted ? "page" : undefined}>
+            All pages
+          </Link>
+          {allLabels.map((item) => (
+            <Link key={item} href={`${base}/pages?label=${encodeURIComponent(item)}`} className="chip" aria-current={wanted === item.toLowerCase() ? "page" : undefined}>
+              #{item}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
+      {pages.length === 0 && wanted ? (
+        <p className="muted">No pages have the label #{label}.</p>
+      ) : pages.length === 0 ? (
         <div className="empty-state">
           <EmptyArt kind="pages" />
           <strong>No pages yet.</strong>
@@ -83,7 +101,14 @@ export function PagesView({ workspace, canSave }: { workspace: Workspace; canSav
                   <span className="page-index-icon" data-emoji={Boolean(page.icon)} aria-hidden="true">
                     {page.icon ? page.icon : <Icon name={children > 0 ? "book" : "file"} size={18} />}
                   </span>
-                  <span className="page-index-title">{page.title}</span>
+                  <span className="page-index-title">
+                    {page.title}
+                    {page.private ? (
+                      <span className="private-badge">
+                        <Icon name="shield" size={11} /> Private
+                      </span>
+                    ) : null}
+                  </span>
                   {summary ? <span className="page-index-excerpt">{summary}</span> : null}
                   <span className="page-index-meta">
                     <span>
@@ -101,6 +126,9 @@ export function PagesView({ workspace, canSave }: { workspace: Workspace; canSav
                         {under}
                       </span>
                     ) : null}
+                    {(page.labels ?? []).map((item) => (
+                      <span key={item} className="page-label">#{item}</span>
+                    ))}
                     {page.comments.length ? (
                       <span>
                         <Icon name="message" size={12} />

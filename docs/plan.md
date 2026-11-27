@@ -172,7 +172,7 @@ items.
 | C32 ✅ | Backlinks: "linked from" on pages and issues | A real knowledge base | S |
 | C33 | Mermaid diagrams in Markdown | Architecture docs | S |
 | C34 ✅ | Custom page templates and a template gallery | Faster writing | S |
-| C35 | Page labels and private pages | Organisation and privacy | M |
+| C35 ✅ | Page labels and private pages | Organisation and privacy | M |
 | C36 | Export a page to PDF or Markdown | Share outside Hermione | S |
 
 ### Import, export and integrations

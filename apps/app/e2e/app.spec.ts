@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`, `${W}/pages?label=design`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -487,6 +487,29 @@ test("a page saved as a template starts new pages, and the template can be remov
   await settle(page);
   await page.getByRole("button", { name: "Delete the template Team onboarding" }).click();
   await expect(page.getByRole("link", { name: /Team onboarding/ })).toHaveCount(0);
+});
+
+test("a page gets labels, the list filters by them, and its author can make it private", async ({ page }) => {
+  await page.goto(`${W}/pages/new?template=blank`);
+  await settle(page);
+  await page.getByLabel("Title").fill("Design principles");
+  await page.getByRole("textbox", { name: "Content" }).fill("Clarity first.");
+  await page.getByRole("button", { name: "Create page" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Design principles" })).toBeVisible();
+  await page.getByRole("button", { name: "Add labels" }).click();
+  await page.getByRole("textbox", { name: "Page labels, separated by commas" }).fill("design, principles");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("link", { name: "#design" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Private" }).check();
+  await expect(page.getByText("Private, only you can see it")).toBeVisible();
+  await page.goto(`${W}/pages`);
+  await settle(page);
+  await page.getByRole("navigation", { name: "Filter pages by label" }).getByRole("link", { name: "#design" }).click();
+  await expect(page).toHaveURL(/label=design/);
+  const list = page.locator(".page-index");
+  await expect(list.getByRole("link", { name: /Design principles/ })).toBeVisible();
+  await expect(list.getByText("Private")).toBeVisible();
+  await expect(list.locator("li")).toHaveCount(1);
 });
 
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {

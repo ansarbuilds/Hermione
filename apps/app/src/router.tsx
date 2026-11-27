@@ -259,7 +259,11 @@ const homeRoute = simpleRoute("/", HomeView);
 const pagesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "pages",
-  component: () => <PagesView workspace={useWorkspace()} canSave />,
+  validateSearch: (search: Record<string, unknown>) => ({ label: text(search.label) }),
+  component: function Pages() {
+    const { label } = pagesRoute.useSearch();
+    return <PagesView workspace={useWorkspace()} canSave label={label} />;
+  },
 });
 const issuesRoute = simpleRoute("issues", IssuesView);
 const newIssueRoute = simpleRoute("issues/new", NewIssueView);

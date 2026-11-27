@@ -1,4 +1,5 @@
-import { createLibrary, createLive, defaultAssistant, MemoryStore, type Store } from "@hermione/core";
+import { createLibrary, createLive, currentMember, defaultAssistant, forViewer, MemoryStore, type Store } from "@hermione/core";
+import type { Workspace } from "@hermione/domain";
 import { BrowserStore } from "@hermione/core/browser";
 import { TauriStore } from "@hermione/core/tauri";
 
@@ -75,8 +76,17 @@ export async function copyDataTo(_folder: string): Promise<void> {
 export const live = createLive(library);
 
 /** Read a workspace from the store into the cache. */
-export const loadWorkspace = live.load;
-export const cachedWorkspace = live.get;
+// Other people's private pages (C35) never reach a view.
+// Same input, same object, so pages that compare by identity don't re-render for nothing.
+const views = new WeakMap<Workspace, Workspace>();
+function viewed<T extends Workspace | null | undefined>(workspace: T): T {
+  if (!workspace) return workspace;
+  let view = views.get(workspace);
+  if (!view) views.set(workspace, (view = forViewer(workspace, currentMember(workspace)?.user.id ?? null)));
+  return view as T;
+}
+export const loadWorkspace = async (slug: string) => viewed(await live.load(slug));
+export const cachedWorkspace = (slug: string) => viewed(live.get(slug));
 /** Reload every cached workspace, then let pages re-render. */
 export const refreshData = live.refresh;
 export const subscribeData = live.subscribe;

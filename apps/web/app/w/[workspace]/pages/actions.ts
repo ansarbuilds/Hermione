@@ -92,3 +92,8 @@ export async function savePageTemplate(slug: string, template: { name: string; d
 export async function deletePageTemplate(slug: string, id: string) {
   return attempt(() => commit(slug, { type: "pageTemplate.delete", id }));
 }
+
+/** Labels and privacy for a page (C35). */
+export async function setPageMeta(slug: string, pageId: string, meta: { labels?: string[]; private?: boolean }) {
+  return attempt(() => commit(slug, { type: "page.meta", pageId, ...meta }));
+}

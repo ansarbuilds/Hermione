@@ -130,3 +130,45 @@ export function deletePage(workspace: Workspace, pageId: string) {
   for (const child of workspace.pages) if (child.parentId === pageId) child.parentId = page.parentId;
   workspace.pages = workspace.pages.filter((item) => item.id !== pageId);
 }
+
+/** Labels and privacy for a page (C35). Only the author can make a page private or share it again. */
+export function setPageMeta(workspace: Workspace, pageId: string, input: { labels?: string[]; private?: boolean }, ctx: Ctx) {
+  const page = findPage(workspace, pageId);
+  if (input.labels) {
+    const seen = new Set<string>();
+    const labels: string[] = [];
+    for (const raw of input.labels) {
+      const label = raw.trim().replace(/^#/, "").slice(0, 32);
+      if (!label || seen.has(label.toLowerCase())) continue;
+      seen.add(label.toLowerCase());
+      labels.push(label);
+    }
+    if (labels.length > 10) invalid("A page can have up to 10 labels.");
+    if (labels.length) page.labels = labels;
+    else delete page.labels;
+  }
+  if (input.private !== undefined) {
+    if (page.authorId !== ctx.actorId) throw new CoreError("Only the person who wrote this page can change who sees it.", "not_allowed");
+    if (input.private) page.private = true;
+    else delete page.private;
+  }
+}
+
+/** Someone else's private page can't be read or changed (C35). */
+export function guardPrivate(workspace: Workspace, change: { type: string } & Record<string, unknown>, ctx: Ctx) {
+  const pageId = typeof change.pageId === "string" ? change.pageId : change.type === "comment.add" && change.target === "page" && typeof change.id === "string" ? change.id : null;
+  if (!pageId) return;
+  const page = workspace.pages.find((item) => item.id === pageId);
+  if (page?.private && page.authorId !== ctx.actorId) throw new CoreError("That page is private.", "not_allowed");
+}
+
+/** The workspace as one person sees it: other people's private pages left out, their subpages moved to the top. */
+export function forViewer(workspace: Workspace, viewerId: string | null): Workspace {
+  const hidden = new Set(workspace.pages.filter((page) => page.private && page.authorId !== viewerId).map((page) => page.id));
+  if (!hidden.size) return workspace;
+  // Their subpages stay visible, at the top level, so nothing of yours goes missing.
+  return {
+    ...workspace,
+    pages: workspace.pages.filter((page) => !hidden.has(page.id)).map((page) => (page.parentId && hidden.has(page.parentId) ? { ...page, parentId: null } : page)),
+  };
+}

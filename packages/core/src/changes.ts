@@ -69,6 +69,7 @@ export type Change =
   | { type: "page.move"; pageId: string; parentId: string | null; beforeId: string | null }
   | { type: "page.look"; pageId: string; icon?: string | null; cover?: string | null }
   | { type: "page.archive"; pageId: string; archived: boolean }
+  | { type: "page.meta"; pageId: string; labels?: string[]; private?: boolean }
   | { type: "page.delete"; pageId: string }
   | { type: "project.update"; name: string; description: string }
   | { type: "project.look"; icon?: string | null; color?: string | null }
@@ -254,6 +255,7 @@ export function permissionFor(change: Change): Action {
     case "page.move":
     case "page.look":
     case "page.archive":
+    case "page.meta":
     case "page.delete":
       return "page.edit";
     default:
@@ -285,6 +287,7 @@ function targetsOf(change: Change, result: unknown): string[] {
  */
 export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: Ctx): { record: ChangeRecord; result: ResultOf<C["type"]> } {
   allowed(draft, ctx, permissionFor(change));
+  pages.guardPrivate(draft, change, ctx);
   let result: unknown;
   const c = change as Change;
   // Rules (C27) look at what was created or moved. Not for restoring from the Trash or editing the rules.
@@ -433,6 +436,9 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "page.archive":
       pages.setPageArchived(draft, c.pageId, c.archived);
+      break;
+    case "page.meta":
+      pages.setPageMeta(draft, c.pageId, c, ctx);
       break;
     case "page.delete":
       trash.trashPage(draft, c.pageId, ctx);

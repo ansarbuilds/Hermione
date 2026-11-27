@@ -93,6 +93,8 @@ export function describeChange(change: Change, workspace: Workspace): string {
       return "Removed a goal";
     case "pageTemplate.save":
       return change.id ? `Edited the page template “${change.name}”` : `Saved the page template “${change.name}”`;
+    case "page.meta":
+      return change.private === true ? "Made a page private" : change.private === false ? "Shared a page with the project" : "Changed a page's labels";
     case "pageTemplate.delete":
       return "Removed a page template";
     case "goal.link":

@@ -3282,3 +3282,15 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
 .template-delete:hover, .template-delete:focus-visible { background: var(--hover); color: var(--danger); }
 .template-form { display: inline-flex; align-items: center; gap: 6px; }
 .template-form input { min-height: 30px; padding: 2px 8px; border: 0; border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* Page labels and private pages (C35) */
+.page-label-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.page-label-filter a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent); }
+.page-label { color: var(--accent-text); font-weight: 600; }
+.private-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--hover); color: var(--ink-soft); font-size: 11px; font-weight: 650; line-height: 20px; vertical-align: middle; }
+.page-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; }
+.page-meta .page-label { font-size: 13px; text-decoration: none; }
+.page-meta-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.page-meta-form input[type="text"] { min-height: 30px; min-width: 220px; padding: 2px 8px; border: 0; border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.page-meta .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.page-meta .check input { accent-color: var(--accent); }
