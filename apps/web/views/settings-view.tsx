@@ -9,6 +9,7 @@ import type { PlanStatus } from "@/lib/plans";
 import { AssistantSettings } from "@/components/assistant-settings";
 import { PlanSettings } from "@/components/plan-settings";
 import { currentMember, daysLeft } from "@hermione/core";
+import { AutomationSettings } from "@/components/automation-settings";
 import { AboutSettings, PrivacySettings } from "@/components/about-settings";
 import { SyncSettings } from "@/components/sync";
 import type { IconName } from "@/components/icons";
@@ -24,6 +25,7 @@ const groups: { title: string; items: { id: string; label: string; icon: IconNam
       { id: "labels", label: "Labels", icon: "hash" },
       { id: "fields", label: "Custom fields", icon: "layers" },
       { id: "recurring", label: "Recurring", icon: "history" },
+      { id: "automations", label: "Automations", icon: "zap" },
       { id: "trash", label: "Trash", icon: "folder" },
     ],
   },
@@ -117,6 +119,15 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
           ) : null}
           {section === "fields" ? <FieldSettings slug={workspace.slug} fields={workspace.customFields ?? []} /> : null}
           {section === "recurring" ? <RecurringSettings slug={workspace.slug} rules={workspace.recurring ?? []} users={workspace.users.map((user) => ({ id: user.id, name: user.name }))} /> : null}
+          {section === "automations" ? (
+            <AutomationSettings
+              slug={workspace.slug}
+              rules={workspace.automations ?? []}
+              statuses={[...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => ({ value: status.id, label: status.name }))}
+              users={workspace.users.map((user) => ({ value: user.id, label: user.name }))}
+              labels={[...new Set(workspace.issues.flatMap((issue) => issue.labels))].sort()}
+            />
+          ) : null}
           {section === "trash" ? (
             <TrashSettings
               slug={workspace.slug}

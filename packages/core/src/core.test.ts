@@ -301,3 +301,26 @@ test("workflow rules: a status can limit where issues come from and what they ne
   w = apply(w, { type: "status.rules", statusId: done.id, from: null, requires: [] }, ctx()).workspace;
   assert.equal(w.workflow.statuses.find((s) => s.id === done.id)!.from, undefined);
 });
+
+test("automations: label on create sets priority, a move to done closes children, rules don't chain", () => {
+  let w = ws();
+  const done = w.workflow.statuses.find((s) => s.category === "done")!;
+  const doing = w.workflow.statuses.find((s) => s.category === "in_progress")!;
+  w = apply(w, { type: "automation.save", rule: { when: { on: "created", label: "bug" }, then: { do: "priority", value: "high" } } }, ctx()).workspace;
+  w = apply(w, { type: "automation.save", rule: { when: { on: "moved", statusId: done.id }, then: { do: "close_children" } } }, ctx()).workspace;
+  w = apply(w, { type: "automation.save", rule: { when: { on: "created", label: "bug" }, then: { do: "status", statusId: doing.id } } }, ctx()).workspace;
+  assert.match(w.automations![0]!.name, /When an issue is created with the label bug, set priority to high/);
+  const made = apply(w, { type: "issue.create", fields: { summary: "Crash on save", labels: ["bug"], priority: "low" } }, ctx());
+  w = made.workspace;
+  const bug = w.issues.find((issue) => issue.id === made.result.id)!;
+  assert.equal(bug.priority, "high");
+  assert.equal(bug.statusId, doing.id);
+  assert.ok(bug.activity!.some((entry) => entry.via?.startsWith("automation:")));
+  const parent = w.issues.find((issue) => w.issues.some((child) => child.parentId === issue.id && child.statusId !== done.id))!;
+  w = apply(w, { type: "issue.move", issueId: parent.id, statusId: done.id }, ctx()).workspace;
+  assert.ok(w.issues.filter((issue) => issue.parentId === parent.id && !issue.archived).every((child) => child.statusId === done.id));
+  // A rule that the workflow refuses is skipped, not an error.
+  w = apply(w, { type: "status.rules", statusId: doing.id, from: null, requires: ["assigneeId"] }, ctx()).workspace;
+  const next = apply(w, { type: "issue.create", fields: { summary: "Another crash", labels: ["bug"] } }, ctx());
+  assert.notEqual(next.workspace.issues.find((issue) => issue.id === next.result.id)!.statusId, doing.id);
+});

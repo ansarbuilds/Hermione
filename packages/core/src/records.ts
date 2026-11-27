@@ -1,5 +1,6 @@
 import {
   normalizeWorkspace,
+  type Automation,
   type CustomField,
   type Goal,
   type Issue,
@@ -32,7 +33,7 @@ type ById<T> = Record<string, T>;
 
 export type WorkspaceRecord = Omit<
   Workspace,
-  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring" | "trash" | "goals"
+  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring" | "trash" | "goals" | "automations"
 > & {
   workflow: Omit<Workflow, "statuses"> & { statuses: ById<Status> };
   users: ById<User>;
@@ -49,6 +50,7 @@ export type WorkspaceRecord = Omit<
   recurring?: ById<Recurring>;
   trash?: ById<TrashItem>;
   goals?: ById<Goal>;
+  automations?: ById<Automation>;
 };
 
 const byKey = <T>(items: T[] | undefined, key: (item: T) => string): ById<T> => {
@@ -77,6 +79,7 @@ export function toRecord(workspace: Workspace): WorkspaceRecord {
     recurring: byKey(rest.recurring, id),
     trash: byKey(rest.trash, id),
     goals: byKey(rest.goals, id),
+    automations: byKey(rest.automations, id),
   };
 }
 
@@ -105,6 +108,7 @@ export function fromRecord(record: WorkspaceRecord): Workspace {
     recurring: values(record.recurring),
     trash: values(record.trash),
     goals: values(record.goals),
+    automations: values(record.automations),
   }));
 }
 

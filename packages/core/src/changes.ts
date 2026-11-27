@@ -11,6 +11,8 @@ import type { ReleaseInput, SprintInput } from "./sprints";
 import * as recurring from "./recurring";
 import * as trash from "./trash";
 import * as goals from "./goals";
+import * as automations from "./automations";
+import type { AutomationInput } from "./automations";
 import type { RecurringInput } from "./recurring";
 
 /**
@@ -70,6 +72,8 @@ export type Change =
   | { type: "project.update"; name: string; description: string }
   | { type: "project.look"; icon?: string | null; color?: string | null }
   | { type: "project.archive"; archived: boolean }
+  | { type: "automation.save"; rule: AutomationInput }
+  | { type: "automation.delete"; id: string }
   | { type: "goal.save"; id?: string; title: string; quarter: string; description?: string }
   | { type: "goal.delete"; goalId: string }
   | { type: "goal.link"; issueIds: string[]; goalId: string | null }
@@ -161,6 +165,7 @@ export type Result = {
   "issue.delete": { attachmentIds: string[] };
   "trash.purge": { attachmentIds: string[] };
   "goal.save": { id: string };
+  "automation.save": { id: string };
   "comment.add": { id: string };
   "sprint.create": { id: string };
   "release.save": { id: string };
@@ -219,6 +224,8 @@ export function permissionFor(change: Change): Action {
     case "goal.save":
     case "goal.delete":
     case "goal.link":
+    case "automation.save":
+    case "automation.delete":
     case "project.triage":
     case "status.save":
     case "status.rules":
@@ -274,6 +281,8 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
   allowed(draft, ctx, permissionFor(change));
   let result: unknown;
   const c = change as Change;
+  // Rules (C27) look at what was created or moved. Not for restoring from the Trash or editing the rules.
+  const watch = (draft.automations ?? []).some((rule) => rule.enabled) && !["trash.restore", "automation.save", "automation.delete"].includes(c.type) ? automations.statusSnapshot(draft) : null;
   switch (c.type) {
     case "issue.create": {
       const issue = issues.createIssue(draft, c, ctx);
@@ -431,6 +440,12 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
     case "goal.save":
       result = { id: goals.saveGoal(draft, c, ctx) };
       break;
+    case "automation.save":
+      result = { id: automations.saveAutomation(draft, c.rule, ctx) };
+      break;
+    case "automation.delete":
+      automations.deleteAutomation(draft, c.id);
+      break;
     case "goal.delete":
       goals.deleteGoal(draft, c.goalId);
       break;
@@ -490,6 +505,7 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       invalid(`Unknown change ${(never as { type: string }).type}.`);
     }
   }
+  if (watch) automations.runAutomations(draft, watch, ctx);
   const record: ChangeRecord = { id: ctx.id(), at: ctx.now, actorId: ctx.actorId, type: c.type, targets: targetsOf(c, result) };
   return { record, result: result as ResultOf<C["type"]> };
 }

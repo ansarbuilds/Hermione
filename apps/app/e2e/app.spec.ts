@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -273,6 +273,28 @@ test("a status rule asks for an assignee before an issue can move in", async ({ 
   await expect(review.locator(".rule-chip")).toHaveCount(0);
 });
 
+test("an automation sets priority on new issues with a label, and can be turned off", async ({ page }) => {
+  await page.goto(`${W}/settings?section=automations`);
+  await settle(page);
+  await page.getByLabel("Only with this label").fill("urgent-e2e");
+  await page.locator(".automation-builder").getByRole("button", { name: "Priority: High" }).click();
+  await page.getByRole("option", { name: "Highest" }).click();
+  await page.getByRole("button", { name: "Add rule" }).click();
+  const rule = page.locator(".settings-list li", { hasText: "urgent-e2e" });
+  await expect(rule).toContainText("When an issue is created with the label urgent-e2e, set priority to highest.");
+  await page.goto(`${W}/issues/new`);
+  await page.getByLabel("Summary").fill("Server is on fire");
+  await page.getByLabel("Labels").fill("urgent-e2e");
+  await page.getByRole("button", { name: "Create issue" }).click();
+  await expect(page).toHaveURL(/\/issues\/HER-\d+$/);
+  await expect(page.getByRole("button", { name: "Priority: Highest" })).toBeVisible();
+  await page.goto(`${W}/settings?section=automations`);
+  await rule.getByRole("switch").click();
+  await expect(rule).toContainText("Off");
+  await rule.getByRole("button", { name: /^Delete the rule/ }).click();
+  await expect(rule).toHaveCount(0);
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);
@@ -410,7 +432,8 @@ test("quick capture from ⌘K lands in Triage with its shorthand, and A accepts 
   await row.hover();
   await page.keyboard.press("a");
   await expect(page.locator(".triage-list li", { hasText: "Fix the flaky login test" })).toHaveCount(0);
-  await page.goto(`${W}/backlog`);
+  // Search, since earlier tests add enough issues to page the backlog.
+  await page.goto(`${W}/backlog?q=${encodeURIComponent('"flaky login"')}`);
   await expect(page.getByText("Fix the flaky login test").first()).toBeVisible();
 });
 

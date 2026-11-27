@@ -259,6 +259,24 @@ export interface Page {
   cover?: string | null;
 }
 
+/** An automation rule (C27): when something happens to an issue, do one thing. */
+export type AutomationTrigger = { on: "created"; label?: string | null; type?: IssueType | null } | { on: "moved"; statusId: string };
+export type AutomationAction =
+  | { do: "priority"; value: Priority }
+  | { do: "assign"; userId: string }
+  | { do: "label"; value: string }
+  | { do: "status"; statusId: string }
+  | { do: "close_children" }
+  | { do: "current_sprint" };
+
+export interface Automation {
+  id: string;
+  name: string;
+  when: AutomationTrigger;
+  then: AutomationAction;
+  enabled: boolean;
+}
+
 /** A goal for a quarter that epics count towards (C28). */
 export interface Goal {
   id: string;
@@ -301,6 +319,7 @@ export interface Workspace {
   recurring?: Recurring[];
   trash?: TrashItem[];
   goals?: Goal[];
+  automations?: Automation[];
   /** When the inbox was last opened. */
   inboxReadAt?: string | null;
 }

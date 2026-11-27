@@ -25,5 +25,6 @@ export * from "./trash";
 export * from "./change-labels";
 export * from "./portfolio";
 export * from "./goals";
+export * from "./automations";
 export * from "./today";
 export * from "./filter";

@@ -16,6 +16,7 @@ export const settingsCatalog: { section: string; label: string; icon: IconName; 
   { section: "labels", label: "Labels and colours", icon: "hash", words: "tags label colour color" },
   { section: "fields", label: "Custom fields", icon: "layers", words: "fields number select date text" },
   { section: "recurring", label: "Recurring issues", icon: "history", words: "repeat schedule every week monday" },
+  { section: "automations", label: "Automations", icon: "zap", words: "rules when then automatic workflow chores trigger" },
   { section: "trash", label: "Trash: restore deleted issues and pages", icon: "folder", words: "deleted undelete recover restore bin empty" },
   { section: "data", label: "Your data: export, import, backups", icon: "hard-drive", words: "export import backup json csv jira delete project folder" },
   { section: "sync", label: "Sync between devices", icon: "cloud", words: "devices relay pair iphone ipad end-to-end encryption" },
