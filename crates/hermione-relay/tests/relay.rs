@@ -277,7 +277,7 @@ async fn two_devices_sync_through_the_relay() {
         .json();
     assert_eq!(
         changed,
-        json!({ "cursor": 1, "docs": [{ "doc": PROJECT_DOC, "last": 1 }] })
+        json!({ "cursor": 1, "docs": [{ "doc": PROJECT_DOC, "last": 1, "snapshot": null }] })
     );
 
     let (got, more) = api.download(&vault, PROJECT_DOC, &token_b, 0, 100).await;
@@ -690,4 +690,158 @@ async fn one_revoke_per_key_epoch() {
         .map(|device| device["revokedEpoch"].clone())
         .collect();
     assert_eq!(epochs.iter().filter(|epoch| !epoch.is_null()).count(), 2);
+}
+
+#[tokio::test]
+async fn a_snapshot_lets_old_envelopes_go_and_a_device_catches_up_from_it() {
+    let api = Api::new(Config::default());
+    let (mut a, mut b, store) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+    let mut list = Devices::default();
+    list.add(a.key.id());
+    list.add(b.key.id());
+    api.create(&vault, &a.key, None).await;
+    let token_a = api.sign_in(&vault, &a.key).await.unwrap();
+    api.post(
+        &format!("/v1/vaults/{}/devices", hex(&vault)),
+        Some(&token_a),
+        json!({ "device": hex(&b.key.id()) }),
+    )
+    .await;
+    let token_b = api.sign_in(&vault, &b.key).await.unwrap();
+
+    // A makes three edits, each sent on its own.
+    for points in [1, 2, 3] {
+        a.edit(&store, "storyPoints", json!(points));
+        let sent = a.seal(&vault, &keys);
+        assert_eq!(
+            api.upload(&vault, PROJECT_DOC, &token_a, &sent)
+                .await
+                .status,
+            StatusCode::OK
+        );
+    }
+    let (held, _) = api.download(&vault, PROJECT_DOC, &token_a, 0, 100).await;
+    assert_eq!(held.len(), 3);
+    let through = held.last().unwrap().0;
+
+    // A snapshot that claims more than the relay has is refused, and so is
+    // one someone else signed or for another document.
+    let snapshot =
+        exchange::seal_snapshot(&mut a.replica, PROJECT_DOC, &vault, &a.key, &keys).unwrap();
+    let put = |doc: &str, token: &str, through: u64, body: Vec<u8>| {
+        let uri = format!(
+            "/v1/vaults/{}/snapshots/{doc}?through={through}",
+            hex(&vault)
+        );
+        let token = token.to_string();
+        let api = &api;
+        async move {
+            api.call(Method::PUT, &uri, Some(&token), Body::from(body))
+                .await
+        }
+    };
+    assert_eq!(
+        put(PROJECT_DOC, &token_a, through + 5, snapshot.clone())
+            .await
+            .status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        put(PROJECT_DOC, &token_b, through, snapshot.clone())
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        put("vault", &token_a, through, snapshot.clone())
+            .await
+            .status,
+        StatusCode::BAD_REQUEST
+    );
+    let stored = put(PROJECT_DOC, &token_a, through, snapshot.clone()).await;
+    assert_eq!(stored.status, StatusCode::OK);
+    assert_eq!(stored.json()["dropped"], json!(3));
+    assert_eq!(
+        put(PROJECT_DOC, &token_a, through, snapshot.clone())
+            .await
+            .status,
+        StatusCode::CONFLICT,
+        "not older or the same again"
+    );
+    let (held, _) = api.download(&vault, PROJECT_DOC, &token_a, 0, 100).await;
+    assert!(held.is_empty(), "the envelopes went");
+
+    // A carries on numbering where it was, and resending a dropped one is harmless.
+    a.edit(&store, "summary", json!("After the snapshot"));
+    let later = a.seal(&vault, &keys);
+    assert_eq!(
+        api.upload(&vault, PROJECT_DOC, &token_a, &later)
+            .await
+            .status,
+        StatusCode::OK
+    );
+
+    // B was away the whole time: the feed points it at the snapshot first.
+    let feed = api
+        .call(
+            Method::GET,
+            &format!("/v1/vaults/{}/changes?after=0", hex(&vault)),
+            Some(&token_b),
+            Body::empty(),
+        )
+        .await
+        .json();
+    let entry = feed["docs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["doc"] == PROJECT_DOC)
+        .unwrap()
+        .clone();
+    assert_eq!(entry["snapshot"], json!(through));
+    let got = api
+        .call(
+            Method::GET,
+            &format!("/v1/vaults/{}/snapshots/{PROJECT_DOC}", hex(&vault)),
+            Some(&token_b),
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(got.status, StatusCode::OK);
+    let doc = exchange::open_snapshot(&mut b.replica, &got.body, &vault, &list, &keys).unwrap();
+    assert_eq!(doc, PROJECT_DOC);
+    let (rest, _) = api
+        .download(&vault, PROJECT_DOC, &token_b, through, 100)
+        .await;
+    assert_eq!(rest.len(), 1);
+    let mut seen = Sequences::default();
+    let received = exchange::receive(
+        &mut b.replica,
+        &[rest[0].1.clone()],
+        &vault,
+        &list,
+        &keys,
+        &mut seen,
+    );
+    assert!(received.refused.is_empty());
+    assert_eq!(b.replica.projection(&store), a.replica.projection(&store));
+    assert_eq!(
+        b.replica.projection(&store)["workspaces"]["hermione"]["issues"][ISSUE]["storyPoints"],
+        json!(3)
+    );
+
+    // No snapshot yet for other documents.
+    assert_eq!(
+        api.call(
+            Method::GET,
+            &format!("/v1/vaults/{}/snapshots/vault", hex(&vault)),
+            Some(&token_b),
+            Body::empty(),
+        )
+        .await
+        .status,
+        StatusCode::NOT_FOUND
+    );
 }

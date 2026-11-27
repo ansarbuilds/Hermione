@@ -119,6 +119,58 @@ pub fn receive(
     out
 }
 
+/// What snapshot envelopes are called: `snapshot/` and the document's name.
+pub const SNAPSHOT_PREFIX: &str = "snapshot/";
+
+/// E11: a whole document sealed as one envelope, so the relay can drop the
+/// envelopes it holds and a new device can start from one download. Its
+/// number is the time in seconds, which only orders snapshots of one document.
+///
+/// A snapshot holds every device's changes, not just the sealer's: other
+/// devices take it on the word of a trusted device.
+pub fn seal_snapshot(
+    replica: &mut Replica,
+    doc: &str,
+    vault: &VaultId,
+    device: &DeviceKey,
+    keys: &Keyring,
+) -> Result<Vec<u8>> {
+    let key = keys
+        .current()
+        .ok_or_else(|| Error::Shape("This device has no vault key.".into()))?;
+    let bytes = replica.save_doc(doc)?;
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |time| time.as_secs().max(1));
+    Ok(envelope::seal(
+        vault,
+        &format!("{SNAPSHOT_PREFIX}{doc}"),
+        at,
+        device,
+        key,
+        &bytes,
+    )?)
+}
+
+/// Check, open and merge a snapshot. Returns the document it was for.
+pub fn open_snapshot(
+    replica: &mut Replica,
+    bytes: &[u8],
+    vault: &VaultId,
+    devices: &Devices,
+    keys: &Keyring,
+) -> Result<String> {
+    let opened = envelope::open(bytes, vault, devices, keys)?;
+    let doc = opened
+        .header
+        .doc
+        .strip_prefix(SNAPSHOT_PREFIX)
+        .ok_or_else(|| Error::Shape("That envelope isn't a snapshot.".into()))?
+        .to_string();
+    replica.merge_doc(&doc, &opened.payload)?;
+    Ok(doc)
+}
+
 /// Removing a device (a lost laptop): a fresh vault key, sealed for every
 /// device that stays and for the recovery phrase, so the removed device can't
 /// read anything written after.

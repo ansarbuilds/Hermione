@@ -325,6 +325,23 @@ impl Replica {
         Ok(replica)
     }
 
+    /// One document as bytes (a snapshot of it, E11).
+    pub fn save_doc(&mut self, name: &str) -> Result<Vec<u8>> {
+        Ok(self.named(name)?.save())
+    }
+
+    /// Merge a whole saved document (a snapshot) into this copy's.
+    pub fn merge_doc(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        let mut other = AutoCommit::load(bytes)?;
+        self.named(name)?.merge(&mut other)?;
+        Ok(())
+    }
+
+    /// The documents this copy holds, by name.
+    pub fn doc_names(&mut self) -> Vec<String> {
+        self.named_mut().into_iter().map(|(name, _)| name).collect()
+    }
+
     /// Every document by name, for walking all of them.
     fn named_mut(&mut self) -> Vec<(String, &mut AutoCommit)> {
         let mut out = vec![("vault".to_string(), &mut self.vault)];

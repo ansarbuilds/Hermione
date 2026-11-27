@@ -233,7 +233,7 @@ paying for.
 | E8 | Sync status icon: synced, syncing, offline (n waiting), error | Calm, honest status | S |
 | E9 | Side-by-side conflict view for pages | Never silently lose writing | M |
 | E10 | Encrypted attachment sync, downloaded on demand | Phones have little space | M |
-| E11 | History compaction and snapshots | Keeps files small over years | M |
+| E11 ✅ | History compaction and snapshots: `exchange::seal_snapshot` seals a whole document (every device's changes) as one envelope; the relay keeps the latest per document, drops the envelopes it holds and keeps each device's numbering apart so uploads carry on; the changes feed points a device that was away at the snapshot first. The envelope log for nearby sync drops what a snapshot holds too (`forget_through`) | Keeps files small over years | M |
 | E12 ✅ | Convergence tests: `crates/hermione-sync/tests/convergence.rs` has three simulated devices make random edits (fields, typing, comments, labels, clashing new issues, deletes, page lines, page moves, order) and receive each other's envelopes late, shuffled and duplicated; they must end with the same workspace, and a reload must match. Six seeds in CI; `CONVERGENCE_SEEDS=300 cargo test --release --test convergence` for a long hunt | Sync bugs are the worst bugs | M |
 | E13 | Move an existing workspace into sync (first device imports) | Smooth upgrade | S |
 

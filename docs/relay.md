@@ -86,7 +86,9 @@ keep their own copies, and can upload again to a new relay.
 | `POST /v1/vaults/{vault}/session` | `{device, challenge, signature}`, signed over `hermione-relay/v1/session` + vault + device + challenge → `{token}` |
 | `POST /v1/vaults/{vault}/docs/{doc}` | upload envelopes (each a 4-byte length, then its bytes) → `{stored, cursor}` |
 | `GET /v1/vaults/{vault}/docs/{doc}?after=n&limit=k` | envelopes after cursor `n`, each as an 8-byte cursor and a frame; `x-hermione-more: true` when there are more |
-| `GET /v1/vaults/{vault}/changes?after=n` | which documents have something after `n` |
+| `GET /v1/vaults/{vault}/changes?after=n` | which documents have something after `n`; `snapshot` is set when a snapshot replaced envelopes after `n`, so fetch it first |
+| `PUT /v1/vaults/{vault}/snapshots/{doc}?through=n` | store a sealed snapshot of a document holding everything up to cursor `n`, and drop those envelopes; `409` if the relay has one as recent |
+| `GET /v1/vaults/{vault}/snapshots/{doc}` | the latest snapshot, with `x-hermione-through`: read envelopes after that next |
 | `GET`/`POST /v1/vaults/{vault}/devices` | the device list and the current key `epoch`; add a paired device |
 | `DELETE /v1/vaults/{vault}/devices/{device}?epoch=n` | remove a device and start key epoch `n`, which must be the current epoch plus one; otherwise `409` with the current `epoch` |
 | `DELETE /v1/vaults/{vault}` | delete the vault and everything stored for it |

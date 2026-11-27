@@ -248,7 +248,7 @@ an object store) for blobs. One binary and a Docker image (E4).
 | `POST /v1/vaults/{vault}/docs/{doc}` | append envelopes; the relay gives each a server sequence number |
 | `GET /v1/vaults/{vault}/docs/{doc}?after=n` | envelopes after `n`, or a snapshot then the rest |
 | `GET /v1/vaults/{vault}/changes?after=cursor` | which documents changed (so a phone doesn't ask about every project) |
-| `PUT /v1/vaults/{vault}/docs/{doc}/snapshot` | a sealed compacted copy covering up to sequence `n` (E11) |
+| `PUT`/`GET /v1/vaults/{vault}/snapshots/{doc}?through=n` | a sealed whole copy of the document holding every envelope up to cursor `n`; the relay drops those envelopes (E11) |
 | `PUT`/`GET /v1/vaults/{vault}/blobs/{hash}` | sealed attachments |
 | `GET`/`DELETE /v1/vaults/{vault}/devices/...` | public keys, the sealed vault keys, revoking |
 | WebSocket `/v1/vaults/{vault}/watch` | "something new" pings while the app is open |

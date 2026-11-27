@@ -154,6 +154,28 @@ CREATE TABLE IF NOT EXISTS envelopes (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS envelopes_by_device ON envelopes (vault, doc, device, device_seq);
 CREATE INDEX IF NOT EXISTS envelopes_by_doc ON envelopes (vault, doc, seq);
+-- The last number each device used per document, kept apart from the
+-- envelopes so it survives when a snapshot lets them go (E11).
+CREATE TABLE IF NOT EXISTS device_seqs (
+  vault BLOB NOT NULL,
+  doc TEXT NOT NULL,
+  device BLOB NOT NULL,
+  last INTEGER NOT NULL,
+  PRIMARY KEY (vault, doc, device)
+);
+-- One snapshot per document: a sealed whole copy holding every envelope up
+-- to the relay cursor `through`.
+CREATE TABLE IF NOT EXISTS snapshots (
+  vault BLOB NOT NULL,
+  doc TEXT NOT NULL,
+  through INTEGER NOT NULL,
+  device BLOB NOT NULL,
+  body BLOB NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (vault, doc)
+);
+INSERT OR IGNORE INTO device_seqs (vault, doc, device, last)
+  SELECT vault, doc, device, MAX(device_seq) FROM envelopes GROUP BY vault, doc, device;
 ";
 
 impl Relay {
@@ -624,7 +646,7 @@ async fn append(
         .map_err(Fail::db)?;
     let mut last: i64 = tx
         .query_row(
-            "SELECT COALESCE(MAX(device_seq), 0) FROM envelopes WHERE vault = ?1 AND doc = ?2 AND device = ?3",
+            "SELECT COALESCE(MAX(last), 0) FROM device_seqs WHERE vault = ?1 AND doc = ?2 AND device = ?3",
             params![&vault[..], &doc, &session.device[..]],
             |row| row.get(0),
         )
@@ -647,6 +669,8 @@ async fn append(
                     stored.push(at);
                     continue;
                 }
+                // Let go after a snapshot: it's held there, so nothing to do.
+                None if compacted(&tx, &vault, &doc)? => continue,
                 _ => {
                     return Err(Fail(
                         StatusCode::CONFLICT,
@@ -677,6 +701,12 @@ async fn append(
         .map_err(Fail::db)?;
         stored.push(cursor);
     }
+    tx.execute(
+        "INSERT INTO device_seqs (vault, doc, device, last) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (vault, doc, device) DO UPDATE SET last = MAX(last, excluded.last)",
+        params![&vault[..], &doc, &session.device[..], last],
+    )
+    .map_err(Fail::db)?;
     tx.execute(
         "UPDATE vaults SET cursor = ?2, bytes = ?3 WHERE id = ?1",
         params![&vault[..], cursor, bytes_used],
@@ -752,10 +782,24 @@ async fn changes(
             |row| row.get(0),
         )
         .map_err(Fail::db)?;
-    let mut query = db.prepare("SELECT doc, MAX(seq) FROM envelopes WHERE vault = ?1 AND seq > ?2 GROUP BY doc ORDER BY doc").map_err(Fail::db)?;
+    // A document shows if it has envelopes after the cursor, or a snapshot
+    // that took the place of some after it (fetch that first).
+    let mut query = db
+        .prepare(
+            "SELECT doc, MAX(last), MAX(snapshot) FROM (
+               SELECT doc, MAX(seq) AS last, NULL AS snapshot FROM envelopes WHERE vault = ?1 AND seq > ?2 GROUP BY doc
+               UNION ALL
+               SELECT doc, through AS last, through AS snapshot FROM snapshots WHERE vault = ?1 AND through > ?2
+             ) GROUP BY doc ORDER BY doc",
+        )
+        .map_err(Fail::db)?;
     let docs = query
         .query_map(params![&vault[..], after.after.unwrap_or(0)], |row| {
-            Ok(json!({ "doc": row.get::<_, String>(0)?, "last": row.get::<_, i64>(1)? }))
+            Ok(json!({
+                "doc": row.get::<_, String>(0)?,
+                "last": row.get::<_, i64>(1)?,
+                "snapshot": row.get::<_, Option<i64>>(2)?,
+            }))
         })
         .map_err(Fail::db)?
         .collect::<rusqlite::Result<Vec<_>>>()
@@ -878,6 +922,151 @@ async fn revoke_device(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Whether a snapshot of `doc` has let some of its envelopes go.
+fn compacted(db: &Connection, vault: &VaultId, doc: &str) -> Result<bool, Fail> {
+    db.query_row(
+        "SELECT 1 FROM snapshots WHERE vault = ?1 AND doc = ?2",
+        params![&vault[..], doc],
+        |_| Ok(()),
+    )
+    .optional()
+    .map(|found| found.is_some())
+    .map_err(Fail::db)
+}
+
+#[derive(Deserialize)]
+struct Through {
+    through: i64,
+}
+
+/// E11: store a sealed snapshot of a document holding everything up to the
+/// relay cursor `through`, and let go of the envelopes it holds. The device
+/// read and merged all of them first; a newer snapshot replaces an older one.
+async fn put_snapshot(
+    State(relay): Shared,
+    UrlPath((vault, doc)): UrlPath<(String, String)>,
+    Query(through): Query<Through>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<impl IntoResponse, Fail> {
+    let vault: VaultId = unhex(&vault, "vault id")?;
+    let session = relay.session(bearer(&headers), &vault)?;
+    let devices = relay.active_devices(&vault)?;
+    let header = envelope::verify(&body, &vault, &devices)
+        .map_err(|error| Fail::new(StatusCode::BAD_REQUEST, &error.to_string()))?;
+    if header.doc != format!("{}{doc}", hermione_sync::exchange::SNAPSHOT_PREFIX) {
+        return Err(Fail::new(
+            StatusCode::BAD_REQUEST,
+            "That isn't a snapshot of this document.",
+        ));
+    }
+    if header.device != session.device {
+        return Err(Fail::new(
+            StatusCode::FORBIDDEN,
+            "A device can only upload snapshots it signed.",
+        ));
+    }
+
+    let mut db = relay.db();
+    let tx = db.transaction().map_err(Fail::db)?;
+    let (cursor, bytes_used): (i64, i64) = tx
+        .query_row(
+            "SELECT cursor, bytes FROM vaults WHERE id = ?1",
+            [&vault[..]],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(Fail::db)?;
+    if through.through < 0 || through.through > cursor {
+        return Err(Fail::new(
+            StatusCode::BAD_REQUEST,
+            "A snapshot can't hold envelopes the relay hasn't got yet.",
+        ));
+    }
+    let older: Option<(i64, i64)> = tx
+        .query_row(
+            "SELECT through, length(body) FROM snapshots WHERE vault = ?1 AND doc = ?2",
+            params![&vault[..], &doc],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(Fail::db)?;
+    if let Some((held, _)) = older {
+        if held >= through.through {
+            return Err(Fail(
+                StatusCode::CONFLICT,
+                json!({ "error": "The relay already has a snapshot this recent.", "through": held }),
+            ));
+        }
+    }
+    let freed: i64 = tx
+        .query_row(
+            "SELECT COALESCE(SUM(length(body)), 0) FROM envelopes WHERE vault = ?1 AND doc = ?2 AND seq <= ?3",
+            params![&vault[..], &doc, through.through],
+            |row| row.get(0),
+        )
+        .map_err(Fail::db)?;
+    let after = bytes_used - freed - older.map_or(0, |(_, len)| len) + body.len() as i64;
+    if after as u64 > relay.config.quota_bytes && after > bytes_used {
+        return Err(Fail::new(
+            StatusCode::INSUFFICIENT_STORAGE,
+            "This vault is full.",
+        ));
+    }
+    let dropped = tx
+        .execute(
+            "DELETE FROM envelopes WHERE vault = ?1 AND doc = ?2 AND seq <= ?3",
+            params![&vault[..], &doc, through.through],
+        )
+        .map_err(Fail::db)?;
+    tx.execute(
+        "INSERT OR REPLACE INTO snapshots (vault, doc, through, device, body, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![&vault[..], &doc, through.through, &session.device[..], &body[..], now()],
+    )
+    .map_err(Fail::db)?;
+    tx.execute(
+        "UPDATE vaults SET bytes = ?2 WHERE id = ?1",
+        params![&vault[..], after.max(0)],
+    )
+    .map_err(Fail::db)?;
+    tx.commit().map_err(Fail::db)?;
+    Ok(Json(
+        json!({ "through": through.through, "dropped": dropped }),
+    ))
+}
+
+/// The latest snapshot of a document, with `x-hermione-through`: read the
+/// envelopes after that cursor next.
+async fn get_snapshot(
+    State(relay): Shared,
+    UrlPath((vault, doc)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+) -> Result<Response, Fail> {
+    let vault: VaultId = unhex(&vault, "vault id")?;
+    relay.session(bearer(&headers), &vault)?;
+    let found: Option<(i64, Vec<u8>)> = relay
+        .db()
+        .query_row(
+            "SELECT through, body FROM snapshots WHERE vault = ?1 AND doc = ?2",
+            params![&vault[..], &doc],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(Fail::db)?;
+    let (through, body) =
+        found.ok_or_else(|| Fail::new(StatusCode::NOT_FOUND, "No snapshot of that document."))?;
+    let mut response = body.into_response();
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
+    );
+    headers.insert(
+        "x-hermione-through",
+        HeaderValue::from_str(&through.to_string()).expect("digits"),
+    );
+    Ok(response)
+}
+
 /// Delete the vault and everything stored for it. Local copies are untouched.
 async fn delete_vault(
     State(relay): Shared,
@@ -891,6 +1080,8 @@ async fn delete_vault(
         let tx = db.transaction().map_err(Fail::db)?;
         for table in [
             "envelopes WHERE vault",
+            "device_seqs WHERE vault",
+            "snapshots WHERE vault",
             "devices WHERE vault",
             "key_boxes WHERE vault",
             "recovery WHERE vault",
@@ -1007,6 +1198,10 @@ pub fn router(relay: Arc<Relay>) -> Router {
         )
         .route("/v1/vaults/{vault}/watch", get(watch))
         .route("/v1/vaults/{vault}/docs/{*doc}", get(read).post(append))
+        .route(
+            "/v1/vaults/{vault}/snapshots/{*doc}",
+            get(get_snapshot).put(put_snapshot),
+        )
         .layer(DefaultBodyLimit::max(limit))
         .with_state(relay)
 }
