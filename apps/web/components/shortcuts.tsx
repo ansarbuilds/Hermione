@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { undoLast } from "@/app/w/[workspace]/settings/actions";
 import { Icon } from "./icons";
 import { toast } from "./toaster";
+import { keyLabel, keymap } from "@/lib/keymap";
 
 const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = [
   {
@@ -12,26 +14,14 @@ const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = 
     keys: [
       { combo: ["⌘", "K"], label: "Search and commands" },
       { combo: ["⌘", "J"], label: "Ask Hermione to do something" },
-      { combo: ["/"], label: "Search" },
-      { combo: ["C"], label: "Create an issue" },
-      { combo: ["["], label: "Collapse or expand the sidebar" },
       { combo: ["⌘", "Z"], label: "Undo the last change" },
       { combo: ["⌘", "⇧", "H"], label: "Undo history: go back to any recent change" },
       { combo: ["⇧", "⌘", "Z"], label: "Redo" },
-      { combo: ["?"], label: "This list" },
     ],
   },
   {
     title: "Go to",
     keys: [
-      { combo: ["G", "H"], label: "Home" },
-      { combo: ["G", "B"], label: "Board" },
-      { combo: ["G", "L"], label: "Backlog" },
-      { combo: ["G", "I"], label: "Issues" },
-      { combo: ["G", "S"], label: "Sprints" },
-      { combo: ["G", "R"], label: "Roadmap" },
-      { combo: ["G", "P"], label: "Pages" },
-      { combo: ["G", "N"], label: "Inbox" },
       { combo: ["⌘", "["], label: "Back (desktop app)" },
       { combo: ["⌘", "]"], label: "Forward (desktop app)" },
     ],
@@ -59,11 +49,21 @@ const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = 
   },
 ];
 
-const goTo: Record<string, string> = { h: "", b: "board", l: "backlog", i: "issues", s: "sprints", r: "roadmap", p: "pages", n: "inbox" };
 
 function typing(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || Boolean(target.closest("input, textarea, select, [role='listbox'], [contenteditable='true']"));
+}
+
+/** The fixed ⌘ shortcuts, with the ones the person can change (C41) put in their groups. */
+function withKeymap(base: typeof groups): typeof groups {
+  const map = keymap().filter((item) => item.keys);
+  const extra = (group: string) => map.filter((item) => item.group === group).map((item) => ({ combo: keyLabel(item.keys).split(" then "), label: item.label }));
+  return [
+    { ...base[0]!, keys: [...extra("Anywhere"), ...base[0]!.keys] },
+    { ...base[1]!, keys: [...extra("Go to"), ...base[1]!.keys] },
+    ...base.slice(2),
+  ];
 }
 
 export function toggleSidebar() {
@@ -115,32 +115,29 @@ export function Shortcuts({ slug }: { slug: string }) {
       }
       if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
       if (document.querySelector(".palette-backdrop:not(.shortcuts-backdrop)")) return;
-      const key = event.key.toLowerCase();
-      const now = Date.now();
-      if (pending.current?.key === "g" && now - pending.current.at < 1200 && key in goTo) {
-        event.preventDefault();
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key.toLowerCase();
+      if (key === "escape") {
+        setOpen(false);
         pending.current = null;
-        router.push(`/w/${slug}${goTo[key] ? `/${goTo[key]}` : ""}`);
         return;
       }
+      if (event.key.length !== 1) return;
+      const now = Date.now();
+      // The person's own keys (C41), read fresh so a change in Settings applies at once.
+      const bindings = keymap().filter((item) => item.keys);
+      const chord = pending.current && now - pending.current.at < 1200 ? `${pending.current.key} ${key}` : null;
       pending.current = null;
-      if (key === "g") {
+      const hit = (chord && bindings.find((item) => item.keys === chord)) || bindings.find((item) => item.keys === key);
+      if (!hit && bindings.some((item) => item.keys.startsWith(`${key} `))) {
         pending.current = { key, at: now };
-      } else if (key === "c") {
-        event.preventDefault();
-        router.push(`/w/${slug}/issues/new`);
-      } else if (key === "/") {
-        event.preventDefault();
-        window.dispatchEvent(new Event("hermione:palette"));
-      } else if (event.key === "?") {
-        event.preventDefault();
-        setOpen((value) => !value);
-      } else if (key === "[") {
-        event.preventDefault();
-        toggleSidebar();
-      } else if (key === "escape") {
-        setOpen(false);
+        return;
       }
+      if (!hit) return;
+      event.preventDefault();
+      if (hit.id === "help") setOpen((value) => !value);
+      else if (hit.id === "sidebar") toggleSidebar();
+      else if (hit.event) window.dispatchEvent(new Event(hit.event));
+      else if (hit.path !== undefined) router.push(`/w/${slug}${hit.path ? `/${hit.path}` : ""}`);
     }
     window.addEventListener("keydown", onKey);
     return () => {
@@ -175,8 +172,11 @@ export function Shortcuts({ slug }: { slug: string }) {
             <Icon name="plus" size={18} style={{ transform: "rotate(45deg)" }} />
           </button>
         </header>
+        <p className="shortcuts-edit">
+          <Link href={`/w/${slug}/settings?section=keyboard`} onClick={() => setOpen(false)}>Change these shortcuts</Link>
+        </p>
         <div className="shortcuts-grid">
-          {groups.map((group) => (
+          {withKeymap(groups).map((group) => (
             <section key={group.title}>
               <h3>{group.title}</h3>
               <dl>

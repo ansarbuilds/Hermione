@@ -12,10 +12,11 @@ import { currentMember, daysLeft } from "@hermione/core";
 import { AutomationSettings } from "@/components/automation-settings";
 import { AboutSettings, PrivacySettings } from "@/components/about-settings";
 import { SyncSettings } from "@/components/sync";
+import { KeyboardSettings } from "@/components/keyboard-settings";
 import type { IconName } from "@/components/icons";
 
 const groups: { title: string; items: { id: string; label: string; icon: IconName }[] }[] = [
-  { title: "Account", items: [{ id: "you", label: "You", icon: "user" }, { id: "plan", label: "Plan", icon: "sparkles" }, { id: "assistant", label: "Assistant", icon: "zap" }] },
+  { title: "Account", items: [{ id: "you", label: "You", icon: "user" }, { id: "plan", label: "Plan", icon: "sparkles" }, { id: "assistant", label: "Assistant", icon: "zap" }, { id: "keyboard", label: "Keyboard", icon: "command" }] },
   {
     title: "Project",
     items: [
@@ -90,6 +91,17 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
         </nav>
         <div className="settings-content">
           {section === "you" ? <YouSettings profile={data.profile ?? null} /> : null}
+          {section === "keyboard" ? (
+            <section className="settings-section" id="keyboard" aria-labelledby="keyboard-title">
+              <div className="settings-intro">
+                <h2 id="keyboard-title">Keyboard</h2>
+                <p className="muted">Single keys and two-key chords, like G then B for the board. Changes stay on this device. The ⌘ shortcuts are fixed.</p>
+              </div>
+              <div className="settings-body">
+                <KeyboardSettings />
+              </div>
+            </section>
+          ) : null}
           {section === "plan" ? data.plan ? <PlanSettings status={data.plan} /> : <NotHereYet /> : null}
           {section === "assistant" ? data.assistant && data.plan ? <AssistantSettings initial={data.assistant.config} features={data.plan.features} models={data.assistant.models} /> : <NotHereYet /> : null}
           {section === "project" ? <ProjectSettings slug={workspace.slug} name={workspace.project.name} description={workspace.project.description} projectKey={workspace.project.key} icon={workspace.project.icon} color={workspace.project.color} archived={workspace.project.archived} /> : null}

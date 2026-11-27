@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`, `${W}/pages?label=design`, `${W}/reports`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`, `${W}/pages?label=design`, `${W}/reports`, `${W}/settings?section=keyboard`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -578,6 +578,34 @@ test("reports show flow and cycle times, and the range changes", async ({ page }
   await page.getByRole("menuitem", { name: "Status" }).click();
   await page.getByRole("menu", { name: "Move HER-8 to" }).getByRole("menuitem", { name: "To do" }).click();
   await expect(page.getByRole("region", { name: "To do" }).filter({ hasText: "HER-8" })).toBeVisible();
+});
+
+test("G then T opens Reports, and a shortcut can be changed and put back", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator("body").press("g");
+  await page.locator("body").press("t");
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
+  await page.goto(`${W}/settings?section=keyboard`);
+  await settle(page);
+  await page.getByRole("button", { name: "Change the keys for Reports" }).click();
+  const input = page.getByRole("button", { name: /^New keys for Reports/ });
+  await input.press("g");
+  await input.press("b");
+  await expect(page.getByRole("alert").filter({ hasText: "Already used by “Board”." })).toBeVisible();
+  await input.press("Backspace");
+  await input.press("y");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "Put back the usual keys for Reports" })).toBeVisible();
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator("body").press("g");
+  await page.locator("body").press("y");
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
+  await page.goto(`${W}/settings?section=keyboard`);
+  await settle(page);
+  await page.getByRole("button", { name: "Put back the usual keys for Reports" }).click();
+  await expect(page.getByRole("button", { name: "Put back the usual keys for Reports" })).toHaveCount(0);
 });
 
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
