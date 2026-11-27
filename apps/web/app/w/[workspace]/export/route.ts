@@ -1,4 +1,5 @@
-import { backupFileName, csvFileName, issuesCsv } from "@/lib/export";
+import { markdownExport, zip } from "@hermione/core";
+import { backupFileName, csvFileName, issuesCsv, markdownFileName } from "@/lib/export";
 import { exportStore } from "@/lib/local-store";
 import { getWorkspace } from "@/lib/workspace";
 
@@ -9,7 +10,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
   const { workspace: slug } = await params;
   const result = await getWorkspace(slug);
   if (!result) return new Response("Not found", { status: 404 });
-  if (new URL(request.url).searchParams.get("format") === "csv") {
+  const format = new URL(request.url).searchParams.get("format");
+  if (format === "markdown") {
+    return new Response(zip(markdownExport(result.workspace)) as BodyInit, {
+      headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${markdownFileName(slug)}"` },
+    });
+  }
+  if (format === "csv") {
     return new Response(issuesCsv(result.workspace), {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${csvFileName(slug)}"` },
     });

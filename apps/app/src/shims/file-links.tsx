@@ -2,7 +2,8 @@ import type { Attachment } from "@hermione/domain";
 import { inTauri } from "@hermione/core/tauri";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "@/components/toaster";
-import { backupFileName, csvFileName, issuesCsv } from "@/lib/export";
+import { backupFileName, csvFileName, issuesCsv, markdownFileName } from "@/lib/export";
+import { markdownExport, zip } from "@hermione/core";
 import { exportStore, loadWorkspace, readAttachmentFile } from "../data";
 import { saveFile } from "../files";
 
@@ -30,7 +31,7 @@ export function TextFileButton({ name, type, make, className, children }: { name
   );
 }
 
-export function ExportLink({ slug, format, className, children }: { slug: string; format: "json" | "csv"; className?: string; children: ReactNode }) {
+export function ExportLink({ slug, format, className, children }: { slug: string; format: "json" | "csv" | "markdown"; className?: string; children: ReactNode }) {
   const run = () =>
     format === "csv"
       ? give(csvFileName(slug), async () => {
@@ -38,7 +39,13 @@ export function ExportLink({ slug, format, className, children }: { slug: string
           if (!workspace) throw new Error("This project no longer exists.");
           return issuesCsv(workspace);
         }, "text/csv")
-      : give(backupFileName(), async () => JSON.stringify(await exportStore(), null, 2), "application/json");
+      : format === "markdown"
+        ? give(markdownFileName(slug), async () => {
+            const workspace = await loadWorkspace(slug);
+            if (!workspace) throw new Error("This project no longer exists.");
+            return zip(markdownExport(workspace));
+          }, "application/zip")
+        : give(backupFileName(), async () => JSON.stringify(await exportStore(), null, 2), "application/json");
   return (
     <button type="button" className={className} onClick={() => void run()}>
       {children}

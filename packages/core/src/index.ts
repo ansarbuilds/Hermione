@@ -30,3 +30,5 @@ export * from "./today";
 export * from "./filter";
 export * from "./backlinks";
 export * from "./page-templates";
+export * from "./zip";
+export * from "./markdown-export";

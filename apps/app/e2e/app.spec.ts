@@ -530,6 +530,19 @@ test("a page exports as a Markdown file and opens the print dialog for PDF", asy
   expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
 });
 
+test("everything exports as a zip of Markdown files", async ({ page }) => {
+  await page.goto(`${W}/settings?section=data`);
+  await settle(page);
+  const control = page.getByRole("link", { name: /Markdown folder/ }).or(page.getByRole("button", { name: /Markdown folder/ }));
+  const [download] = await Promise.all([page.waitForEvent("download"), control.click()]);
+  expect(download.suggestedFilename()).toMatch(/-markdown-\d{4}-\d{2}-\d{2}\.zip$/);
+  const bytes = await (await download.createReadStream()).toArray().then((parts) => Buffer.concat(parts));
+  expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+  const text = bytes.toString("utf8");
+  expect(text).toContain("/Issues/HER-1 ");
+  expect(text).toContain("/README.md");
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

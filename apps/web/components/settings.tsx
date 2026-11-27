@@ -508,6 +508,9 @@ export function DataSettings({
             <ExportLink className="button button-sm button-ghost" slug={slug} format="csv">
               Issues (CSV)
             </ExportLink>
+            <ExportLink className="button button-sm button-ghost" slug={slug} format="markdown">
+              Markdown folder (.zip, for Obsidian)
+            </ExportLink>
           </span>
         </div>
         <div className="data-card">

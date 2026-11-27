@@ -8,6 +8,7 @@ export const today = () => new Date().toISOString().slice(0, 10);
 
 export const backupFileName = () => `hermione-backup-${today()}.json`;
 export const csvFileName = (slug: string) => `${slug}-issues-${today()}.csv`;
+export const markdownFileName = (slug: string) => `${slug}-markdown-${today()}.zip`;
 
 /** Every issue as one CSV row, with names instead of ids. */
 export function issuesCsv(workspace: Workspace): string {

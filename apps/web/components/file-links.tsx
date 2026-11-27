@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 // Node server serves them; the new app swaps this file for one that builds
 // them in the page (apps/app/src/shims/file-links.tsx).
 
-export function ExportLink({ slug, format, className, children }: { slug: string; format: "json" | "csv"; className?: string; children: ReactNode }) {
+export function ExportLink({ slug, format, className, children }: { slug: string; format: "json" | "csv" | "markdown"; className?: string; children: ReactNode }) {
   return (
     <a className={className} href={`/w/${slug}/export?format=${format}`} download>
       {children}
