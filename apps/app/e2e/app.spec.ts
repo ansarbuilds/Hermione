@@ -115,6 +115,22 @@ test("⌘K reaches settings by what they do, and changes appearance", async ({ p
   await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
 });
 
+test("a timer runs from the work log, shows in the sidebar, and logs time when stopped", async ({ page }) => {
+  await page.goto(`${W}/issues/HER-2`);
+  await settle(page);
+  await page.getByRole("tab", { name: /Work log/ }).click();
+  await page.getByRole("button", { name: "Start timer" }).click();
+  const chip = page.locator(".timer-chip");
+  await expect(chip).toContainText("HER-2");
+  await page.reload();
+  await expect(chip).toContainText("HER-2");
+  await chip.getByRole("button", { name: /Stop the timer on HER-2/ }).click();
+  await expect(chip).toHaveCount(0);
+  await expect(page.getByText("1 min logged on HER-2.")).toBeVisible();
+  await page.getByRole("tab", { name: /Work log/ }).click();
+  await expect(page.locator(".worklog-list")).toContainText("Timer");
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);

@@ -31,6 +31,7 @@ import { Markdown, type IssueRef } from "./markdown";
 import { MarkdownEditor } from "./markdown-editor";
 import { attachTo } from "./paste-files";
 import { Select } from "./select";
+import { TimerButton } from "./timer";
 import { useAction } from "./use-action";
 
 type Option = { id: string; label: string; key?: string };
@@ -656,6 +657,7 @@ export function IssueLinks({
 export function WorkLog({
   slug,
   issueId,
+  issueKey,
   estimateMinutes,
   worklogs,
   users,
@@ -663,6 +665,7 @@ export function WorkLog({
 }: {
   slug: string;
   issueId: string;
+  issueKey?: string;
   estimateMinutes: number | null;
   worklogs: Worklog[];
   users: { id: string; name: string }[];
@@ -725,6 +728,7 @@ export function WorkLog({
           <button type="submit" className="button button-sm" disabled={!spent.trim()}>
             Log time
           </button>
+          {issueKey ? <TimerButton slug={slug} issueId={issueId} issueKey={issueKey} /> : null}
         </form>
       ) : null}
       {worklogs.length ? (

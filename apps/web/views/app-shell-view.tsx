@@ -8,6 +8,7 @@ import { sprintStats } from "@/lib/sprint";
 import { AppearanceControl } from "@/components/appearance";
 import { Avatar } from "@/components/avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "@/components/command-palette";
+import { TimerChip } from "@/components/timer";
 import { Icon } from "@/components/icons";
 import { LogoGlyph } from "@/components/logo";
 import { Toaster } from "@/components/toaster";
@@ -85,6 +86,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
         />
 
         <PaletteTrigger />
+        <TimerChip />
 
         <WorkspaceNav
           slug={workspace.slug}

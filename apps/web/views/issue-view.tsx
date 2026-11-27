@@ -191,6 +191,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
                   <WorkLog
                     slug={workspace.slug}
                     issueId={issue.id}
+                    issueKey={issue.key}
                     estimateMinutes={issue.estimateMinutes ?? null}
                     worklogs={issue.worklogs ?? []}
                     users={users}
