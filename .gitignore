@@ -40,5 +40,6 @@ apps/desktop/icon-source.png
 playwright-report
 test-results
 research_notes/
-reports/
+# Research reports at the top level only; the app has a Reports page (C40).
+/reports/
 apps/app/e2e/.state.json
