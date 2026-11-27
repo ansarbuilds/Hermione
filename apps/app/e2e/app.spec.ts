@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -224,6 +224,18 @@ test("a project gets an icon and colour, and can be archived and restored", asyn
   await page.getByRole("radio", { name: /^The key/ }).click();
   await page.getByRole("radio", { name: "The accent colour" }).click();
   await expect(badge).toHaveText("HE");
+});
+
+test("All projects shows each project with its numbers and opens it", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator(".side-project").click();
+  await page.getByRole("menuitem", { name: "All projects" }).click();
+  await expect(page.getByRole("heading", { name: "All projects", level: 1 })).toBeVisible();
+  const card = page.locator(".portfolio-card").first();
+  await expect(card.locator(".portfolio-stats")).toContainText("Open");
+  await card.locator(".portfolio-title").click();
+  await expect(page).toHaveURL(/\/w\/[^/]+$/);
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {

@@ -108,7 +108,7 @@ export function Releases({ slug, releases, canManage }: { slug: string; releases
                 ) : null}
               </header>
             )}
-            <span className="progress" aria-label={`${percent}% done`}>
+            <span className="progress" role="img" aria-label={`${percent}% done`}>
               <span style={{ width: `${percent}%` }} />
             </span>
             {release.issues.length ? (

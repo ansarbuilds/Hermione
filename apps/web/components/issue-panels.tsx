@@ -803,7 +803,7 @@ export function WorkLog({
         </div>
       </div>
       {estimateMinutes ? (
-        <span className="progress" data-over={over} aria-label={`${percent}% of the estimate used`}>
+        <span className="progress" role="img" data-over={over} aria-label={`${percent}% of the estimate used`}>
           <span style={{ width: `${percent}%` }} />
         </span>
       ) : null}

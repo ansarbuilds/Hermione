@@ -66,6 +66,9 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: ProjectIte
             </>
           ) : null}
           <hr />
+          <Link role="menuitem" href={`/w/${current.slug}/portfolio`} onClick={() => setOpen(false)}>
+            <Icon name="layers" size={15} /> All projects
+          </Link>
           <Link role="menuitem" href="/new" onClick={() => setOpen(false)}>
             <Icon name="plus" size={15} /> New project
           </Link>

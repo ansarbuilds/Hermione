@@ -257,3 +257,13 @@ test("deleting moves to the Trash; restoring puts links and children back; purgi
   assert.equal(apply(w, { type: "trash.purge", ids: null }, ctx()).workspace.trash!.length, 1);
   assert.equal(apply(w, { type: "trash.purge", ids: [page.id] }, ctx()).workspace.trash!.length, 0);
 });
+
+test("a project summary counts open, overdue and mine, and the sprint's points", async () => {
+  const { projectSummary } = await import("./portfolio");
+  const w = ws();
+  const row = projectSummary(w, "2026-11-26");
+  assert.equal(row.slug, w.slug);
+  assert.equal(row.open + row.done, w.issues.filter((issue) => !issue.archived && !issue.triage && issue.type !== "epic").length);
+  assert.ok(row.mine <= row.open);
+  if (w.sprint) assert.equal(row.sprint!.name, w.sprint.name);
+});

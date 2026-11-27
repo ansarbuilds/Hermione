@@ -30,6 +30,7 @@ const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m
 const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
 const ReleasesView = lazy(() => import("@/views/releases-view").then((m) => ({ default: m.ReleasesView })));
 const InboxView = lazy(() => import("@/views/inbox-view").then((m) => ({ default: m.InboxView })));
+const PortfolioView = lazy(() => import("@/views/portfolio-view").then((m) => ({ default: m.PortfolioView })));
 const MyDayView = lazy(() => import("@/views/my-day-view").then((m) => ({ default: m.MyDayView })));
 const WorkloadView = lazy(() => import("@/views/workload-view").then((m) => ({ default: m.WorkloadView })));
 const CalendarView = lazy(() => import("@/views/calendar-view").then((m) => ({ default: m.CalendarView })));
@@ -267,6 +268,14 @@ const roadmapRoute = simpleRoute("roadmap", RoadmapView);
 const calendarRoute = simpleRoute("calendar", CalendarView);
 const workloadRoute = simpleRoute("workload", WorkloadView);
 const myDayRoute = simpleRoute("my-day", MyDayView);
+const portfolioRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "portfolio",
+  loader: async () => ({ projects: (await Promise.all((await listWorkspaces()).map((item) => loadWorkspace(item.slug)))).filter((item): item is WorkspaceProps["workspace"] => Boolean(item)) }),
+  component: function Portfolio() {
+    return <PortfolioView workspace={useWorkspace()} projects={portfolioRoute.useLoaderData().projects} />;
+  },
+});
 const releasesRoute = simpleRoute("releases", ReleasesView);
 const inboxRoute = simpleRoute("inbox", InboxView);
 const triageRoute = simpleRoute("triage", TriageView);
@@ -413,6 +422,7 @@ const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, cap
     calendarRoute,
     workloadRoute,
     myDayRoute,
+    portfolioRoute,
     releasesRoute,
     inboxRoute,
     triageRoute,
