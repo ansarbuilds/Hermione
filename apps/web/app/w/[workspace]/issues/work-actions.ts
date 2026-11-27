@@ -6,7 +6,7 @@ import type { EditableField } from "@hermione/core";
 import type { LinkType } from "@hermione/domain";
 import { attempt } from "@/lib/attempt";
 import { commit } from "@/lib/commit";
-import { deleteAttachmentFile, saveAttachmentFile } from "@/lib/local-store";
+import { deleteAttachmentFile, readWorkspace, saveAttachmentFile } from "@/lib/local-store";
 
 // Rules, permissions and activity live in @hermione/core; these are thin wrappers.
 export type { EditableField };
@@ -64,6 +64,23 @@ async function toggleChildDoneImpl(slug: string, childId: string, doneNow: boole
 
 async function addChildImpl(slug: string, parentId: string, summary: string) {
   await commit(slug, { type: "issue.create", fields: { summary, parentId } });
+}
+
+/** Turn a to-do line in a description into a child issue, and the line into a link to it (C21). */
+async function taskToIssueImpl(slug: string, issueId: string, text: string) {
+  const workspace = await readWorkspace(slug);
+  const issue = workspace?.issues.find((item) => item.id === issueId);
+  if (!issue) throw new Error("That issue no longer exists.");
+  const summary = text.replace(/\s+/g, " ").trim().slice(0, 240);
+  if (!summary) throw new Error("That line is empty.");
+  const { key } = await commit(slug, { type: "issue.create", fields: { summary, parentId: issueId } });
+  const lines = issue.description.split("\n");
+  const at = lines.findIndex((line) => /^\s*[-*+] \[ \] /.test(line) && line.replace(/^\s*[-*+] \[ \] /, "").trim() === text.trim());
+  if (at >= 0) {
+    lines[at] = `${/^\s*[-*+] \[ \] /.exec(lines[at]!)![0]}${key}${lines[at]!.endsWith("\r") ? "\r" : ""}`;
+    await commit(slug, { type: "issue.set", issueIds: [issueId], field: "description", value: lines.join("\n") });
+  }
+  return key;
 }
 
 async function logWorkImpl(slug: string, issueId: string, spent: string, note: string) {
@@ -151,6 +168,9 @@ export async function toggleChildDone(...args: Parameters<typeof toggleChildDone
 }
 export async function addChild(...args: Parameters<typeof addChildImpl>) {
   return attempt(() => addChildImpl(...args));
+}
+export async function taskToIssue(...args: Parameters<typeof taskToIssueImpl>) {
+  return attempt(() => taskToIssueImpl(...args));
 }
 export async function logWork(...args: Parameters<typeof logWorkImpl>) {
   return attempt(() => logWorkImpl(...args));

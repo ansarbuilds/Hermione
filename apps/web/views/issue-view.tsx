@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { can, fieldLabel, parseIssueKey } from "@hermione/domain";
+import { can, compareRank, fieldLabel, parseIssueKey } from "@hermione/domain";
 import { Avatar } from "@/components/avatar";
 import { Icon, TypeIcon } from "@/components/icons";
 import {
@@ -12,6 +12,7 @@ import {
   IssueMenu,
   IssueTabs,
   Subtasks,
+  TaskToIssue,
   WorkLog,
 } from "@/components/issue-panels";
 import { Markdown } from "@/components/markdown";
@@ -34,7 +35,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
   const byId = new Map(workspace.issues.map((item) => [item.id, item]));
   const name = (id: string | null) => (id ? workspace.users.find((user) => user.id === id)?.name ?? "Unknown" : null);
   const parent = issue.parentId ? byId.get(issue.parentId) : undefined;
-  const children = workspace.issues.filter((item) => item.parentId === issue.id && !item.archived);
+  const children = workspace.issues.filter((item) => item.parentId === issue.id && !item.archived).sort((a, b) => compareRank(a.rank, b.rank) || (a.id < b.id ? -1 : 1));
   const base = `/w/${workspace.slug}`;
   const options = issueFormOptions(workspace, issue.id);
   const refs = markdownContext(workspace);
@@ -87,7 +88,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
               Description
             </h2>
             {issue.description ? (
-              <Markdown source={issue.description} users={refs.users} issues={refs.issues} slug={workspace.slug} files={refs.files} />
+              <Markdown source={issue.description} users={refs.users} issues={refs.issues} slug={workspace.slug} files={refs.files} taskAction={editable ? (text) => <TaskToIssue slug={workspace.slug} issueId={issue.id} text={text} /> : undefined} />
             ) : (
               <p className="muted">
                 No description.{" "}

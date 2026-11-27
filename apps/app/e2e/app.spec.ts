@@ -131,6 +131,26 @@ test("a timer runs from the work log, shows in the sidebar, and logs time when s
   await expect(page.locator(".worklog-list")).toContainText("Timer");
 });
 
+test("a to-do line in a description becomes a child issue, and child issues reorder", async ({ page }) => {
+  await page.goto(`${W}/issues/new`);
+  await settle(page);
+  await page.getByLabel("Summary").fill("Launch checklist");
+  await page.locator("textarea[name=description]").fill("- [ ] Write the launch post\n- [ ] Tell the beta testers");
+  await page.getByRole("button", { name: "Create issue" }).click();
+  await expect(page).toHaveURL(/\/issues\/HER-\d+$/);
+  await page.getByRole("button", { name: "Make “Write the launch post” an issue" }).click();
+  await expect(page.getByText(/HER-\d+ created from the list\./)).toBeVisible();
+  const children = page.locator("[aria-labelledby=children-title] .checklist li");
+  await expect(children).toHaveCount(1);
+  await expect(children.first()).toContainText("Write the launch post");
+  await expect(page.getByRole("button", { name: "Make “Write the launch post” an issue" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Make “Tell the beta testers” an issue" }).click();
+  await expect(children).toHaveCount(2);
+  const firstKey = (await children.first().locator("a.mono").textContent())!;
+  await page.getByRole("button", { name: `Move ${firstKey} down` }).click();
+  await expect(children.nth(1).locator("a.mono")).toHaveText(firstKey);
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);

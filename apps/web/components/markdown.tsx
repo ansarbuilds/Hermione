@@ -3,7 +3,7 @@ import { AttachmentImage } from "./file-links";
 import type { ReactNode } from "react";
 
 export type IssueRef = { key: string; summary: string; statusKey: string; statusName: string; href: string };
-type Context = { users?: { handle: string; name: string }[]; issues?: Map<string, IssueRef>; slug?: string; files?: Map<string, Attachment> };
+type Context = { users?: { handle: string; name: string }[]; issues?: Map<string, IssueRef>; slug?: string; files?: Map<string, Attachment>; taskAction?: (text: string) => ReactNode };
 
 // One pattern, tried left to right. Order matters: code first so nothing inside it is parsed.
 const INLINE =
@@ -142,6 +142,7 @@ function BlockView({ block, ctx }: { block: MarkdownBlock; ctx: Context }) {
               </span>
               <span className="sr-only">{item.checked ? "Done: " : "To do: "}</span>
               <span>{inline(item.text, ctx)}</span>
+              {ctx.taskAction && !item.checked && !/^[A-Z][A-Z0-9]{1,9}-\d+\s*$/.test(item.text.trim()) ? ctx.taskAction(item.text) : null}
             </li>
           ))}
         </ul>
@@ -194,18 +195,22 @@ export function Markdown({
   issues,
   slug,
   files,
+  taskAction,
 }: {
   source: string;
   users?: { handle: string; name: string }[];
   issues?: IssueRef[] | Map<string, IssueRef>;
   slug?: string;
   files?: Map<string, Attachment>;
+  /** Shown after each open to-do line, e.g. "Make an issue" (C21). */
+  taskAction?: (text: string) => ReactNode;
 }) {
   const blocks = parseMarkdown(source);
   const ctx: Context = {
     slug,
     files,
     users,
+    taskAction,
     issues: issues instanceof Map ? issues : issues ? new Map(issues.map((ref) => [ref.key, ref])) : undefined,
   };
   return (

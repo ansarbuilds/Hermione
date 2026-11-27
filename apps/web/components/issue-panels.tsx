@@ -14,9 +14,11 @@ import {
   deleteWorklog,
   editComment,
   logWork,
+  rankIssue,
   removeAttachment,
   removeLink,
   setArchived,
+  taskToIssue,
   toggleChildDone,
   toggleWatch,
   updateIssueField,
@@ -32,6 +34,7 @@ import { MarkdownEditor } from "./markdown-editor";
 import { attachTo } from "./paste-files";
 import { Select } from "./select";
 import { TimerButton } from "./timer";
+import { toast } from "./toaster";
 import { useAction } from "./use-action";
 
 type Option = { id: string; label: string; key?: string };
@@ -479,6 +482,26 @@ export function CommentThread({
 
 // ----------------------------------------------------------- subtasks
 
+/** "Make an issue" beside an open to-do line in a description (C21). */
+export function TaskToIssue({ slug, issueId, text }: { slug: string; issueId: string; text: string }) {
+  const { run, pending } = useAction();
+  return (
+    <button
+      type="button"
+      className="task-to-issue"
+      disabled={pending}
+      aria-label={`Make “${text}” an issue`}
+      title="Make this an issue"
+      onClick={async () => {
+        const key = await run(() => taskToIssue(slug, issueId, text));
+        if (key && key.ok) toast({ message: `${key.value} created from the list.`, tone: "success" });
+      }}
+    >
+      <Icon name="plus" size={12} /> Issue
+    </button>
+  );
+}
+
 export function Subtasks({
   slug,
   parentId,
@@ -513,7 +536,7 @@ export function Subtasks({
       </div>
       {items.length ? (
         <ul className="checklist">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <li key={item.id} data-done={item.done}>
               <input
                 type="checkbox"
@@ -528,6 +551,16 @@ export function Subtasks({
               </Link>
               <span className="checklist-text">{item.summary}</span>
               <Avatar name={item.assigneeName} size={20} label="" />
+              {editable && items.length > 1 ? (
+                <span className="reorder">
+                  <button type="button" className="icon-button small" aria-label={`Move ${item.key} up`} disabled={index === 0} onClick={() => run(() => rankIssue(slug, item.id, items[index - 1]!.id, items.map((other) => other.id)))}>
+                    <Icon name="chevron-down" size={14} style={{ transform: "rotate(180deg)" }} />
+                  </button>
+                  <button type="button" className="icon-button small" aria-label={`Move ${item.key} down`} disabled={index === items.length - 1} onClick={() => run(() => rankIssue(slug, item.id, items[index + 2]?.id ?? null, items.map((other) => other.id)))}>
+                    <Icon name="chevron-down" size={14} />
+                  </button>
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

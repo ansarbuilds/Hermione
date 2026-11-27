@@ -2166,6 +2166,11 @@ html[data-text="larger"] body { zoom: 1.22; }
 .filter-problem { margin: 0; font-size: 12px; color: color-mix(in srgb, var(--p-high) 58%, var(--ink)); }
 .grid-table .group-row th { position: sticky; top: 0; z-index: 1; padding: 14px 12px 6px; background: var(--bg); text-align: left; font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .grid-table .group-row .count { margin-left: 6px; color: var(--ink-soft); font-weight: 500; }
+.task-to-issue { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-soft); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; opacity: 0; transition: opacity var(--dur) var(--ease); }
+.task-list li:hover .task-to-issue, .task-to-issue:focus-visible { opacity: 1; }
+@media (hover: none) { .task-to-issue { opacity: 1; } }
+.checklist .reorder { display: inline-flex; opacity: 0.5; }
+.checklist li:hover .reorder, .checklist li:focus-within .reorder { opacity: 1; }
 .timer-chip { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
 .timer-chip .text-button { margin-left: auto; }
 .timer-running { gap: 6px; }
