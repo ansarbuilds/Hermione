@@ -113,3 +113,29 @@ test("the action log keeps the last 200, marks undos, and exports only good exam
   await library.clearAssistantLog();
   assert.deepEqual(await library.readAssistantLog(), []);
 });
+
+test("triage suggests what issues like it had", async () => {
+  const { suggestTriage } = await import("./triage");
+  const { workspace } = await setup();
+  const people = workspace.users.slice(0, 2);
+  const base = workspace.issues[0]!;
+  const like = (n: number, summary: string, labels: string[], assigneeId: string | null) => ({ ...base, id: `t${n}`, key: `T-${n}`, summary, description: "", labels, assigneeId, archived: false });
+  const ws = {
+    ...workspace,
+    issues: [
+      like(1, "Login fails with Google sign-in", ["auth"], people[0]!.id),
+      like(2, "Google sign-in button misaligned on login", ["auth", "ui"], people[0]!.id),
+      like(3, "Login session expires too soon", ["auth"], people[1]!.id),
+      like(4, "Board columns overflow on small screens", ["ui"], people[1]!.id),
+      like(5, "Export to CSV misses custom fields", ["export"], null),
+    ],
+  };
+  const fresh = { id: "new", summary: "Google login crashes after sign-in", description: "", labels: [], assigneeId: null, priority: "medium" as const, type: "bug" as const };
+  const found = suggestTriage(ws, fresh);
+  assert.deepEqual(found.labels, ["auth"]);
+  assert.equal(found.assigneeId, people[0]!.id);
+  assert.equal(found.priority, "high");
+  assert.ok(found.basis.includes("T-1"));
+  const nothing = suggestTriage(ws, { ...fresh, summary: "Write the quarterly letter" });
+  assert.deepEqual(nothing, { labels: [], assigneeId: null, priority: null, basis: [] });
+});

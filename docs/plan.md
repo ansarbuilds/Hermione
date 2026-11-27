@@ -211,11 +211,11 @@ paying for.
 | D9 ✅ | Drafting: retro, release notes, status update from real data (`draft` tool, written as a page) | Saves hours a sprint | M |
 | D10 ✅ | "Catch me up": summary of a long issue thread or the week (`catch_up` tool) | Daily use | S |
 | D11 | Semantic search with a small on-device embedding model | Find things without exact words | M |
-| D12 | Auto-triage suggestions (labels, assignee, priority) on new issues | Works with C1 | M |
+| D12 ✅ | Auto-triage suggestions (labels, assignee, priority) on new issues: from the most similar issues and plain signals in the text, one click each, on the issue page for two weeks | Works with C1 | M |
 | D13 | Voice input with whisper.cpp: hold ⌥ and talk | Hands-free capture | M |
 | D14 ✅ | Opt-in local learning log (kept vs undone) to improve the next model: Settings → Assistant → Export training data, in `ml/train.py`'s format | Gets better with use, privately | S |
 | D15 | Apple's on-device model as a free fallback on macOS 26+ | Free users get a taste of AI | M |
-| D16 | Model manager: several models, pick by memory, delete | Flexibility | S |
+| D16 ✅ | Model manager: several models, pick by memory, delete | Flexibility | S |
 | D17 ✅ | AI action log and limits: at most 25 changes per request, a plan above 5; Settings → Assistant shows recent actions | Safety | S |
 | D18 | Optional hosted search relay (no setup for AI + Web) | Convenience worth paying for | M |
 

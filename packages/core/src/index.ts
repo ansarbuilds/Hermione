@@ -15,3 +15,4 @@ export * from "./live";
 export * from "./sprint-stats";
 export * from "./licence";
 export * from "./plans";
+export * from "./triage";

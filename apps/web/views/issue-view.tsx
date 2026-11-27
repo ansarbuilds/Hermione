@@ -18,7 +18,7 @@ import { Markdown } from "@/components/markdown";
 import { formatTimestamp } from "@/lib/format";
 import { issueFormOptions } from "@/lib/issue-form-options";
 import { markdownContext } from "@/lib/refs";
-import { aiSetFields, currentMember } from "@hermione/core";
+import { aiSetFields, currentMember, suggestTriage } from "@hermione/core";
 import type { Workspace } from "@hermione/domain";
 
 /** Shared by the Next.js page and the Vite app. */
@@ -205,6 +205,15 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
           editable={editable}
           watching={Boolean(me && (issue.watcherIds ?? []).includes(me.user.id))}
           watcherCount={(issue.watcherIds ?? []).length}
+          triage={(() => {
+            // Suggestions for issues made in the last two weeks and not done yet (D12).
+            const category = workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category;
+            if (!editable || category === "done" || Date.now() - Date.parse(issue.createdAt) > 14 * 86_400_000) return undefined;
+            const found = suggestTriage(workspace, issue);
+            const assignee = found.assigneeId ? workspace.users.find((user) => user.id === found.assigneeId) : undefined;
+            if (!found.labels.length && !assignee && !found.priority) return undefined;
+            return { labels: found.labels, assignee: assignee ? { id: assignee.id, label: assignee.name } : undefined, priority: found.priority ?? undefined, basis: found.basis };
+          })()}
           aiFields={Object.fromEntries([...aiSetFields(issue)].map(([field, mark]) => [field, mark.via]))}
           customFields={(workspace.customFields ?? []).map((field) => ({ ...field, value: issue.customFields?.[field.id] ?? null }))}
           statuses={options.statuses}

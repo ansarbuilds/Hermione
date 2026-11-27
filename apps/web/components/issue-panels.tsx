@@ -105,6 +105,7 @@ export function IssueFields({
   watcherCount,
   customFields = [],
   aiFields = {},
+  triage,
 }: {
   slug: string;
   issue: {
@@ -132,6 +133,8 @@ export function IssueFields({
   customFields?: { id: string; name: string; type: "text" | "number" | "select" | "date"; options?: string[]; value: string | number | null }[];
   /** Fields the assistant set last, with the request that did it (D7). */
   aiFields?: Record<string, string>;
+  /** Labels, assignee and priority that issues like this one had (D12). */
+  triage?: { labels: string[]; assignee?: { id: string; label: string }; priority?: Priority; basis: string[] };
 }) {
   const { run } = useAction();
   const save = (field: EditableField) => (value: string) => run(() => updateIssueField(slug, issue.id, field, value));
@@ -277,6 +280,30 @@ export function IssueFields({
           ),
         )}
       </dl>
+      {triage ? (
+        <div className="triage" aria-label="Suggestions">
+          <p className="triage-head">
+            <Icon name="sparkles" size={12} /> Suggested{triage.basis.length ? <span className="muted" title={`From ${triage.basis.join(", ")}`}> from {triage.basis.length} similar issue{triage.basis.length === 1 ? "" : "s"}</span> : null}
+          </p>
+          <div className="triage-chips">
+            {triage.labels.map((label) => (
+              <button key={label} type="button" className="chip-button" onClick={() => void run(() => updateIssueField(slug, issue.id, "labels", [...issue.labels, label].join(", ")), `Labelled ${label}.`)}>
+                + {label}
+              </button>
+            ))}
+            {triage.assignee ? (
+              <button type="button" className="chip-button" onClick={() => void run(() => updateIssueField(slug, issue.id, "assigneeId", triage.assignee!.id), `Assigned to ${triage.assignee!.label}.`)}>
+                <Avatar name={triage.assignee.label} size={16} label="" /> {triage.assignee.label}
+              </button>
+            ) : null}
+            {triage.priority ? (
+              <button type="button" className="chip-button" onClick={() => void run(() => updateIssueField(slug, issue.id, "priority", triage.priority!), `Priority set to ${priorityLabel[triage.priority!]}.`)}>
+                <PriorityIcon priority={triage.priority} /> {priorityLabel[triage.priority]}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {userName(issue.assigneeId) === null && editable ? <p className="meta-hint">Tip: press an empty field to fill it.</p> : null}
     </aside>
   );
