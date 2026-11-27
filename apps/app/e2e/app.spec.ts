@@ -668,6 +668,25 @@ test("the daily digest is off until turned on, then shows once a day", async ({ 
   await page.getByRole("checkbox", { name: "Send me a daily digest" }).uncheck();
 });
 
+test("French (Canada) translates the frame, survives a reload, and switches back", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator(".appearance summary").click();
+  await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "Français" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr-CA");
+  const nav = page.getByRole("navigation", { name: "Espace de travail" });
+  await expect(nav.getByRole("link", { name: "Tableau" })).toBeVisible();
+  await page.reload();
+  await settle(page);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr-CA");
+  await expect(page.getByRole("navigation", { name: "Espace de travail" }).getByRole("link", { name: "Paramètres" })).toBeVisible();
+  await page.locator(".appearance summary").click();
+  await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Board" })).toBeVisible();
+  await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "Auto" }).click();
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

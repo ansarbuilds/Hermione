@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./icons";
+import { locales, resolveLocale, setLocale, useT, type Locale } from "@/lib/i18n";
 
 export const accents = [
   { id: "blue", label: "Indigo" },
@@ -43,10 +44,10 @@ type Density = (typeof densities)[number]["id"];
 type Contrast = (typeof contrasts)[number]["id"];
 
 type TextSize = "small" | "normal" | "large" | "larger";
-export type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize; contrast: Contrast };
+export type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize; contrast: Contrast; language: "auto" | Locale };
 
 const storageKey = "hermione-appearance-v2";
-const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff", text: "normal", contrast: "auto" };
+const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff", text: "normal", contrast: "auto", language: "auto" };
 
 function readAppearance(): Appearance {
   try {
@@ -59,6 +60,7 @@ function readAppearance(): Appearance {
       custom: /^#[0-9a-f]{6}$/i.test(saved.custom ?? "") ? saved.custom! : fallback.custom,
       text: saved.text === "small" || saved.text === "large" || saved.text === "larger" ? saved.text : "normal",
       contrast: saved.contrast === "high" ? "high" : "auto",
+      language: saved.language === "en" || saved.language === "fr-CA" ? saved.language : "auto",
     };
   } catch {
     return fallback;
@@ -86,6 +88,8 @@ export function applyAppearance(next: Appearance) {
   root.dataset.font = next.font;
   root.dataset.density = next.density;
   root.dataset.text = next.text;
+  // Language (C44): the frame follows it now; more screens as they are translated.
+  setLocale(resolveLocale(next.language));
   // High contrast (C42): chosen here, or asked for by macOS (Increase contrast).
   if (next.contrast === "high" || window.matchMedia("(prefers-contrast: more)").matches) root.dataset.contrast = "high";
   else delete root.dataset.contrast;
@@ -117,6 +121,7 @@ export function updateAppearance(patch: Partial<Appearance>) {
 
 export function AppearanceControl() {
   const [appearance, setAppearance] = useState<Appearance>(fallback);
+  const t = useT();
 
   useEffect(() => {
     const saved = readAppearance();
@@ -160,33 +165,33 @@ export function AppearanceControl() {
       <summary>
         <span className="appearance-summary">
           <Icon name="palette" size={15} />
-          Appearance
+          {t("Appearance")}
         </span>
       </summary>
       <div className="appearance-group">
-        <span id="appearance-theme">Theme</span>
+        <span id="appearance-theme">{t("Theme")}</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-theme">
           {themes.map((theme) => (
-            <button key={theme.id} type="button" aria-pressed={appearance.theme === theme.id} onClick={() => update({ theme: theme.id })} title={theme.id === "system" ? "Follow macOS" : undefined}>
+            <button key={theme.id} type="button" aria-pressed={appearance.theme === theme.id} onClick={() => update({ theme: theme.id })} title={theme.id === "system" ? t("Follow macOS") : undefined}>
               <Icon name={theme.icon} size={13} />
-              {theme.label}
+              {t(theme.label)}
             </button>
           ))}
         </div>
       </div>
       <div className="appearance-group">
-        <span id="appearance-color">Colour</span>
+        <span id="appearance-color">{t("Colour")}</span>
         <div className="appearance-swatches" role="group" aria-labelledby="appearance-color">
           {accents.map((accent) => (
             <button key={accent.id} type="button" className="swatch" data-accent={accent.id} aria-label={accent.label} title={accent.label} aria-pressed={appearance.accent === accent.id} onClick={() => update({ accent: accent.id })} />
           ))}
-          <label className="swatch swatch-custom" data-pressed={appearance.accent === "custom"} title="Pick any colour">
-            <input type="color" value={appearance.custom} aria-label="Custom colour" onChange={(event) => update({ accent: "custom", custom: event.target.value })} />
+          <label className="swatch swatch-custom" data-pressed={appearance.accent === "custom"} title={t("Pick any colour")}>
+            <input type="color" value={appearance.custom} aria-label={t("Custom colour")} onChange={(event) => update({ accent: "custom", custom: event.target.value })} />
           </label>
         </div>
       </div>
       <div className="appearance-group">
-        <span id="appearance-type">Type</span>
+        <span id="appearance-type">{t("Type")}</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-type">
           {fonts.map((font) => (
             <button key={font.id} type="button" aria-pressed={appearance.font === font.id} onClick={() => update({ font: font.id })}>
@@ -196,7 +201,7 @@ export function AppearanceControl() {
         </div>
       </div>
       <div className="appearance-group">
-        <span id="appearance-text">Text size</span>
+        <span id="appearance-text">{t("Text size")}</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-text">
           {(["small", "normal", "large", "larger"] as const).map((size) => (
             <button key={size} type="button" aria-pressed={appearance.text === size} onClick={() => update({ text: size })} title={size}>
@@ -206,21 +211,31 @@ export function AppearanceControl() {
         </div>
       </div>
       <div className="appearance-group">
-        <span id="appearance-contrast">Contrast</span>
+        <span id="appearance-contrast">{t("Contrast")}</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-contrast">
           {contrasts.map((contrast) => (
-            <button key={contrast.id} type="button" aria-pressed={appearance.contrast === contrast.id} onClick={() => update({ contrast: contrast.id })} title={contrast.id === "auto" ? "Follow macOS (Increase contrast)" : "Solid surfaces, stronger text and lines"}>
-              {contrast.label}
+            <button key={contrast.id} type="button" aria-pressed={appearance.contrast === contrast.id} onClick={() => update({ contrast: contrast.id })} title={contrast.id === "auto" ? t("Follow macOS (Increase contrast)") : t("Solid surfaces, stronger text and lines")}>
+              {t(contrast.label)}
             </button>
           ))}
         </div>
       </div>
       <div className="appearance-group">
-        <span id="appearance-density">Density</span>
+        <span id="appearance-language">{t("Language")}</span>
+        <div className="appearance-choices" role="group" aria-labelledby="appearance-language">
+          {locales.map((locale) => (
+            <button key={locale.id} type="button" aria-pressed={appearance.language === locale.id} lang={locale.id === "fr-CA" ? "fr-CA" : undefined} onClick={() => update({ language: locale.id })}>
+              {locale.id === "auto" ? t("Auto") : locale.id === "fr-CA" ? "Français" : locale.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="appearance-group">
+        <span id="appearance-density">{t("Density")}</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-density">
           {densities.map((density) => (
             <button key={density.id} type="button" aria-pressed={appearance.density === density.id} onClick={() => update({ density: density.id })}>
-              {density.label}
+              {t(density.label)}
             </button>
           ))}
         </div>

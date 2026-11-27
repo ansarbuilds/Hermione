@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons";
+import { useT } from "@/lib/i18n";
 
 type SectionId = "board" | "backlog" | "issues" | "sprints" | "roadmap" | "calendar" | "workload" | "goals" | "reports" | "releases" | "pages";
 
@@ -44,49 +45,50 @@ const iconFor: Record<SectionId, IconName> = {
 
 export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; counts: Record<SectionId, number>; unread: number; triage?: number | null }) {
   const pathname = usePathname();
+  const t = useT();
   const home = `/w/${slug}`;
 
   return (
-    <nav className="side-nav" aria-label="Workspace">
+    <nav className="side-nav" aria-label={t("Workspace")}>
       <div className="side-group">
-        <Link href={home} aria-current={pathname === home ? "page" : undefined} title="Home">
+        <Link href={home} aria-current={pathname === home ? "page" : undefined} title={t("Home")}>
           <span className="nav-label">
             <span className="nav-icon" data-section="home">
               <Icon name="sparkles" size={15} />
             </span>
-            <span className="side-label">Home</span>
+            <span className="side-label">{t("Home")}</span>
           </span>
         </Link>
-        <Link href={`${home}/my-day`} aria-current={pathname === `${home}/my-day` ? "page" : undefined} title="My day">
+        <Link href={`${home}/my-day`} aria-current={pathname === `${home}/my-day` ? "page" : undefined} title={t("My day")}>
           <span className="nav-label">
             <span className="nav-icon" data-section="my-day">
               <Icon name="sun" size={15} />
             </span>
-            <span className="side-label">My day</span>
+            <span className="side-label">{t("My day")}</span>
           </span>
         </Link>
-        <Link href={`${home}/inbox`} aria-current={pathname === `${home}/inbox` ? "page" : undefined} title="Inbox">
+        <Link href={`${home}/inbox`} aria-current={pathname === `${home}/inbox` ? "page" : undefined} title={t("Inbox")}>
           <span className="nav-label">
             <span className="nav-icon" data-section="inbox">
               <Icon name="message" size={15} />
               {unread ? <span className="nav-dot" aria-hidden="true" /> : null}
             </span>
-            <span className="side-label">Inbox</span>
+            <span className="side-label">{t("Inbox")}</span>
           </span>
           {unread ? (
             <span className="count count-unread">
               <span aria-hidden="true">{unread}</span>
-              <span className="sr-only">{unread} unread</span>
+              <span className="sr-only">{t("{count} unread", { count: unread })}</span>
             </span>
           ) : null}
         </Link>
         {triage !== null && triage !== undefined ? (
-          <Link href={`${home}/triage`} aria-current={pathname === `${home}/triage` ? "page" : undefined} title="Triage">
+          <Link href={`${home}/triage`} aria-current={pathname === `${home}/triage` ? "page" : undefined} title={t("Triage")}>
             <span className="nav-label">
               <span className="nav-icon" data-section="triage">
                 <Icon name="layers" size={15} />
               </span>
-              <span className="side-label">Triage</span>
+              <span className="side-label">{t("Triage")}</span>
             </span>
             {triage ? <span className="count">{triage}</span> : null}
           </Link>
@@ -94,21 +96,21 @@ export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; c
       </div>
       {groups.map((group) => (
         <div key={group.label} className="side-group">
-          <p className="side-group-label">{group.label}</p>
+          <p className="side-group-label">{t(group.label)}</p>
           {group.sections.map((section) => {
             const href = `/w/${slug}/${section.id}`;
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={section.id} href={href} aria-current={active ? "page" : undefined} title={section.label}>
+              <Link key={section.id} href={href} aria-current={active ? "page" : undefined} title={t(section.label)}>
                 <span className="nav-label">
                   <span className="nav-icon" data-section={section.id}>
                     <Icon name={iconFor[section.id]} size={15} />
                   </span>
-                  <span className="side-label">{section.label}</span>
+                  <span className="side-label">{t(section.label)}</span>
                 </span>
                 <span className="count">
                   <span aria-hidden="true">{counts[section.id]}</span>
-                  <span className="sr-only">{counts[section.id]} items</span>
+                  <span className="sr-only">{t("{count} items", { count: counts[section.id] })}</span>
                 </span>
               </Link>
             );
@@ -116,13 +118,13 @@ export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; c
         </div>
       ))}
       <div className="side-group">
-        <p className="side-group-label">Workspace</p>
-        <Link href={`${home}/settings`} aria-current={pathname.startsWith(`${home}/settings`) ? "page" : undefined} title="Settings">
+        <p className="side-group-label">{t("Workspace")}</p>
+        <Link href={`${home}/settings`} aria-current={pathname.startsWith(`${home}/settings`) ? "page" : undefined} title={t("Settings")}>
           <span className="nav-label">
             <span className="nav-icon" data-section="settings">
               <Icon name="palette" size={15} />
             </span>
-            <span className="side-label">Settings</span>
+            <span className="side-label">{t("Settings")}</span>
           </span>
         </Link>
       </div>

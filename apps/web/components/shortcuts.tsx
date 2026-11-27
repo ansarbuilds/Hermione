@@ -7,6 +7,7 @@ import { undoLast } from "@/app/w/[workspace]/settings/actions";
 import { Icon } from "./icons";
 import { toast } from "./toaster";
 import { keyLabel, keymap } from "@/lib/keymap";
+import { useT } from "@/lib/i18n";
 
 const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = [
   {
@@ -78,6 +79,7 @@ export function toggleSidebar() {
 
 export function Shortcuts({ slug }: { slug: string }) {
   const router = useRouter();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const pending = useRef<{ key: string; at: number } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -158,7 +160,7 @@ export function Shortcuts({ slug }: { slug: string }) {
         className="palette shortcuts"
         role="dialog"
         aria-modal="true"
-        aria-label="Keyboard shortcuts"
+        aria-label={t("Keyboard shortcuts")}
         tabIndex={-1}
         ref={dialog}
         onMouseDown={(event) => event.stopPropagation()}
@@ -166,19 +168,19 @@ export function Shortcuts({ slug }: { slug: string }) {
       >
         <header className="shortcuts-head">
           <h2>
-            <Icon name="command" size={16} /> Keyboard shortcuts
+            <Icon name="command" size={16} /> {t("Keyboard shortcuts")}
           </h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
+          <button type="button" className="icon-button" aria-label={t("Close")} onClick={() => setOpen(false)}>
             <Icon name="plus" size={18} style={{ transform: "rotate(45deg)" }} />
           </button>
         </header>
         <p className="shortcuts-edit">
-          <Link href={`/w/${slug}/settings?section=keyboard`} onClick={() => setOpen(false)}>Change these shortcuts</Link>
+          <Link href={`/w/${slug}/settings?section=keyboard`} onClick={() => setOpen(false)}>{t("Change these shortcuts")}</Link>
         </p>
         <div className="shortcuts-grid">
           {withKeymap(groups).map((group) => (
             <section key={group.title}>
-              <h3>{group.title}</h3>
+              <h3>{t(group.title)}</h3>
               <dl>
                 {group.keys.map((item) => (
                   <div key={item.label}>

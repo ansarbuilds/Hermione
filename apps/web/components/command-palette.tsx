@@ -1,5 +1,6 @@
 "use client";
 
+import { locales } from "@/lib/i18n";
 import type { IssueType } from "@hermione/domain";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -165,6 +166,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
       ...accents.map((accent): PaletteItem => ({ kind: "action", id: `act-accent-${accent.id}`, label: `Colour: ${accent.label}`, icon: "palette", run: "appearance", patch: { accent: accent.id }, words: "accent color colour appearance" })),
       ...fonts.map((font): PaletteItem => ({ kind: "action", id: `act-font-${font.id}`, label: `Font: ${font.label}`, icon: "type", run: "appearance", patch: { font: font.id }, words: "typeface font appearance" })),
       ...contrasts.map((contrast): PaletteItem => ({ kind: "action", id: `act-contrast-${contrast.id}`, label: `Contrast: ${contrast.label}`, icon: "sun", run: "appearance", patch: { contrast: contrast.id }, words: "high contrast accessibility readability solid glass appearance" })),
+      ...locales.map((locale): PaletteItem => ({ kind: "action", id: `act-language-${locale.id}`, label: `Language: ${locale.label}`, icon: "sun", run: "appearance", patch: { language: locale.id }, words: "language langue french français english translate locale" })),
       ...densities.map((density): PaletteItem => ({ kind: "action", id: `act-density-${density.id}`, label: `Density: ${density.label}`, icon: "layers", run: "appearance", patch: { density: density.id }, words: "spacing density compact appearance" })),
       ...(["small", "normal", "large", "larger"] as const).map((size): PaletteItem => ({ kind: "action", id: `act-text-${size}`, label: `Text size: ${size[0]!.toUpperCase()}${size.slice(1)}`, icon: "type", run: "appearance", patch: { text: size }, words: "font size bigger smaller zoom appearance" })),
       ...settingsCatalog.map((entry): PaletteItem => ({ kind: "action", id: `act-setting-${entry.label}`, label: `Settings: ${entry.label}`, icon: entry.icon, run: "href", href: `/w/${slug}/settings?section=${entry.section}`, words: `settings preferences ${entry.words}` })),

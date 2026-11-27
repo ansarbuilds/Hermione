@@ -7,6 +7,7 @@ import { setPageArchived, trashPage } from "@/app/w/[workspace]/pages/actions";
 import { Icon, type IconName } from "./icons";
 import { toast } from "./toaster";
 import { useAction } from "./use-action";
+import { useT } from "@/lib/i18n";
 
 type Target =
   | { kind: "issue"; id: string; key: string; archived: boolean }
@@ -41,6 +42,7 @@ export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: stri
   const [open, setOpen] = useState<{ target: Target; x: number; y: number; panel: "main" | "status" | "priority"; returnTo: HTMLElement | null } | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const t = useT();
   const { run } = useAction();
   const base = `/w/${slug}`;
 
@@ -194,17 +196,17 @@ export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: stri
       ref={menu}
       className="context-menu"
       role="menu"
-      aria-label={panel === "status" ? `Move ${title} to` : panel === "priority" ? `Priority for ${title}` : `Actions for ${title}`}
+      aria-label={t(panel === "status" ? "Move {name} to" : panel === "priority" ? "Priority for {name}" : "Actions for {name}", { name: title })}
       style={{ left: open.x, top: open.y }}
       onKeyDown={onKey}
     >
       <p className="context-menu-title" aria-hidden="true">
-        {panel === "main" ? title : panel === "status" ? "Status" : "Priority"}
+        {panel === "main" ? title : t(panel === "status" ? "Status" : "Priority")}
       </p>
       {panel !== "main" ? (
         <button type="button" role="menuitem" className="context-menu-back" onClick={() => setOpen({ ...open, panel: "main" })}>
           <Icon name="chevron-left" size={14} />
-          Back
+          {t("Back")}
         </button>
       ) : null}
       {items.map((item) => (
@@ -230,7 +232,7 @@ export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: stri
           }}
         >
           {item.icon ? <Icon name={item.icon} size={14} /> : <span className="context-menu-gap" aria-hidden="true" />}
-          {item.label}
+          {t(item.label)}
           {item.next ? <Icon name="chevron-right" size={14} /> : null}
         </button>
       ))}
