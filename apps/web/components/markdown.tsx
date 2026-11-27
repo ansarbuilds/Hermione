@@ -1,8 +1,9 @@
-import { parseMarkdown, type MarkdownBlock } from "@hermione/domain";
+import { parseMarkdown, type Attachment, type MarkdownBlock } from "@hermione/domain";
+import { AttachmentImage } from "./file-links";
 import type { ReactNode } from "react";
 
 export type IssueRef = { key: string; summary: string; statusKey: string; statusName: string; href: string };
-type Context = { users?: { handle: string; name: string }[]; issues?: Map<string, IssueRef> };
+type Context = { users?: { handle: string; name: string }[]; issues?: Map<string, IssueRef>; slug?: string; files?: Map<string, Attachment> };
 
 // One pattern, tried left to right. Order matters: code first so nothing inside it is parsed.
 const INLINE =
@@ -27,6 +28,23 @@ function inline(text: string, ctx: Context, keyPrefix = "i"): ReactNode[] {
       nodes.push(<code key={key}>{token.slice(1, -1)}</code>);
     } else if (match[2]) {
       const [, alt, src] = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(token)!;
+      const pasted = /^attachment:([A-Za-z0-9-]+)$/.exec(src!);
+      if (pasted) {
+        const file = ctx.files?.get(pasted[1]!);
+        nodes.push(
+          file && ctx.slug ? (
+            <span key={key} className="pasted-image" title={alt || file.name}>
+              <AttachmentImage slug={ctx.slug} file={file} />
+            </span>
+          ) : (
+            <span key={key} className="muted">
+              [image: {alt || "removed"}]
+            </span>
+          ),
+        );
+        last = index + token.length;
+        continue;
+      }
       const href = safeHref(src!);
       // eslint-disable-next-line @next/next/no-img-element
       nodes.push(href ? <img key={key} src={href} alt={alt ?? ""} loading="lazy" /> : token);
@@ -174,13 +192,19 @@ export function Markdown({
   source,
   users,
   issues,
+  slug,
+  files,
 }: {
   source: string;
   users?: { handle: string; name: string }[];
   issues?: IssueRef[] | Map<string, IssueRef>;
+  slug?: string;
+  files?: Map<string, Attachment>;
 }) {
   const blocks = parseMarkdown(source);
   const ctx: Context = {
+    slug,
+    files,
     users,
     issues: issues instanceof Map ? issues : issues ? new Map(issues.map((ref) => [ref.key, ref])) : undefined,
   };

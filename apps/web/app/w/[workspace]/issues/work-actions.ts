@@ -92,6 +92,7 @@ async function addAttachmentsImpl(slug: string, issueId: string, form: FormData)
     await Promise.all(saved.map((file) => deleteAttachmentFile(file.id)));
     throw error;
   }
+  return saved.map((file) => ({ id: file.id, name: file.name, contentType: file.contentType }));
 }
 
 async function removeAttachmentImpl(slug: string, issueId: string, attachmentId: string) {

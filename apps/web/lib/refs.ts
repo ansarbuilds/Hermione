@@ -15,5 +15,7 @@ export function markdownContext(workspace: Workspace) {
     };
   });
   const users = workspace.users.map((user) => ({ id: user.id, handle: user.handle, name: user.name }));
-  return { issues, users };
+  // Images pasted into descriptions and comments are attachments, written as ![name](attachment:id) (C4).
+  const files = new Map(workspace.issues.flatMap((issue) => (issue.attachments ?? []).map((file) => [file.id, file] as const)));
+  return { issues, users, slug: workspace.slug, files };
 }

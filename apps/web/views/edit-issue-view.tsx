@@ -32,6 +32,7 @@ export function EditIssueView({ workspace, issueKey: key }: { workspace: Workspa
         {...issueFormOptions(workspace, issue.id)}
         cancelHref={issueHref}
         submitLabel="Save changes"
+        slug={workspace.slug}
       />
     </section>
   );

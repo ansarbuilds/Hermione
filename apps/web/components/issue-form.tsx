@@ -8,6 +8,7 @@ import { priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
 import { MarkdownEditor } from "./markdown-editor";
+import { attachTo } from "./paste-files";
 import { Select } from "./select";
 
 type Option = { id: string; label: string; key?: string };
@@ -23,12 +24,14 @@ export interface IssueFormProps {
   sprints: Option[];
   cancelHref: string;
   submitLabel: string;
+  /** The project, so images can be pasted into an existing issue's description. */
+  slug?: string;
 }
 
 const types: IssueType[] = ["story", "task", "bug", "epic", "subtask"];
 const priorities: Priority[] = ["highest", "high", "medium", "low", "lowest"];
 
-export function IssueForm({ action, issue, statuses, users, parents, sprints, cancelHref, submitLabel }: IssueFormProps) {
+export function IssueForm({ action, issue, statuses, users, parents, sprints, cancelHref, submitLabel, slug }: IssueFormProps) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   const [template, setTemplate] = useState<IssueTemplate | null>(null);
   const [summary, setSummary] = useState(issue?.summary ?? "");
@@ -162,7 +165,7 @@ export function IssueForm({ action, issue, statuses, users, parents, sprints, ca
       </label>
       <div className="field field-wide">
         <span>Description</span>
-        <MarkdownEditor name="description" label="Description" defaultValue={pick("description", issue?.description)} rows={10} />
+        <MarkdownEditor name="description" label="Description" defaultValue={pick("description", issue?.description)} rows={10} onFiles={issue && slug ? attachTo(slug, issue.id) : undefined} />
       </div>
       <div className="form-actions field-wide">
         <button type="submit" className="button" disabled={pending}>

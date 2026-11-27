@@ -87,7 +87,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
               Description
             </h2>
             {issue.description ? (
-              <Markdown source={issue.description} users={refs.users} issues={refs.issues} />
+              <Markdown source={issue.description} users={refs.users} issues={refs.issues} slug={workspace.slug} files={refs.files} />
             ) : (
               <p className="muted">
                 No description.{" "}
@@ -136,6 +136,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
                     slug={workspace.slug}
                     target="issue"
                     issues={refs.issues}
+                    files={refs.files}
                     targetId={issue.id}
                     comments={issue.comments}
                     users={users}

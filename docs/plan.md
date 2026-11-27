@@ -121,7 +121,7 @@ items.
 | C1 ✅ | Triage inbox: items captured from ⌘K land here (project setting), off the board and backlog; accept (A), take (M), snooze (S) or decline (D) with one key | Keeps the backlog clean | M |
 | C2 ✅ | Natural-language quick add on the board and in ⌘K (type anything, or start with +): "Fix login tomorrow p1 @sam #web 3pts" | Fastest way to capture | M |
 | C3 | Menu bar mini window: today's work and quick add | Hermione without switching apps | M |
-| C4 | Paste screenshots and drop files into descriptions and comments | Bugs are mostly screenshots | S |
+| C4 ✅ | Paste screenshots and drop files into descriptions and comments: saved as attachments, shown inline | Bugs are mostly screenshots | S |
 | C5 ✅ | Duplicate warning while typing a new issue ("Similar: HER-12") | Fewer duplicates | S |
 | C6 ✅ | Recurring issues (Settings → Recurring): made on their day when the project opens, once per day even across devices | Common request | M |
 | C7 ✅ | Issue templates (bug, feature, chore) with default fields | Consistent reports | S |

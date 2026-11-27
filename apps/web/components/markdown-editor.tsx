@@ -40,6 +40,7 @@ export function MarkdownEditor({
   onKeyDown,
   id,
   people = [],
+  onFiles,
 }: {
   name?: string;
   defaultValue?: string;
@@ -54,8 +55,11 @@ export function MarkdownEditor({
   id?: string;
   /** People for @mention suggestions. */
   people?: { handle: string; name: string }[];
+  /** Saves pasted or dropped files as attachments and gives back their ids (C4). */
+  onFiles?: (files: File[]) => Promise<{ id: string; name: string; contentType: string }[]>;
 }) {
   const [inner, setInner] = useState(defaultValue);
+  const [uploading, setUploading] = useState(0);
   const text = value ?? inner;
   const [mode, setMode] = useState<"write" | "preview" | "split">("write");
   const [slash, setSlash] = useState<{ start: number; query: string; active: number } | null>(null);
@@ -81,6 +85,27 @@ export function MarkdownEditor({
         area.current?.focus();
         area.current?.setSelectionRange(caretStart, caretEnd ?? caretStart);
       });
+    }
+  }
+
+  /** Paste or drop files: each is saved as an attachment and linked where the caret is. */
+  async function addFiles(files: File[]) {
+    if (!onFiles || files.length === 0) return;
+    const el = area.current;
+    const at = el ? el.selectionStart : text.length;
+    setUploading((count) => count + files.length);
+    try {
+      const saved = await onFiles(files);
+      const links = saved.map((file) => (file.contentType.startsWith("image/") ? `![${file.name}](attachment:${file.id})` : `[${file.name}](attachment:${file.id})`)).join("\n");
+      const current = area.current?.value ?? text;
+      const before = current.slice(0, at);
+      const insert = `${before && !before.endsWith("\n") ? "\n" : ""}${links}\n`;
+      update(before + insert + current.slice(at), at + insert.length);
+    } catch (error) {
+      const { toast } = await import("./toaster");
+      toast({ message: error instanceof Error ? error.message : "Couldn't add the file.", tone: "error" });
+    } finally {
+      setUploading((count) => Math.max(0, count - files.length));
     }
   }
 
@@ -236,7 +261,27 @@ export function MarkdownEditor({
                 setMention(null);
               }, 150)
             }
+            onPaste={(event) => {
+              const files = [...event.clipboardData.files];
+              if (!onFiles || files.length === 0) return;
+              event.preventDefault();
+              void addFiles(files);
+            }}
+            onDragOver={(event) => {
+              if (onFiles && event.dataTransfer.types.includes("Files")) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              const files = [...event.dataTransfer.files];
+              if (!onFiles || files.length === 0) return;
+              event.preventDefault();
+              void addFiles(files);
+            }}
           />
+          {uploading ? (
+            <p className="editor-uploading muted" role="status">
+              Adding {uploading} file{uploading === 1 ? "" : "s"}…
+            </p>
+          ) : null}
           {mention && matches.length ? (
             <ul className="slash-menu mention-menu" role="listbox" aria-label="Mention someone">
               {matches.map((person, index) => (

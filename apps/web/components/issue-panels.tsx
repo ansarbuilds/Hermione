@@ -29,6 +29,7 @@ import { AttachmentImage, AttachmentLink, isImage } from "./file-links";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
 import { Markdown, type IssueRef } from "./markdown";
 import { MarkdownEditor } from "./markdown-editor";
+import { attachTo } from "./paste-files";
 import { Select } from "./select";
 import { useAction } from "./use-action";
 
@@ -366,8 +367,11 @@ export function CommentThread({
   canComment,
   anchored = false,
   issues,
+  files,
 }: {
   issues?: IssueRef[];
+  /** Attachments, for images pasted into comments. */
+  files?: Map<string, Attachment>;
   slug: string;
   target: "issue" | "page";
   targetId: string;
@@ -439,7 +443,7 @@ export function CommentThread({
                 </div>
               </div>
             ) : (
-              <Markdown source={comment.body} users={users} issues={issues} />
+              <Markdown source={comment.body} users={users} issues={issues} slug={slug} files={files} />
             )}
           </li>
         ))}
@@ -452,7 +456,8 @@ export function CommentThread({
             onChange={setDraft}
             rows={3}
             people={users}
-            placeholder="Add a comment… Use @name to mention someone. ⌘↵ to send."
+            onFiles={target === "issue" ? attachTo(slug, targetId) : undefined}
+            placeholder={target === "issue" ? "Add a comment… @name to mention, paste a screenshot. ⌘↵ to send." : "Add a comment… Use @name to mention someone. ⌘↵ to send."}
             onKeyDown={(event) => {
               if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();

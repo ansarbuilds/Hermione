@@ -2140,6 +2140,9 @@ html[data-text="larger"] body { zoom: 1.22; }
 .triage-meta { grid-column: 1; font-size: 12px; }
 .triage-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
 @media (max-width: 640px) { .triage-list li { grid-template-columns: 1fr; } .triage-actions { grid-column: 1; grid-row: auto; flex-wrap: wrap; } }
+.pasted-image { display: block; margin: 8px 0; }
+.pasted-image img { max-width: 100%; max-height: 420px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+.editor-uploading { margin: 4px 0 0; font-size: 12px; }
 .ai-mark { display: inline-flex; vertical-align: -2px; margin-left: 4px; color: var(--accent-text); cursor: help; }
 .bubble-source { position: absolute; right: 8px; top: -8px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 10px; font-weight: 700; }
 .typing { display: inline-flex; gap: 4px; padding: 12px 14px; }

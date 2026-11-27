@@ -181,6 +181,24 @@ test("a recurring issue due today is made when the project opens, once", async (
   await expect(page.getByRole("link", { name: "Water the office plants" })).toHaveCount(1);
 });
 
+test("a screenshot pasted into a comment is attached and shown inline", async ({ page }) => {
+  await page.goto(`${W}/issues/HER-2`);
+  await settle(page);
+  const box = page.getByRole("textbox", { name: "Add a comment" });
+  await box.click();
+  await box.evaluate((element) => {
+    // A 1×1 PNG, as a screenshot on the clipboard would be.
+    const bytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "image.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(box).toHaveValue(/!\[Screenshot [^\]]+\]\(attachment:[A-Za-z0-9-]+\)/);
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(page.locator(".pasted-image img").last()).toBeVisible();
+  await expect(page.locator(".pasted-image img").last()).toHaveJSProperty("naturalWidth", 1);
+});
+
 test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Project name").fill("Home stuff");
