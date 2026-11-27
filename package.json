@@ -25,6 +25,7 @@
     "screenshots": "pnpm --filter @hermione/web screenshots",
     "ai:schema": "pnpm --filter @hermione/web ai:schema",
     "e2e:web": "pnpm --filter @hermione/web e2e",
-    "smoke": "pnpm --filter @hermione/desktop smoke"
+    "smoke": "pnpm --filter @hermione/desktop smoke",
+    "licences": "node scripts/licences.mjs"
   }
 }

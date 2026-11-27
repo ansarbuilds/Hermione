@@ -288,11 +288,11 @@ Parked until you say go; listed so nothing is forgotten.
 | Q1 | Accessibility check every release: axe scans plus a VoiceOver walk-through | WCAG 2.2, and it's right | S each |
 | Q2 | Screenshot comparison tests for key screens | Catch visual breakage | M |
 | Q3 | Core test coverage above 90% | The core is the product | ongoing |
-| Q4 | Security review: content security policy, Tauri command allowlist, file paths, web fetches | Local apps still get attacked | M |
-| Q5 | Backup restore drill in CI | Backups that don't restore are useless | S |
+| Q4 ✅ | Security review: content security policy, Tauri command allowlist, file paths, web fetches (docs/security-review.md; fixed DNS rebinding in page reads and in-window navigation to other schemes; tests guard the CSP and permissions) | Local apps still get attacked | M |
+| Q5 ✅ | Backup restore drill in CI (core/restore-drill.test.ts: backup, export and Markdown zip, with today's record types) | Backups that don't restore are useless | S |
 | Q6 | Performance budgets in CI (start time, board drag, 5k-issue list) | Speed is a feature | M |
 | Q7 | Reduced motion, reduced transparency and larger text respected everywhere | Accessibility settings | S |
-| Q8 | Dependency updates and licence checks monthly | Safe supply chain | S |
+| Q8 ✅ | Dependency updates and licence checks monthly (scripts/licences.mjs in CI and on a monthly schedule; Dependabot monthly) | Safe supply chain | S |
 
 ## The first stretch of work
 

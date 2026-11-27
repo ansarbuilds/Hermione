@@ -135,7 +135,11 @@ fn allow_navigation(url: &Url) -> bool {
             let _ = open_external(url.as_str());
             false
         }
-        _ => true,
+        // The app's own pages (tauri://localhost on the Mac), blank frames, and
+        // blobs the app made. Anything else (file:, data:, other apps' schemes)
+        // never loads inside the window (Q4).
+        "tauri" | "about" | "blob" => true,
+        _ => false,
     }
 }
 
@@ -538,4 +542,46 @@ fn open_external(target: &str) {
     let _ = Command::new("cmd").args(["/C", "start", "", target]).status();
     #[cfg(all(unix, not(target_os = "macos")))]
     let _ = Command::new("xdg-open").arg(target).status();
+}
+
+#[cfg(test)]
+mod security_tests {
+    //! Q4: the shipped window stays locked down. A change that loosens these
+    //! should be a decision, made by editing this test, not an accident.
+    fn config() -> serde_json::Value {
+        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json parses")
+    }
+
+    #[test]
+    fn the_shipped_csp_stays_strict() {
+        let csp = config()["app"]["security"]["csp"].as_str().expect("a CSP is set").to_string();
+        let directive = |name: &str| csp.split(';').map(str::trim).find(|part| part.starts_with(&format!("{name} "))).unwrap_or("").to_string();
+        assert!(!csp.contains("unsafe-eval"), "no eval in the shipped app");
+        assert_eq!(directive("default-src"), "default-src 'self'");
+        assert_eq!(directive("object-src"), "object-src 'none'");
+        assert_eq!(directive("base-uri"), "base-uri 'self'");
+        // The page has no network of its own: every request goes through checked Rust commands.
+        assert_eq!(directive("connect-src"), "connect-src 'self' ipc: http://ipc.localhost");
+        assert!(!csp.contains("http:") || csp.matches("http:").count() == 1, "no plain-http sources beyond the IPC bridge");
+        assert!(!csp.contains('*'), "no wildcard sources");
+    }
+
+    #[test]
+    fn only_the_apps_own_pages_load_in_the_window() {
+        let allowed = |raw: &str| super::allow_navigation(&tauri::Url::parse(raw).unwrap());
+        assert!(allowed("tauri://localhost/w/hermione"));
+        assert!(allowed("http://tauri.localhost/"));
+        assert!(allowed("about:blank"));
+        for blocked in ["file:///etc/passwd", "data:text/html,<script>1</script>", "javascript:alert(1)", "ftp://example.com/", "x-apple-systempreferences:"] {
+            assert!(!allowed(blocked), "{blocked} must not load in the window");
+        }
+    }
+
+    #[test]
+    fn windows_get_only_core_permissions() {
+        let capability: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).expect("capability parses");
+        assert_eq!(capability["permissions"], serde_json::json!(["core:default"]), "plugins (shell, fs, http) need a review first");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+        assert_eq!(std::fs::read_dir(dir).expect("capabilities folder").count(), 1, "one capability file");
+    }
 }

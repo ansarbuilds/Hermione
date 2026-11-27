@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Monthly (Q8): licences and everything else re-checked even when nothing was pushed.
+  schedule:
+    - cron: "0 9 1 * *"
   workflow_dispatch:
     inputs:
       desktop:
@@ -23,6 +26,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm typecheck
+      # Every npm package's licence is fine to ship (crates are checked in the crates job).
+      - run: node scripts/licences.mjs
       - run: pnpm build
       - run: pnpm build:web
       # The training kit: its tools match the app's, its data is consistent,
@@ -67,6 +72,9 @@ jobs:
       - run: cargo test --manifest-path crates/hermione-store/Cargo.toml
       - run: cargo test --manifest-path crates/hermione-sync/Cargo.toml
       - run: cargo test --manifest-path crates/hermione-relay/Cargo.toml
+      # Every crate's licence, the desktop app's included, is fine to ship (Q8).
+      - run: cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: node scripts/licences.mjs
 
   # Only the desktop crate needs a Mac (Tauri and the Keychain).
   rust:

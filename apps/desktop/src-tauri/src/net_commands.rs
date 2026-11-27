@@ -7,7 +7,7 @@
 //! (normally on this machine), the search words (to their SearXNG or to
 //! Brave), and requests for pages the assistant opens. Never the workspace.
 
-use std::net::{IpAddr, ToSocketAddrs};
+use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::sync::Once;
 use std::time::Duration;
 
@@ -174,7 +174,9 @@ pub fn is_public(ip: IpAddr) -> bool {
 
 /// An https address whose host is on the public internet, checked after
 /// looking the name up, so a name can't point the assistant at this machine.
-async fn public_https(url: &Url) -> Result<(), String> {
+/// Returns the host and the addresses that passed: the request must connect to
+/// those, not look the name up again (a second answer could be local: DNS rebinding).
+async fn public_https(url: &Url) -> Result<(String, Vec<SocketAddr>), String> {
     if url.scheme() != "https" {
         return Err("Only https:// pages are read.".into());
     }
@@ -183,14 +185,15 @@ async fn public_https(url: &Url) -> Result<(), String> {
         return Err("Local addresses aren't read.".into());
     }
     let port = url.port_or_known_default().unwrap_or(443);
-    let addresses = tauri::async_runtime::spawn_blocking(move || (host.as_str(), port).to_socket_addrs().map(|found| found.collect::<Vec<_>>()))
+    let lookup = host.clone();
+    let addresses = tauri::async_runtime::spawn_blocking(move || (lookup.as_str(), port).to_socket_addrs().map(|found| found.collect::<Vec<_>>()))
         .await
         .map_err(|_| "Couldn't look up that address.".to_string())?
         .map_err(|_| "Couldn't find that site.".to_string())?;
     if addresses.is_empty() || addresses.iter().any(|address| !is_public(address.ip())) {
         return Err("Local addresses aren't read.".into());
     }
-    Ok(())
+    Ok((host, addresses))
 }
 
 #[derive(Serialize, Type)]
@@ -205,9 +208,15 @@ pub struct WebPage {
 #[specta::specta]
 pub async fn net_page(url: String) -> Result<WebPage, String> {
     let mut target = Url::parse(url.trim()).map_err(|_| "That isn't a web address.".to_string())?;
-    let client = client(Duration::from_secs(12))?;
     for _ in 0..=5 {
-        public_https(&target).await?;
+        let (host, addresses) = public_https(&target).await?;
+        // Pinned to the addresses just checked; TLS still checks the name.
+        let client = builder()
+            .timeout(Duration::from_secs(12))
+            .redirect(redirect::Policy::none())
+            .resolve_to_addrs(&host, &addresses)
+            .build()
+            .map_err(|error| format!("Hermione couldn't set up a connection: {error}"))?;
         let response = client
             .get(target.clone())
             .header("Accept", "text/html,text/plain")
