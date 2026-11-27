@@ -794,13 +794,15 @@ async fn changes(
         )
         .map_err(Fail::db)?;
     // A document shows if it has envelopes after the cursor, or a snapshot
-    // that took the place of some after it (fetch that first).
+    // that took the place of some after it (fetch that first). A device
+    // starting from nothing (after 0) is shown every snapshot, the first
+    // device's import among them.
     let mut query = db
         .prepare(
             "SELECT doc, MAX(last), MAX(snapshot) FROM (
                SELECT doc, MAX(seq) AS last, NULL AS snapshot FROM envelopes WHERE vault = ?1 AND seq > ?2 GROUP BY doc
                UNION ALL
-               SELECT doc, through AS last, through AS snapshot FROM snapshots WHERE vault = ?1 AND through > ?2
+               SELECT doc, through AS last, through AS snapshot FROM snapshots WHERE vault = ?1 AND (through > ?2 OR ?2 = 0)
              ) GROUP BY doc ORDER BY doc",
         )
         .map_err(Fail::db)?;

@@ -512,6 +512,38 @@ impl Sequences {
         }
     }
 
+    /// As JSON, to keep between runs: `[[device hex, doc, last], ...]`.
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::Value::Array(
+            self.seen
+                .iter()
+                .map(|((device, doc), last)| {
+                    let hex: String = device.iter().map(|byte| format!("{byte:02x}")).collect();
+                    serde_json::json!([hex, doc, last])
+                })
+                .collect(),
+        )
+    }
+
+    pub fn from_json(value: &serde_json::Value) -> Sequences {
+        let mut seen = BTreeMap::new();
+        for item in value.as_array().into_iter().flatten() {
+            let (Some(hex), Some(doc), Some(last)) =
+                (item[0].as_str(), item[1].as_str(), item[2].as_u64())
+            else {
+                continue;
+            };
+            let bytes: Option<Vec<u8>> = (0..hex.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
+                .collect();
+            if let Some(device) = bytes.and_then(|bytes| DeviceId::try_from(bytes).ok()) {
+                seen.insert((device, doc.to_string()), last);
+            }
+        }
+        Sequences { seen }
+    }
+
     /// The last in-order number seen from `device` for `doc` (0 if none).
     pub fn last(&self, device: &DeviceId, doc: &str) -> u64 {
         self.seen

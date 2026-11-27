@@ -1,0 +1,1153 @@
+//! E13: everything a device does to sync through a relay, in one place.
+//!
+//! The engine holds this device's copy of the documents, what it has sent and
+//! seen, and its keys, and talks to the relay through a [`Transport`] the app
+//! provides (HTTP in the desktop app, the relay's router in tests). It never
+//! touches files: [`Engine::sync`] takes the store as the app last saved it
+//! and hands back the store to write when other devices changed something.
+//!
+//! What the app keeps between runs: [`Engine::state`] and [`Engine::documents`]
+//! in its data folder, and [`Engine::secrets`] in the system keychain.
+
+use std::collections::BTreeMap;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde_json::{json, Value};
+
+use crate::envelope::{self, DeviceId, DeviceKey, Devices, Keyring, Sequences, VaultId, VaultKey};
+use crate::exchange::{self, Outbox, Rotation};
+use crate::keys::{BoxKey, KeyBox, RecoveryPhrase, SignedBoxKey};
+use crate::nearby::EnvelopeLog;
+use crate::pairing::Invite;
+use crate::{PageConflict, Replica};
+
+/// What a device signs to create a vault (the relay's `CREATE_CONTEXT`).
+pub const CREATE_CONTEXT: &[u8] = b"hermione-relay/v1/create";
+/// What a device signs to sign in (the relay's `SESSION_CONTEXT`).
+pub const SESSION_CONTEXT: &[u8] = b"hermione-relay/v1/session";
+/// What the phrase's access key signs to recover (the relay's `RECOVERY_CONTEXT`).
+pub const RECOVERY_CONTEXT: &[u8] = b"hermione-relay/v1/recovery";
+/// After this many envelopes for one document, the device leaves a snapshot
+/// so the relay can let them go (E11).
+pub const COMPACT_AFTER: u64 = 500;
+const PAGE: usize = 1000;
+
+/// A reply from the relay.
+pub struct Reply {
+    pub status: u16,
+    pub body: Vec<u8>,
+    /// Header names in lower case.
+    pub headers: Vec<(String, String)>,
+}
+
+impl Reply {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap_or(Value::Null)
+    }
+
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// How the engine reaches the relay. `path` starts with `/v1/`; the transport
+/// adds the relay's address. JSON bodies start with `{`; others are bytes.
+pub trait Transport {
+    fn call(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Vec<u8>,
+    ) -> std::result::Result<Reply, String>;
+}
+
+#[derive(Debug)]
+pub enum EngineError {
+    /// The relay couldn't be reached: keep the changes and try later.
+    Offline(String),
+    /// The relay said no.
+    Relay {
+        status: u16,
+        message: String,
+    },
+    /// This device was removed from the vault.
+    Removed,
+    Sync(crate::Error),
+    Other(String),
+}
+
+impl std::fmt::Display for EngineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EngineError::Offline(why) => write!(f, "Can't reach the sync server: {why}"),
+            EngineError::Relay { message, .. } => f.write_str(message),
+            EngineError::Removed => f.write_str("This device was removed from sync."),
+            EngineError::Sync(error) => write!(f, "{error}"),
+            EngineError::Other(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for EngineError {}
+
+impl From<crate::Error> for EngineError {
+    fn from(error: crate::Error) -> Self {
+        EngineError::Sync(error)
+    }
+}
+
+impl From<envelope::EnvelopeError> for EngineError {
+    fn from(error: envelope::EnvelopeError) -> Self {
+        EngineError::Sync(error.into())
+    }
+}
+
+pub type Result<T> = std::result::Result<T, EngineError>;
+
+fn other(error: impl std::fmt::Display) -> EngineError {
+    EngineError::Other(error.to_string())
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+pub fn unhex(text: &str) -> Option<Vec<u8>> {
+    if !text.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(text.get(at..at + 2)?, 16).ok())
+        .collect()
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs())
+}
+
+/// The keys that go in the keychain, as one blob.
+pub struct Secrets {
+    pub device: DeviceKey,
+    pub box_key: BoxKey,
+    pub keys: Keyring,
+}
+
+impl Secrets {
+    pub fn to_bytes(&self) -> zeroize::Zeroizing<Vec<u8>> {
+        let mut out = zeroize::Zeroizing::new(Vec::new());
+        out.extend_from_slice(b"HMSK\x01");
+        out.extend_from_slice(self.device.secret().as_ref());
+        out.extend_from_slice(self.box_key.secret().as_ref());
+        for key in self.keys.all() {
+            out.extend_from_slice(&key.epoch().to_be_bytes());
+            out.extend_from_slice(key.secret());
+        }
+        out
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Option<Secrets> {
+        if bytes.len() < 5 + 64 + 36
+            || &bytes[..5] != b"HMSK\x01"
+            || !(bytes.len() - 69).is_multiple_of(36)
+        {
+            return None;
+        }
+        let device = DeviceKey::from_bytes(bytes[5..37].try_into().ok()?);
+        let box_key = BoxKey::from_bytes(bytes[37..69].try_into().ok()?);
+        let mut keys: Option<Keyring> = None;
+        for chunk in bytes[69..].chunks(36) {
+            let key = VaultKey::from_bytes(
+                u32::from_be_bytes(chunk[..4].try_into().ok()?),
+                chunk[4..].try_into().ok()?,
+            );
+            match keys.as_mut() {
+                Some(ring) => ring.add(key),
+                None => keys = Some(Keyring::new(key)),
+            }
+        }
+        Some(Secrets {
+            device,
+            box_key,
+            keys: keys?,
+        })
+    }
+}
+
+/// One of the vault's devices, as the settings screen lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
+    pub added_at: i64,
+    pub last_seen_at: Option<i64>,
+    pub removed: bool,
+    pub this_device: bool,
+}
+
+/// What one sync did.
+#[derive(Debug, Default)]
+pub struct Synced {
+    /// The store to write, when other devices changed something.
+    pub store: Option<Value>,
+    pub sent: usize,
+    pub received: usize,
+    /// Pages written on two devices at once; both sides are in their history.
+    pub conflicts: usize,
+}
+
+/// A device's sync: its documents, its place in the relay's log, its keys.
+pub struct Engine {
+    pub vault: VaultId,
+    /// The relay's address, as the person typed it.
+    pub relay: String,
+    /// This device's name, shown on the others.
+    pub name: String,
+    /// How many envelopes of one document before this device leaves a snapshot.
+    pub compact_after: u64,
+    secrets: Secrets,
+    replica: Replica,
+    outbox: Outbox,
+    seen: Sequences,
+    /// Where this device is in the relay's changes feed.
+    cursor: i64,
+    /// Envelopes read per document since its last snapshot.
+    since_snapshot: BTreeMap<String, u64>,
+    log: EnvelopeLog,
+    token: Option<(String, u64)>,
+    pub last_synced: Option<u64>,
+    /// A pairing this device is showing, and the hello once it comes.
+    inviting: Option<(Invite, Option<crate::pairing::Hello>)>,
+    /// A device that just joined holds nothing yet: it takes the vault's
+    /// documents before sending anything, and its own file is replaced.
+    fresh: bool,
+    /// A device that joined with the phrase adds itself to the vault's
+    /// device list once it has the vault document.
+    pending_device: Option<SignedBoxKey>,
+}
+
+/// A new device waiting to be let in.
+pub struct Joining {
+    invite: Invite,
+    device: DeviceKey,
+    box_key: BoxKey,
+    name: String,
+    /// The six digits to compare with the other device.
+    pub code: String,
+}
+
+fn check(reply: Reply, ok: &[u16]) -> Result<Reply> {
+    if ok.contains(&reply.status) {
+        return Ok(reply);
+    }
+    let message = reply.json()["error"]
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("The sync server answered {}.", reply.status));
+    if reply.status == 403 && message.contains("removed") {
+        return Err(EngineError::Removed);
+    }
+    Err(EngineError::Relay {
+        status: reply.status,
+        message,
+    })
+}
+
+fn send(
+    transport: &dyn Transport,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Vec<u8>,
+) -> Result<Reply> {
+    transport
+        .call(method, path, token, body)
+        .map_err(EngineError::Offline)
+}
+
+fn json_body(value: Value) -> Vec<u8> {
+    value.to_string().into_bytes()
+}
+
+impl Engine {
+    fn blank(
+        vault: VaultId,
+        relay: &str,
+        name: &str,
+        secrets: Secrets,
+        replica: Replica,
+    ) -> Engine {
+        Engine {
+            vault,
+            relay: relay.trim_end_matches('/').to_string(),
+            name: name.to_string(),
+            compact_after: COMPACT_AFTER,
+            secrets,
+            replica,
+            outbox: Outbox::default(),
+            seen: Sequences::default(),
+            cursor: 0,
+            since_snapshot: BTreeMap::new(),
+            log: EnvelopeLog::default(),
+            token: None,
+            last_synced: None,
+            inviting: None,
+            fresh: false,
+            pending_device: None,
+        }
+    }
+
+    pub fn device_id(&self) -> DeviceId {
+        self.secrets.device.id()
+    }
+
+    pub fn secrets(&self) -> &Secrets {
+        &self.secrets
+    }
+
+    /// Turn sync on for this device's data: a new vault on the relay, with
+    /// this device as its first. Returns the recovery phrase to show once.
+    pub fn create(
+        transport: &dyn Transport,
+        relay: &str,
+        name: &str,
+        store: &Value,
+        create_token: Option<&str>,
+    ) -> Result<(Engine, RecoveryPhrase)> {
+        let device = DeviceKey::generate();
+        let box_key = BoxKey::generate();
+        let signed = SignedBoxKey::new(&device, &box_key);
+        let vault = envelope::new_vault_id();
+        let keys = Keyring::new(VaultKey::generate(1));
+        let phrase = RecoveryPhrase::generate();
+        let lock = phrase.lock();
+
+        let mut replica = Replica::import(&device.id(), store)?;
+        replica.add_device(&signed, name, now() as i64)?;
+        replica.set_recovery(&lock)?;
+
+        let body = json!({
+            "vault": hex(&vault),
+            "device": hex(&device.id()),
+            "signature": hex(&device.sign(&[CREATE_CONTEXT, &vault, &device.id()].concat())),
+            "boxKey": hex(&signed.box_key),
+            "boxSignature": hex(&signed.signature),
+        });
+        check(
+            send(
+                transport,
+                "POST",
+                "/v1/vaults",
+                create_token,
+                json_body(body),
+            )?,
+            &[201],
+        )?;
+
+        let secrets = Secrets {
+            device,
+            box_key,
+            keys,
+        };
+        let mut engine = Engine::blank(vault, relay, name, secrets, replica);
+        let token = engine.token(transport)?;
+        let sealed = KeyBox::for_phrase(&engine.secrets.keys, &lock).map_err(other)?;
+        check(
+            send(
+                transport,
+                "PUT",
+                &format!("/v1/vaults/{}/recovery", hex(&vault)),
+                Some(&token),
+                json_body(
+                    json!({ "lookup": hex(&lock.lookup), "access": hex(&lock.access), "box": hex(&sealed) }),
+                ),
+            )?,
+            &[200, 201, 204],
+        )?;
+        // The import travels as one snapshot per document; only later changes go as envelopes.
+        for doc in engine.replica.doc_names() {
+            engine.put_snapshot(transport, &token, &doc, 0)?;
+        }
+        engine.outbox = Outbox::from_snapshot(&mut engine.replica);
+        engine.last_synced = Some(now());
+        Ok((engine, phrase))
+    }
+
+    fn put_snapshot(
+        &mut self,
+        transport: &dyn Transport,
+        token: &str,
+        doc: &str,
+        through: i64,
+    ) -> Result<()> {
+        let sealed = exchange::seal_snapshot(
+            &mut self.replica,
+            doc,
+            &self.vault,
+            &self.secrets.device,
+            &self.secrets.keys,
+        )?;
+        check(
+            send(
+                transport,
+                "PUT",
+                &format!(
+                    "/v1/vaults/{}/snapshots/{doc}?through={through}",
+                    hex(&self.vault)
+                ),
+                Some(token),
+                sealed,
+            )?,
+            // 409: someone left one as recent; nothing lost.
+            &[200, 409],
+        )?;
+        self.since_snapshot.remove(doc);
+        Ok(())
+    }
+
+    /// A signed-in token, signing in again when the last is near its hour.
+    fn token(&mut self, transport: &dyn Transport) -> Result<String> {
+        if let Some((token, until)) = &self.token {
+            if *until > now() + 60 {
+                return Ok(token.clone());
+            }
+        }
+        let me = self.secrets.device.id();
+        let asked = send(
+            transport,
+            "POST",
+            &format!("/v1/vaults/{}/challenge", hex(&self.vault)),
+            None,
+            json_body(json!({ "device": hex(&me) })),
+        )?;
+        if asked.status == 404 {
+            return Err(EngineError::Removed);
+        }
+        let asked = check(asked, &[200])?.json();
+        let challenge = asked["challenge"]
+            .as_str()
+            .and_then(unhex)
+            .ok_or_else(|| other("The sync server sent no challenge."))?;
+        let signature = self
+            .secrets
+            .device
+            .sign(&[SESSION_CONTEXT, &self.vault[..], &me, &challenge].concat());
+        let signed = check(
+            send(
+                transport,
+                "POST",
+                &format!("/v1/vaults/{}/session", hex(&self.vault)),
+                None,
+                json_body(json!({ "device": hex(&me), "challenge": hex(&challenge), "signature": hex(&signature) })),
+            )?,
+            &[200],
+        )?
+        .json();
+        let token = signed["token"]
+            .as_str()
+            .ok_or_else(|| other("The sync server sent no token."))?
+            .to_string();
+        let life = signed["expiresIn"].as_u64().unwrap_or(3600);
+        self.token = Some((token.clone(), now() + life));
+        Ok(token)
+    }
+
+    /// The relay's device list, and the vault's key epoch there.
+    fn relay_devices(&mut self, transport: &dyn Transport, token: &str) -> Result<(Value, u32)> {
+        let list = check(
+            send(
+                transport,
+                "GET",
+                &format!("/v1/vaults/{}/devices", hex(&self.vault)),
+                Some(token),
+                Vec::new(),
+            )?,
+            &[200],
+        )?
+        .json();
+        let epoch = list["epoch"].as_u64().unwrap_or(1) as u32;
+        Ok((list["devices"].clone(), epoch))
+    }
+
+    /// Who may have signed what: the relay's list and the vault document's.
+    fn signers(&self, relay_list: &Value) -> Devices {
+        let mut devices = self.replica.trusted();
+        for entry in relay_list.as_array().into_iter().flatten() {
+            let Some(id) = entry["device"]
+                .as_str()
+                .and_then(unhex)
+                .and_then(|bytes| DeviceId::try_from(bytes).ok())
+            else {
+                continue;
+            };
+            match entry["revokedEpoch"].as_u64() {
+                Some(epoch) => devices.revoke_from(id, epoch as u32),
+                None => devices.add(id),
+            }
+        }
+        devices
+    }
+
+    /// Send what changed here, take what changed elsewhere. `store` is the
+    /// file as the app last saved it.
+    pub fn sync(&mut self, transport: &dyn Transport, store: &Value) -> Result<Synced> {
+        match self.sync_once(transport, store) {
+            // The token ended early (the relay restarted, say): sign in again, once.
+            Err(EngineError::Relay { status: 401, .. }) => {
+                self.token = None;
+                self.sync_once(transport, store)
+            }
+            other => other,
+        }
+    }
+
+    fn sync_once(&mut self, transport: &dyn Transport, store: &Value) -> Result<Synced> {
+        let mut out = Synced::default();
+        let token = self.token(transport)?;
+        let (relay_list, epoch) = self.relay_devices(transport, &token)?;
+
+        // A device was removed elsewhere: this one's new key waits in its key box.
+        if self.secrets.keys.current().map_or(0, VaultKey::epoch) < epoch {
+            let boxed = check(
+                send(
+                    transport,
+                    "GET",
+                    &format!(
+                        "/v1/vaults/{}/devices/{}/keys",
+                        hex(&self.vault),
+                        hex(&self.device_id())
+                    ),
+                    Some(&token),
+                    Vec::new(),
+                )?,
+                &[200],
+            )?;
+            let ring =
+                KeyBox::open_for_device(&boxed.body, &self.secrets.device, &self.secrets.box_key)
+                    .map_err(other)?;
+            for key in ring.all() {
+                self.secrets.keys.add(key.clone());
+            }
+        }
+
+        // Send (a device that just joined has nothing of its own to send yet).
+        if !self.fresh {
+            self.replica.commit(store)?;
+        }
+        let sealed = self.outbox.seal(
+            &mut self.replica,
+            &self.vault,
+            &self.secrets.device,
+            &self.secrets.keys,
+        )?;
+        let mut by_doc: BTreeMap<String, Vec<Vec<u8>>> = BTreeMap::new();
+        for bytes in sealed {
+            let header = envelope::header(&bytes)?;
+            by_doc.entry(header.doc).or_default().push(bytes);
+        }
+        for (doc, envelopes) in by_doc {
+            for batch in envelopes.chunks(PAGE) {
+                let mut body = Vec::new();
+                for bytes in batch {
+                    body.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+                    body.extend_from_slice(bytes);
+                }
+                check(
+                    send(
+                        transport,
+                        "POST",
+                        &format!("/v1/vaults/{}/docs/{doc}", hex(&self.vault)),
+                        Some(&token),
+                        body,
+                    )?,
+                    &[200],
+                )?;
+                out.sent += batch.len();
+            }
+            for bytes in envelopes {
+                self.log.add(bytes);
+            }
+        }
+
+        // Receive.
+        let signers = self.signers(&relay_list);
+        let feed = check(
+            send(
+                transport,
+                "GET",
+                &format!(
+                    "/v1/vaults/{}/changes?after={}",
+                    hex(&self.vault),
+                    self.cursor
+                ),
+                Some(&token),
+                Vec::new(),
+            )?,
+            &[200],
+        )?
+        .json();
+        let mut conflicts: Vec<PageConflict> = Vec::new();
+        for entry in feed["docs"].as_array().into_iter().flatten() {
+            let Some(doc) = entry["doc"].as_str() else {
+                continue;
+            };
+            let mut after = self.cursor;
+            if let Some(through) = entry["snapshot"].as_i64() {
+                if through > self.cursor || self.cursor == 0 {
+                    let got = check(
+                        send(
+                            transport,
+                            "GET",
+                            &format!("/v1/vaults/{}/snapshots/{doc}", hex(&self.vault)),
+                            Some(&token),
+                            Vec::new(),
+                        )?,
+                        &[200],
+                    )?;
+                    exchange::open_snapshot(
+                        &mut self.replica,
+                        &got.body,
+                        &self.vault,
+                        &signers,
+                        &self.secrets.keys,
+                    )?;
+                    after = after.max(through);
+                    out.received += 1;
+                }
+            }
+            loop {
+                let page = check(
+                    send(
+                        transport,
+                        "GET",
+                        &format!(
+                            "/v1/vaults/{}/docs/{doc}?after={after}&limit={PAGE}",
+                            hex(&self.vault)
+                        ),
+                        Some(&token),
+                        Vec::new(),
+                    )?,
+                    &[200],
+                )?;
+                let more = page.header("x-hermione-more") == Some("true");
+                let mut rest = &page.body[..];
+                while rest.len() >= 12 {
+                    let at = u64::from_be_bytes(rest[..8].try_into().expect("8 bytes")) as i64;
+                    let len = u32::from_be_bytes(rest[8..12].try_into().expect("4 bytes")) as usize;
+                    let Some(bytes) = rest.get(12..12 + len) else {
+                        break;
+                    };
+                    let got = exchange::receive(
+                        &mut self.replica,
+                        &[bytes.to_vec()],
+                        &self.vault,
+                        &signers,
+                        &self.secrets.keys,
+                        &mut self.seen,
+                    );
+                    if got.refused.is_empty() {
+                        self.log.add(bytes.to_vec());
+                    }
+                    out.received += got.merged;
+                    conflicts.extend(got.conflicts);
+                    *self.since_snapshot.entry(doc.to_string()).or_default() += 1;
+                    after = after.max(at);
+                    rest = &rest[12 + len..];
+                }
+                if !more {
+                    break;
+                }
+            }
+        }
+        self.cursor = self.cursor.max(feed["cursor"].as_i64().unwrap_or(0));
+        self.fresh = false;
+        if !self.replica.devices().is_empty() {
+            if let Some(key) = self.pending_device.take() {
+                self.replica.add_device(&key, &self.name, now() as i64)?;
+            }
+        }
+
+        // Snapshot documents with a long tail, so the relay can let it go.
+        let long: Vec<String> = self
+            .since_snapshot
+            .iter()
+            .filter(|(_, count)| **count >= self.compact_after)
+            .map(|(doc, _)| doc.clone())
+            .collect();
+        for doc in long {
+            self.put_snapshot(transport, &token, &doc, self.cursor)?;
+        }
+
+        // What other devices changed, as the file to write.
+        let mut next = self.replica.projection(store);
+        if !conflicts.is_empty() {
+            let me = self.device_id();
+            let author = store["profile"]["id"].as_str().unwrap_or("").to_string();
+            let at = iso_now();
+            out.conflicts =
+                exchange::keep_conflicts(&mut next, &conflicts, &me, &author, &at.0, &at.1);
+            if out.conflicts > 0 {
+                self.replica.commit(&next)?;
+                next = self.replica.projection(store);
+            }
+        }
+        if !same_data(&next, store) {
+            out.store = Some(next);
+        }
+        self.last_synced = Some(now());
+        Ok(out)
+    }
+
+    /// Everything that must survive a restart, apart from the keys.
+    pub fn state(&self) -> Value {
+        json!({
+            "version": 1,
+            "vault": hex(&self.vault),
+            "relay": self.relay,
+            "name": self.name,
+            "outbox": self.outbox.to_json(),
+            "seen": self.seen.to_json(),
+            "cursor": self.cursor,
+            "sinceSnapshot": self.since_snapshot,
+            "lastSynced": self.last_synced,
+            "fresh": self.fresh,
+            "pendingDevice": self.pending_device.as_ref().map(|key| json!([hex(&key.device), hex(&key.box_key), hex(&key.signature)])),
+        })
+    }
+
+    /// The documents, and the envelope log for nearby devices.
+    pub fn documents(&mut self) -> (BTreeMap<String, Vec<u8>>, Vec<u8>) {
+        (self.replica.save(), self.log.to_bytes())
+    }
+
+    pub fn load(
+        state: &Value,
+        documents: &BTreeMap<String, Vec<u8>>,
+        log: &[u8],
+        secrets: Secrets,
+    ) -> Result<Engine> {
+        let vault: VaultId = state["vault"]
+            .as_str()
+            .and_then(unhex)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or_else(|| other("The sync state has no vault."))?;
+        let replica = Replica::load(&secrets.device.id(), documents)?;
+        let mut engine = Engine::blank(
+            vault,
+            state["relay"].as_str().unwrap_or(""),
+            state["name"].as_str().unwrap_or("This device"),
+            secrets,
+            replica,
+        );
+        engine.outbox = Outbox::from_json(&state["outbox"]);
+        engine.seen = Sequences::from_json(&state["seen"]);
+        engine.cursor = state["cursor"].as_i64().unwrap_or(0);
+        engine.since_snapshot =
+            serde_json::from_value(state["sinceSnapshot"].clone()).unwrap_or_default();
+        engine.last_synced = state["lastSynced"].as_u64();
+        engine.log = EnvelopeLog::from_bytes(log);
+        engine.fresh = state["fresh"].as_bool().unwrap_or(false);
+        engine.pending_device = state["pendingDevice"].as_array().and_then(|parts| {
+            Some(SignedBoxKey {
+                device: unhex(parts.first()?.as_str()?)?.try_into().ok()?,
+                box_key: unhex(parts.get(1)?.as_str()?)?.try_into().ok()?,
+                signature: unhex(parts.get(2)?.as_str()?)?.try_into().ok()?,
+            })
+        });
+        Ok(engine)
+    }
+
+    /// The vault's devices, from the vault document, with when each was last seen.
+    pub fn devices(&mut self, transport: &dyn Transport) -> Result<Vec<DeviceInfo>> {
+        let token = self.token(transport)?;
+        let (relay_list, _) = self.relay_devices(transport, &token)?;
+        let me = hex(&self.device_id());
+        let seen: BTreeMap<String, Option<i64>> = relay_list
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                Some((
+                    entry["device"].as_str()?.to_string(),
+                    entry["lastSeenAt"].as_i64(),
+                ))
+            })
+            .collect();
+        Ok(self
+            .replica
+            .devices()
+            .into_iter()
+            .map(|entry| {
+                let id = hex(&entry.key.device);
+                DeviceInfo {
+                    last_seen_at: seen.get(&id).copied().flatten(),
+                    this_device: id == me,
+                    removed: entry.revoked.is_some(),
+                    name: entry.name,
+                    added_at: entry.added_at,
+                    id,
+                }
+            })
+            .collect())
+    }
+
+    /// Remove a device (a lost laptop): a new key for everyone who stays, so
+    /// it can't read anything written after. `store` is the current file.
+    pub fn remove_device(
+        &mut self,
+        transport: &dyn Transport,
+        device: &str,
+        store: &Value,
+    ) -> Result<Synced> {
+        let id: DeviceId = unhex(device)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or_else(|| other("That isn't a device id."))?;
+        if id == self.device_id() {
+            return Err(other(
+                "To stop syncing this device, turn sync off here instead.",
+            ));
+        }
+        // Up to date first, so the new key is sealed for everyone current.
+        self.sync(transport, store)?;
+        let token = self.token(transport)?;
+        let rotation = Rotation::prepare(&self.replica, &self.secrets.keys, &id, now() as i64)?;
+        let epoch = rotation.epoch();
+        check(
+            send(
+                transport,
+                "DELETE",
+                &format!(
+                    "/v1/vaults/{}/devices/{}?epoch={epoch}",
+                    hex(&self.vault),
+                    device
+                ),
+                Some(&token),
+                Vec::new(),
+            )?,
+            &[204],
+        )?;
+        for (to, sealed) in &rotation.boxes {
+            check(
+                send(
+                    transport,
+                    "PUT",
+                    &format!("/v1/vaults/{}/devices/{}/keys", hex(&self.vault), hex(to)),
+                    Some(&token),
+                    sealed.clone(),
+                )?,
+                &[204],
+            )?;
+        }
+        if let (Some(sealed), Some(lock)) = (&rotation.recovery, self.replica.recovery()) {
+            check(
+                send(
+                    transport,
+                    "PUT",
+                    &format!("/v1/vaults/{}/recovery", hex(&self.vault)),
+                    Some(&token),
+                    json_body(
+                        json!({ "lookup": hex(&lock.lookup), "access": hex(&lock.access), "box": hex(sealed) }),
+                    ),
+                )?,
+                &[200, 201, 204],
+            )?;
+        }
+        rotation.apply(&mut self.replica, &mut self.secrets.keys)?;
+        let store = self.replica.projection(store);
+        self.sync(transport, &store)
+    }
+
+    /// Show an invite on this device: the link for the QR code.
+    pub fn invite(&mut self, transport: &dyn Transport) -> Result<(String, String, u64)> {
+        let token = self.token(transport)?;
+        let invite = Invite::new(&self.relay, self.vault, now());
+        check(
+            send(
+                transport,
+                "POST",
+                &format!("/v1/vaults/{}/pairing", hex(&self.vault)),
+                Some(&token),
+                json_body(json!({ "mailbox": hex(&invite.mailbox()) })),
+            )?,
+            &[201],
+        )?;
+        let shown = (invite.link().to_string(), invite.qr_svg(), invite.expires);
+        self.inviting = Some((invite, None));
+        Ok(shown)
+    }
+
+    /// Whether the new device has answered: its name and the code to compare.
+    pub fn invite_answer(&mut self, transport: &dyn Transport) -> Result<Option<(String, String)>> {
+        let Some((invite, hello)) = self.inviting.as_mut() else {
+            return Err(other("No device is being added."));
+        };
+        if let Some(hello) = hello {
+            return Ok(Some((hello.name.clone(), invite.code(&hello.key))));
+        }
+        let reply = send(
+            transport,
+            "GET",
+            &format!("/v1/pairing/{}/hello", hex(&invite.mailbox())),
+            None,
+            Vec::new(),
+        )?;
+        if reply.status == 204 {
+            return Ok(None);
+        }
+        let reply = check(reply, &[200])?;
+        let opened = invite.open_hello(&reply.body, now()).map_err(other)?;
+        let shown = (opened.name.clone(), invite.code(&opened.key));
+        *hello = Some(opened);
+        Ok(Some(shown))
+    }
+
+    /// The person saw the same code on both devices: let the new one in.
+    pub fn invite_confirm(&mut self, transport: &dyn Transport, store: &Value) -> Result<Synced> {
+        let token = self.token(transport)?;
+        let Some((invite, Some(hello))) = self.inviting.take() else {
+            return Err(other("The new device hasn't answered yet."));
+        };
+        check(
+            send(
+                transport,
+                "POST",
+                &format!("/v1/vaults/{}/devices", hex(&self.vault)),
+                Some(&token),
+                json_body(
+                    json!({ "device": hex(&hello.key.device), "boxKey": hex(&hello.key.box_key), "boxSignature": hex(&hello.key.signature) }),
+                ),
+            )?,
+            &[201],
+        )?;
+        self.replica
+            .add_device(&hello.key, &hello.name, now() as i64)?;
+        let welcome = invite
+            .welcome(&hello, &self.secrets.device, &self.secrets.keys)
+            .map_err(other)?;
+        check(
+            send(
+                transport,
+                "PUT",
+                &format!("/v1/pairing/{}/welcome", hex(&invite.mailbox())),
+                Some(&token),
+                welcome,
+            )?,
+            &[201],
+        )?;
+        let store = self.replica.projection(store);
+        self.sync(transport, &store)
+    }
+
+    pub fn cancel_invite(&mut self) {
+        self.inviting = None;
+    }
+
+    /// The recovery phrase works only if the vault has one; for showing in settings.
+    pub fn has_recovery(&self) -> bool {
+        self.replica.recovery().is_some()
+    }
+}
+
+impl Joining {
+    /// On the new device: answer an invite link (scanned or pasted).
+    pub fn start(transport: &dyn Transport, link: &str, name: &str) -> Result<Joining> {
+        let invite = Invite::parse(link).map_err(other)?;
+        let device = DeviceKey::generate();
+        let box_key = BoxKey::generate();
+        let hello = invite
+            .hello(&device, &box_key, name, now())
+            .map_err(other)?;
+        check(
+            send(
+                transport,
+                "PUT",
+                &format!("/v1/pairing/{}/hello", hex(&invite.mailbox())),
+                None,
+                hello,
+            )?,
+            &[201],
+        )?;
+        let code = invite.code(&SignedBoxKey::new(&device, &box_key));
+        Ok(Joining {
+            invite,
+            device,
+            box_key,
+            name: name.to_string(),
+            code,
+        })
+    }
+
+    /// The relay this invite is for (to point the transport at).
+    pub fn relay(&self) -> &str {
+        &self.invite.relay
+    }
+
+    /// Once the other device confirms: this device's engine, ready to sync.
+    pub fn finish(self, transport: &dyn Transport) -> Result<Option<Engine>> {
+        let reply = send(
+            transport,
+            "GET",
+            &format!("/v1/pairing/{}/welcome", hex(&self.invite.mailbox())),
+            None,
+            Vec::new(),
+        )?;
+        if reply.status == 204 {
+            return Ok(None);
+        }
+        let reply = check(reply, &[200])?;
+        let welcome = self
+            .invite
+            .open_welcome(&reply.body, &self.device, &self.box_key)
+            .map_err(other)?;
+        let replica = Replica::new(&self.device.id());
+        let secrets = Secrets {
+            device: self.device,
+            box_key: self.box_key,
+            keys: welcome.keys,
+        };
+        let mut engine = Engine::blank(
+            self.invite.vault,
+            &self.invite.relay,
+            &self.name,
+            secrets,
+            replica,
+        );
+        engine.fresh = true;
+        Ok(Some(engine))
+    }
+}
+
+/// Join with the recovery phrase, when no other device is at hand.
+pub fn recover(
+    transport: &dyn Transport,
+    relay: &str,
+    phrase: &RecoveryPhrase,
+    name: &str,
+) -> Result<Engine> {
+    let lookup = phrase.lookup();
+    let asked = check(
+        send(
+            transport,
+            "POST",
+            &format!("/v1/recovery/{}/challenge", hex(&lookup)),
+            None,
+            json_body(json!({})),
+        )?,
+        &[200],
+    )?
+    .json();
+    let challenge = asked["challenge"]
+        .as_str()
+        .and_then(unhex)
+        .ok_or_else(|| other("The sync server sent no challenge."))?;
+    let device = DeviceKey::generate();
+    let box_key = BoxKey::generate();
+    let signed = SignedBoxKey::new(&device, &box_key);
+    let signature = phrase
+        .access_key()
+        .sign(&[RECOVERY_CONTEXT, &lookup[..], &challenge, &device.id()].concat());
+    let opened = check(
+        send(
+            transport,
+            "POST",
+            &format!("/v1/recovery/{}/open", hex(&lookup)),
+            None,
+            json_body(json!({
+                "challenge": hex(&challenge),
+                "signature": hex(&signature),
+                "device": hex(&device.id()),
+                "boxKey": hex(&signed.box_key),
+                "boxSignature": hex(&signed.signature),
+            })),
+        )?,
+        &[200],
+    )?
+    .json();
+    let vault: VaultId = opened["vault"]
+        .as_str()
+        .and_then(unhex)
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or_else(|| other("The sync server sent no vault."))?;
+    let sealed = opened["box"]
+        .as_str()
+        .and_then(unhex)
+        .ok_or_else(|| other("The sync server sent no keys."))?;
+    let keys = KeyBox::open_for_phrase(&sealed, phrase).map_err(other)?;
+    let replica = Replica::new(&device.id());
+    let mut engine = Engine::blank(
+        vault,
+        relay,
+        name,
+        Secrets {
+            device,
+            box_key,
+            keys,
+        },
+        replica,
+    );
+    // The vault document lists devices; this one adds itself on its first sync.
+    engine.fresh = true;
+    engine.pending_device = Some(signed);
+    Ok(engine)
+}
+
+/// Two stores hold the same data, ignoring fields that change on every save.
+fn same_data(a: &Value, b: &Value) -> bool {
+    let strip = |value: &Value| {
+        let mut value = value.clone();
+        if let Some(object) = value.as_object_mut() {
+            object.remove("revision");
+            object.remove("lastOpened");
+        }
+        value
+    };
+    strip(a) == strip(b)
+}
+
+/// Now, and a millisecond later, as ISO times (page versions are known by when).
+fn iso_now() -> (String, String) {
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as i64);
+    (iso(millis), iso(millis + 1))
+}
+
+fn iso(millis: i64) -> String {
+    let secs = millis.div_euclid(1000);
+    let ms = millis.rem_euclid(1000);
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{ms:03}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn iso_times() {
+        assert_eq!(super::iso(0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(super::iso(1_795_741_551_676), "2026-11-27T01:05:51.676Z");
+        assert_eq!(super::iso(951_782_400_000), "2000-02-29T00:00:00.000Z");
+    }
+}

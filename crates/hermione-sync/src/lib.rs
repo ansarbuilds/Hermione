@@ -16,6 +16,7 @@
 
 pub mod blobs;
 pub mod devices;
+pub mod engine;
 pub mod envelope;
 pub mod exchange;
 pub mod keys;
