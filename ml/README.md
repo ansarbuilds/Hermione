@@ -18,6 +18,8 @@ sell. Qwen2.5-3B is research-only.
 | `runpod.sh` | Training day in one command: data, base score, train, export, score against a pass mark, upload, the model list |
 | `test_ml.py` | Checks the data and the scorer with no model (runs in CI) |
 
+**Training day, step by step (for you or an agent): [`POD.md`](POD.md).**
+
 **On a RunPod pod, everything at once:** `ml/runpod.sh` (settings at the top
 of the file; `QUICK=1 ml/runpod.sh` for a smoke run first). It stops if a
 model scores below the pass mark, and never needs your signing key: you sign

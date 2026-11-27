@@ -94,6 +94,7 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `docs/user-guide.md` | A tour of the app |
 | `docs/ai-assistant.md` | The assistant, training your own model, RunPod budget |
 | `docs/training-on-a-mac.md` | Training the model on a MacBook Air with MLX |
+| `ml/POD.md` | Training day on a RunPod pod, step by step |
 | `docs/pro.md` | Hermione Pro: what's free and paid, licence keys, selling it |
 | `docs/plan.md` | The full build checklist: 141 items in phases, with sizes |
 | `docs/next-steps.md` | The plan in plain words: Rust core, sync, iPhone and iPad |
