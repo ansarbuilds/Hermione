@@ -30,6 +30,7 @@ const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m
 const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
 const ReleasesView = lazy(() => import("@/views/releases-view").then((m) => ({ default: m.ReleasesView })));
 const InboxView = lazy(() => import("@/views/inbox-view").then((m) => ({ default: m.InboxView })));
+const CalendarView = lazy(() => import("@/views/calendar-view").then((m) => ({ default: m.CalendarView })));
 const TriageView = lazy(() => import("@/views/triage-view").then((m) => ({ default: m.TriageView })));
 const HomeView = lazy(() => import("@/views/home-view").then((m) => ({ default: m.HomeView })));
 const PagesView = lazy(() => import("@/views/pages-view").then((m) => ({ default: m.PagesView })));
@@ -261,6 +262,7 @@ const newIssueRoute = simpleRoute("issues/new", NewIssueView);
 const backlogRoute = simpleRoute("backlog", BacklogView);
 const sprintsRoute = simpleRoute("sprints", SprintsView);
 const roadmapRoute = simpleRoute("roadmap", RoadmapView);
+const calendarRoute = simpleRoute("calendar", CalendarView);
 const releasesRoute = simpleRoute("releases", ReleasesView);
 const inboxRoute = simpleRoute("inbox", InboxView);
 const triageRoute = simpleRoute("triage", TriageView);
@@ -404,6 +406,7 @@ const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, cap
     sprintsRoute,
     sprintReportRoute,
     roadmapRoute,
+    calendarRoute,
     releasesRoute,
     inboxRoute,
     triageRoute,

@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -35,6 +35,18 @@ test.describe("accessibility", () => {
       expect(serious.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
     });
   }
+});
+
+test("the calendar shows a month and moves between months", async ({ page }) => {
+  await page.goto(`${W}/calendar`);
+  await expect(page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
+  const grid = page.locator(".calendar-grid");
+  const first = await grid.getAttribute("aria-label");
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(grid).not.toHaveAttribute("aria-label", first!);
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(grid).toHaveAttribute("aria-label", first!);
+  await expect(page.locator(".calendar-day[data-today]")).toHaveCount(1);
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {
@@ -81,6 +93,24 @@ test("Cmd-K finds an issue by text in its description", async ({ page }) => {
   await expect(page.getByRole("option", { name: /HER-9/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/issues\/HER-9$/);
+});
+
+test("board filters can be saved as a view and applied again", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  const mine = page.getByRole("button", { name: "Only my issues" });
+  await mine.click();
+  await page.getByRole("button", { name: "Save view" }).click();
+  await page.getByLabel("View name").fill("Just mine");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const view = page.locator(".board-toolbar").getByRole("button", { name: "Just mine", exact: true });
+  await expect(view).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(mine).toHaveAttribute("aria-pressed", "false");
+  await view.click();
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`${W}/issues`);
+  await expect(page.locator(".views")).not.toContainText("Just mine");
 });
 
 test("a sprint is planned, and the active one completes with a report", async ({ page }) => {
@@ -215,24 +245,6 @@ test("the filter language narrows the list, and a minus leaves things out", asyn
   await expect.poll(() => rows.count()).toBe(all - epics);
   await box.fill("colour:red");
   await expect(page.locator(".filter-problem")).toContainText("isn't a filter");
-});
-
-test("board filters can be saved as a view and applied again", async ({ page }) => {
-  await page.goto(`${W}/board`);
-  await settle(page);
-  const mine = page.getByRole("button", { name: "Only my issues" });
-  await mine.click();
-  await page.getByRole("button", { name: "Save view" }).click();
-  await page.getByLabel("View name").fill("Just mine");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  const view = page.locator(".board-toolbar").getByRole("button", { name: "Just mine", exact: true });
-  await expect(view).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(mine).toHaveAttribute("aria-pressed", "false");
-  await view.click();
-  await expect(mine).toHaveAttribute("aria-pressed", "true");
-  await page.goto(`${W}/issues`);
-  await expect(page.locator(".views")).not.toContainText("Just mine");
 });
 
 test("the issue list groups by status with a count per group", async ({ page }) => {

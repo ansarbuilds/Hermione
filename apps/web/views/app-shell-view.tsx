@@ -48,6 +48,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
+    { kind: "nav", id: "nav-calendar", label: "Calendar", href: `${base}/calendar`, icon: "calendar" },
     { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
     { kind: "nav", id: "nav-settings", label: "Settings", href: `${base}/settings`, icon: "palette" },
@@ -93,6 +94,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
             issues: workspace.issues.filter((issue) => !issue.archived).length,
             sprints: (workspace.sprints ?? []).filter((sprint) => sprint.state !== "closed").length,
             roadmap: workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived).length,
+            calendar: workspace.issues.filter((issue) => issue.dueOn && !issue.archived && issue.dueOn.slice(0, 7) === localDay().slice(0, 7)).length,
             releases: (workspace.releases ?? []).filter((release) => !release.released).length,
             pages: workspace.pages.length,
           }}
