@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addComment } from "@/app/w/[workspace]/issues/work-actions";
 import { deletePage, deletePageTemplate, restorePageVersion, savePageTemplate, setPageArchived, setPageLook, setPageMeta } from "@/app/w/[workspace]/pages/actions";
+import { inTauri, tauriCommands } from "@hermione/core/tauri";
+import { TextFileButton } from "./file-links";
 import { Icon } from "./icons";
+import { toast } from "./toaster";
 import { useAction } from "./use-action";
 
 export const covers: Record<string, string> = {
@@ -175,6 +178,39 @@ export function PageMeta({ slug, pageId, labels, isPrivate, isAuthor, editable }
         </label>
       ) : null}
     </div>
+  );
+}
+
+/** A file name from a page title: "Design principles.md". */
+export const pageFileName = (title: string, ext: string) => `${title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Page"}.${ext}`;
+
+/** Export a page (C36): its Markdown as a file, or the print dialog, where "Save as PDF" is. */
+export function PageExport({ title, body }: { title: string; body: string }) {
+  async function print() {
+    try {
+      // The desktop window ignores window.print(); Rust opens the dialog there.
+      if (inTauri()) await tauriCommands.printPage();
+      else window.print();
+    } catch (error) {
+      toast({ message: error instanceof Error ? error.message : "Couldn't open the print dialog.", tone: "error" });
+    }
+  }
+  return (
+    <details className="page-export">
+      <summary className="button button-ghost">
+        <Icon name="download" size={15} />
+        Export
+      </summary>
+      {/* Close the menu once something is picked. */}
+      <div className="page-export-menu" onClickCapture={(event) => void ((event.currentTarget.closest("details") as HTMLDetailsElement).open = false)}>
+        <TextFileButton name={pageFileName(title, "md")} type="text/markdown" make={async () => `# ${title}\n\n${body.trim()}\n`} className="text-button">
+          Markdown file (.md)
+        </TextFileButton>
+        <button type="button" className="text-button" onClick={() => void print()}>
+          PDF (print, then Save as PDF)
+        </button>
+      </div>
+    </details>
   );
 }
 

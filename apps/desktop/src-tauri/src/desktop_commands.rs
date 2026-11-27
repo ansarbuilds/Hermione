@@ -54,6 +54,14 @@ pub fn save_download(app: AppHandle, name: String, data: Vec<u8>, open: bool) ->
     Ok(path.file_name().map(|base| base.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
+/// Open the Mac print dialog for the window, where "Save as PDF" lives (C36).
+/// The page's own window.print() does nothing in the desktop window.
+#[tauri::command]
+#[specta::specta]
+pub fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|error| format!("Couldn't open the print dialog: {error}"))
+}
+
 // ---------------------------------------------------------------- reminders
 
 /// An open issue assigned to you that is due today or late.

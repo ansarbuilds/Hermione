@@ -124,6 +124,7 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::models::model_start,
         crate::models::model_stop,
         crate::desktop_commands::save_download,
+        crate::desktop_commands::print_page,
         crate::desktop_commands::remind_due,
         crate::desktop_commands::update_info,
         crate::desktop_commands::data_folder,

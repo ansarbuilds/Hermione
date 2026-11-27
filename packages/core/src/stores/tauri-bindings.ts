@@ -47,6 +47,11 @@ export const commands = {
 	 *  return its name there. `open` shows it in its usual app afterwards.
 	 */
 	saveDownload: (name: string, data: number[], open: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string>("save_download", { name, data, open }, options),
+	/**
+	 *  Open the Mac print dialog for the window, where "Save as PDF" lives (C36).
+	 *  The page's own window.print() does nothing in the desktop window.
+	 */
+	printPage: (options?: InvokeOptions) => __TAURI_INVOKE<null>("print_page", undefined, options),
 	/**  The page works out what's due (the shared core reads the data) and Rust shows it. */
 	remindDue: (items: DueItem[], options?: InvokeOptions) => __TAURI_INVOKE<void>("remind_due", { items }, options),
 	/**  Compare this build with the latest GitHub release (used when the build has no updater key). */

@@ -5,7 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { CommentThread } from "@/components/issue-panels";
 import { Markdown } from "@/components/markdown";
-import { InlineCommenter, PageLook, PageMenu, PageMeta, RestoreVersion, SaveAsTemplate, TableOfContents } from "@/components/page-tools";
+import { InlineCommenter, PageLook, PageMenu, PageExport, PageMeta, RestoreVersion, SaveAsTemplate, TableOfContents } from "@/components/page-tools";
 import { PageTree } from "@/components/page-tree";
 import { Backlinks } from "@/components/backlinks";
 import { IssueQuery } from "@/components/issue-query";
@@ -88,6 +88,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
               <Icon name="plus" size={15} strokeWidth={2.2} />
               New subpage
             </Link>
+            <PageExport title={page.title} body={page.body} />
             <SaveAsTemplate slug={workspace.slug} title={page.title} body={page.body} icon={page.icon ?? null} />
             <PageMenu slug={workspace.slug} pageId={page.id} archived={archived} hasChildren={workspace.pages.some((item) => item.parentId === page.id)} />
           </div>

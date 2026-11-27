@@ -512,6 +512,24 @@ test("a page gets labels, the list filters by them, and its author can make it p
   await expect(list.locator("li")).toHaveCount(1);
 });
 
+test("a page exports as a Markdown file and opens the print dialog for PDF", async ({ page }) => {
+  await page.goto(`${W}/pages/getting-started`);
+  await settle(page);
+  const title = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  await page.locator(".page-export summary").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Markdown file (.md)" }).click()]);
+  expect(download.suggestedFilename()).toBe(`${title}.md`);
+  const text = await (await download.createReadStream()).toArray().then((parts) => Buffer.concat(parts).toString("utf8"));
+  expect(text.startsWith(`# ${title}\n\n`)).toBe(true);
+  await page.evaluate(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => void ((window as unknown as { printed: number }).printed += 1);
+  });
+  await page.locator(".page-export summary").click();
+  await page.getByRole("button", { name: /^PDF/ }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

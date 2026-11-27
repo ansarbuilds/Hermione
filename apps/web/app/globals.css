@@ -3294,3 +3294,22 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
 .page-meta-form input[type="text"] { min-height: 30px; min-width: 220px; padding: 2px 8px; border: 0; border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .page-meta .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
 .page-meta .check input { accent-color: var(--accent); }
+
+/* Page export menu (C36) */
+.page-export { position: relative; }
+.page-export > summary { list-style: none; }
+.page-export > summary::-webkit-details-marker { display: none; }
+.page-export-menu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; display: grid; gap: 2px; min-width: 230px; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line-strong), 0 20px 40px -14px rgba(14,17,36,0.35); }
+.page-export-menu .text-button { justify-content: flex-start; min-height: 32px; padding: 0 8px; border-radius: 8px; text-align: left; }
+.page-export-menu .text-button:hover { background: var(--hover); }
+
+/* Printing a page, or saving it as PDF (C36): just the page. */
+@media print {
+  :root { color-scheme: light; }
+  body { background: #fff !important; color: #000; }
+  .sidebar, .app-backdrop, .skip, .page-actions, .tree-nav, .toc, .page-meta button, .page-meta .check, .history, .comments, .inline-commenter, .assistant-launch, .toaster, .backlinks, .version-note, .context-menu, .bulk-bar { display: none !important; }
+  .shell, .workspace-main, #content, .page, .page-layout { display: block !important; margin: 0 !important; padding: 0 !important; max-width: none !important; box-shadow: none !important; background: none !important; }
+  .page-layout .prose { max-width: none; }
+  a { color: inherit; text-decoration: underline; }
+  pre, blockquote, table, .issue-query { break-inside: avoid; }
+}
