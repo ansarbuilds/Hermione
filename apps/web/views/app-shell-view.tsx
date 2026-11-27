@@ -56,6 +56,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-my-day", label: "My day", href: `${base}/my-day`, icon: "sun" },
     { kind: "nav", id: "nav-workload", label: "Workload", href: `${base}/workload`, icon: "users" },
     { kind: "nav", id: "nav-calendar", label: "Calendar", href: `${base}/calendar`, icon: "calendar" },
+    { kind: "nav", id: "nav-reports", label: "Reports", href: `${base}/reports`, icon: "layers" },
     { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
     { kind: "nav", id: "nav-settings", label: "Settings", href: `${base}/settings`, icon: "palette" },
@@ -107,6 +108,8 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
               return load.rows.filter((row) => row.userId && load.sprints.some((sprint) => overloaded(row.cells[sprint.id], row.usual))).length;
             })(),
             goals: (workspace.goals ?? []).filter((goal) => goal.quarter === quarterOf(localDay())).length,
+            // Finished in the last 7 days; cheap enough for every page.
+            reports: workspace.issues.filter((issue) => !issue.archived && issue.updatedAt >= new Date(Date.now() - 7 * 86_400_000).toISOString() && workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category === "done").length,
             calendar: workspace.issues.filter((issue) => issue.dueOn && !issue.archived && issue.dueOn.slice(0, 7) === localDay().slice(0, 7)).length,
             releases: (workspace.releases ?? []).filter((release) => !release.released).length,
             pages: workspace.pages.length,

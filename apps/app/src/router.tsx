@@ -34,6 +34,7 @@ const GoalsView = lazy(() => import("@/views/goals-view").then((m) => ({ default
 const PortfolioView = lazy(() => import("@/views/portfolio-view").then((m) => ({ default: m.PortfolioView })));
 const MyDayView = lazy(() => import("@/views/my-day-view").then((m) => ({ default: m.MyDayView })));
 const WorkloadView = lazy(() => import("@/views/workload-view").then((m) => ({ default: m.WorkloadView })));
+const ReportsView = lazy(() => import("@/views/reports-view").then((m) => ({ default: m.ReportsView })));
 const CalendarView = lazy(() => import("@/views/calendar-view").then((m) => ({ default: m.CalendarView })));
 const TriageView = lazy(() => import("@/views/triage-view").then((m) => ({ default: m.TriageView })));
 const HomeView = lazy(() => import("@/views/home-view").then((m) => ({ default: m.HomeView })));
@@ -271,6 +272,15 @@ const backlogRoute = simpleRoute("backlog", BacklogView);
 const sprintsRoute = simpleRoute("sprints", SprintsView);
 const roadmapRoute = simpleRoute("roadmap", RoadmapView);
 const calendarRoute = simpleRoute("calendar", CalendarView);
+const reportsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "reports",
+  validateSearch: (search: Record<string, unknown>) => ({ range: text(search.range) }),
+  component: function Reports() {
+    const { range } = reportsRoute.useSearch();
+    return <ReportsView workspace={useWorkspace()} range={range} />;
+  },
+});
 const workloadRoute = simpleRoute("workload", WorkloadView);
 const myDayRoute = simpleRoute("my-day", MyDayView);
 const goalsRoute = simpleRoute("goals", GoalsView);
@@ -426,6 +436,7 @@ const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, cap
     sprintReportRoute,
     roadmapRoute,
     calendarRoute,
+    reportsRoute,
     workloadRoute,
     myDayRoute,
     portfolioRoute,

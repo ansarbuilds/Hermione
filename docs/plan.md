@@ -182,7 +182,7 @@ items.
 | C37 ✅ | Import from Jira, Linear, Trello, GitHub Issues (CSV/JSON) | People switch only if moving is easy | L |
 | C38 ✅ | Export everything to a Markdown folder (Obsidian-friendly) | No lock-in, a trust signal | M |
 | C39 | GitHub link (your own token, stored in the Keychain): show commits and PRs by issue key, close on merge | Developers expect it | L |
-| C40 | Reports: cycle time, lead time, cumulative flow, created vs resolved | Team leads buy for reports | L |
+| C40 ✅ | Reports: cycle time, lead time, cumulative flow, created vs resolved | Team leads buy for reports | L |
 
 ### Polish
 

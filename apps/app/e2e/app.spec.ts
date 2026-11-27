@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`, `${W}/pages?label=design`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`, `${W}/pages?label=design`, `${W}/reports`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -552,6 +552,32 @@ test("a Trello board export imports as issues", async ({ page }) => {
   await page.goto(`${W}/issues?q=${encodeURIComponent('"Imported from the Trello board"')}`);
   await settle(page);
   await expect(page.getByRole("link", { name: "Imported from the Trello board" })).toBeVisible();
+});
+
+test("reports show flow and cycle times, and the range changes", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  // Finish one issue so this run has something to measure.
+  const card = page.locator("[data-card-id]").filter({ hasText: "HER-8" });
+  await card.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  await page.getByRole("menu", { name: "Move HER-8 to" }).getByRole("menuitem", { name: "Done" }).click();
+  await expect(page.getByRole("region", { name: "Done" }).filter({ hasText: "HER-8" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: /Reports/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Cumulative flow/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Created and resolved issues per week" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /HER-8/ })).toBeVisible();
+  await page.getByRole("navigation", { name: "Time range" }).getByRole("link", { name: "90 days" }).click();
+  await expect(page).toHaveURL(/range=90/);
+  await expect(page.getByText("Issues finished in 90 days")).toBeVisible();
+  // Put HER-8 back where the other tests expect it.
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator("[data-card-id]").filter({ hasText: "HER-8" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  await page.getByRole("menu", { name: "Move HER-8 to" }).getByRole("menuitem", { name: "To do" }).click();
+  await expect(page.getByRole("region", { name: "To do" }).filter({ hasText: "HER-8" })).toBeVisible();
 });
 
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {

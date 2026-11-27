@@ -210,3 +210,135 @@ export function BreakdownBar({ parts, label }: { parts: { name: string; value: n
     </div>
   );
 }
+
+const flowSeries = [
+  { key: "done", name: "Done", series: "2" },
+  { key: "in_progress", name: "In progress", series: "1" },
+  { key: "todo", name: "To do", series: "3" },
+] as const;
+
+/** Cumulative flow (C40): issues in each kind of status at the end of each day, stacked. */
+export function CumulativeFlowChart({ days }: { days: { on: string; todo: number; in_progress: number; done: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (days.length < 2) return <p className="muted">Needs at least two days of history to chart.</p>;
+  const max = Math.max(1, ...days.map((d) => d.todo + d.in_progress + d.done));
+  const yTicks = ticks(max);
+  const top = yTicks[yTicks.length - 1]!;
+  const x = (i: number) => pad.left + (i * (W - pad.left - pad.right)) / (days.length - 1);
+  const y = (v: number) => pad.top + (1 - v / top) * (H - pad.top - pad.bottom);
+  // Each band sits on the ones below it: done at the bottom, then in progress, then to do.
+  const bands = flowSeries.map((band, b) => {
+    const below = (d: (typeof days)[number]) => flowSeries.slice(0, b).reduce((sum, item) => sum + d[item.key], 0);
+    const upper = days.map((d, i) => `${x(i)},${y(below(d) + d[band.key])}`);
+    const lower = days.map((d, i) => `${x(i)},${y(below(d))}`).reverse();
+    return { ...band, d: `M${upper.join("L")}L${lower.join("L")}Z` };
+  });
+  const labelEvery = Math.ceil(days.length / 7);
+  const hovered = hover !== null ? days[hover] : null;
+  const step = (W - pad.left - pad.right) / (days.length - 1);
+  return (
+    <figure className="chart">
+      <div className="chart-legend">
+        {[...flowSeries].reverse().map((band) => (
+          <span key={band.key}><i className="swatch-box" data-series={band.series} />{band.name}</span>
+        ))}
+      </div>
+      <div className="chart-frame">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cumulative flow: issues to do, in progress and done at the end of each day">
+          {yTicks.map((v) => (
+            <g key={v}>
+              <line x1={pad.left} x2={W - pad.right} y1={y(v)} y2={y(v)} className="chart-grid" />
+              <text x={pad.left - 8} y={y(v)} className="chart-axis" textAnchor="end" dominantBaseline="middle">{v}</text>
+            </g>
+          ))}
+          {days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1 ? <text key={d.on} x={x(i)} y={H - 8} className="chart-axis" textAnchor="middle">{formatDay(d.on)}</text> : null))}
+          {bands.map((band) => <path key={band.key} d={band.d} className="chart-band" data-series={band.series} />)}
+          {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={y(0)} className="chart-crosshair" /> : null}
+          {days.map((d, i) => (
+            <rect key={d.on} x={x(i) - step / 2} y={pad.top} width={step} height={H - pad.top - pad.bottom} fill="transparent" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
+          ))}
+        </svg>
+        {hovered ? (
+          <div className="chart-tip" style={{ left: `${(x(hover!) / W) * 100}%` }}>
+            <strong>{formatDay(hovered.on)}</strong>
+            {[...flowSeries].reverse().map((band) => (
+              <span key={band.key}><i className="swatch-box" data-series={band.series} />{hovered[band.key]} {band.name.toLowerCase()}</span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <TableView caption="Cumulative flow by day" head={["Day", "To do", "In progress", "Done"]} rows={days.map((d) => [formatDay(d.on), d.todo, d.in_progress, d.done])} />
+    </figure>
+  );
+}
+
+/** Issues opened and finished each week (C40), as paired bars. */
+export function CreatedResolvedChart({ weeks }: { weeks: { week: string; created: number; resolved: number }[] }) {
+  return (
+    <PairedBars
+      label="Created and resolved issues per week"
+      legend={["Created", "Resolved"]}
+      groups={weeks.map((w) => ({ name: `Week of ${formatDay(w.week)}`, short: formatDay(w.week), a: w.created, b: w.resolved }))}
+      empty="No issues were opened or finished in this time."
+    />
+  );
+}
+
+function PairedBars({ label, legend, groups, empty }: { label: string; legend: [string, string]; groups: { name: string; short: string; a: number; b: number }[]; empty: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (!groups.some((g) => g.a || g.b)) return <p className="muted">{empty}</p>;
+  const max = Math.max(1, ...groups.flatMap((g) => [g.a, g.b]));
+  const yTicks = ticks(max);
+  const top = yTicks[yTicks.length - 1]!;
+  const inner = W - pad.left - pad.right;
+  const group = inner / groups.length;
+  const bar = Math.max(4, Math.min(28, (group - 16) / 2));
+  const y = (v: number) => pad.top + (1 - v / top) * (H - pad.top - pad.bottom);
+  const base = y(0);
+  const r = Math.min(4, bar / 2);
+  const shape = (bx: number, v: number) => {
+    const ty = y(v);
+    if (v === 0) return "";
+    if (base - ty < r) return `M${bx},${base}V${ty}H${bx + bar}V${base}Z`;
+    return `M${bx},${base}V${ty + r}Q${bx},${ty} ${bx + r},${ty}H${bx + bar - r}Q${bx + bar},${ty} ${bx + bar},${ty + r}V${base}Z`;
+  };
+  const labelEvery = Math.ceil(groups.length / 8);
+  const hovered = hover !== null ? groups[hover] : null;
+  return (
+    <figure className="chart">
+      <div className="chart-legend">
+        <span><i className="swatch-box" data-series="1" />{legend[0]}</span>
+        <span><i className="swatch-box" data-series="2" />{legend[1]}</span>
+      </div>
+      <div className="chart-frame">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+          {yTicks.map((v) => (
+            <g key={v}>
+              <line x1={pad.left} x2={W - pad.right} y1={y(v)} y2={y(v)} className="chart-grid" />
+              <text x={pad.left - 8} y={y(v)} className="chart-axis" textAnchor="end" dominantBaseline="middle">{v}</text>
+            </g>
+          ))}
+          {groups.map((g, i) => {
+            const cx = pad.left + group * i + group / 2;
+            return (
+              <g key={g.name} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                <rect x={pad.left + group * i} y={pad.top} width={group} height={base - pad.top} fill={hover === i ? "var(--hover)" : "transparent"} />
+                <path d={shape(cx - bar - 1, g.a)} className="chart-bar" data-series="1" />
+                <path d={shape(cx + 1, g.b)} className="chart-bar" data-series="2" />
+                {i % labelEvery === 0 ? <text x={cx} y={H - 8} className="chart-axis" textAnchor="middle">{g.short}</text> : null}
+              </g>
+            );
+          })}
+        </svg>
+        {hovered ? (
+          <div className="chart-tip" style={{ left: `${((pad.left + group * hover! + group / 2) / W) * 100}%` }}>
+            <strong>{hovered.name}</strong>
+            <span><i className="swatch-box" data-series="1" />{hovered.a} {legend[0].toLowerCase()}</span>
+            <span><i className="swatch-box" data-series="2" />{hovered.b} {legend[1].toLowerCase()}</span>
+          </div>
+        ) : null}
+      </div>
+      <TableView caption={label} head={["Week", ...legend]} rows={groups.map((g) => [g.short, g.a, g.b])} />
+    </figure>
+  );
+}

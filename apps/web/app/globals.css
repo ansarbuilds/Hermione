@@ -64,6 +64,7 @@
 
   --chart-1: #4353ff;
   --chart-2: #059669;
+  --chart-3: #c2410c;
   --noise-opacity: 0.035;
   --sidebar-w: 264px;
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -3083,6 +3084,7 @@ html[data-theme="dark"] {
   --inner-hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --chart-1: #6273ff;
   --chart-2: #0e9f6e;
+  --chart-3: #ea580c;
   --noise-opacity: 0.06;
   color-scheme: dark;
 }
@@ -3313,3 +3315,16 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
   a { color: inherit; text-decoration: underline; }
   pre, blockquote, table, .issue-query { break-inside: avoid; }
 }
+
+/* Reports (C40) */
+.chart-band { stroke: var(--card); stroke-width: 2; stroke-linejoin: round; opacity: 0.9; }
+.chart-band[data-series="1"] { fill: var(--chart-1); }
+.chart-band[data-series="2"] { fill: var(--chart-2); }
+.chart-band[data-series="3"] { fill: var(--chart-3); }
+.swatch-box[data-series="3"] { background: var(--chart-3); }
+.report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 8px; }
+.report-stat { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface-strong); box-shadow: 0 0 0 1px var(--line); }
+.report-stat strong { font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.report-stat span { color: var(--ink-soft); font-size: 13px; }
+.report-range { display: flex; flex-wrap: wrap; gap: 6px; }
+.report-range a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent); }
