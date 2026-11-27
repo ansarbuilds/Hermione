@@ -245,6 +245,18 @@ export interface Page {
   cover?: string | null;
 }
 
+/** Something deleted, kept 30 days so it can be restored (C24). */
+export interface TrashItem {
+  id: string;
+  kind: "issue" | "page";
+  deletedAt: string;
+  deletedBy: string;
+  issue?: Issue;
+  page?: Page;
+  /** Children that pointed at it, so restoring puts them back under it. */
+  childIds?: string[];
+}
+
 export interface Workspace {
   id: string;
   slug: string;
@@ -264,6 +276,7 @@ export interface Workspace {
   customFields?: CustomField[];
   savedViews?: SavedView[];
   recurring?: Recurring[];
+  trash?: TrashItem[];
   /** When the inbox was last opened. */
   inboxReadAt?: string | null;
 }

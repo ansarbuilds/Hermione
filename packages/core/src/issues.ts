@@ -166,7 +166,8 @@ export function createIssue(workspace: Workspace, input: CreateIssue, ctx: Ctx):
   const statusId = fields.statusId ?? firstStatus(workspace)?.id ?? invalid("This project has no statuses.");
   const sprintId =
     fields.sprintId !== undefined ? fields.sprintId : placement === "board" ? (workspace.sprint?.id ?? null) : placement === "top" ? null : (parent?.sprintId ?? null);
-  const number = Math.max(0, ...workspace.issues.map((issue) => issue.number)) + 1;
+  // Issues in the Trash keep their numbers, so a restore never clashes.
+  const number = Math.max(0, ...workspace.issues.map((issue) => issue.number), ...(workspace.trash ?? []).map((item) => item.issue?.number ?? 0)) + 1;
   const reporter = ctx.actorId;
   const issue: Issue = {
     id: ctx.id(),

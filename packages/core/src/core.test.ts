@@ -232,3 +232,28 @@ test("reactions and votes toggle per person, and viewers can give them", () => {
   w = apply(w, { type: "issue.vote", issueId: issue.id }, ctx(viewer)).workspace;
   assert.equal(w.issues[0]!.votes, undefined);
 });
+
+test("deleting moves to the Trash; restoring puts links and children back; purging returns files", () => {
+  let w = ws();
+  const [a, b] = [w.issues[0]!, w.issues[1]!];
+  w = apply(w, { type: "link.add", issueId: a.id, linkType: "blocks", otherId: b.id }, ctx()).workspace;
+  const children = w.issues.filter((issue) => issue.parentId === a.id).map((issue) => issue.id);
+  const deleted = apply(w, { type: "issue.delete", issueIds: [a.id] }, ctx());
+  w = deleted.workspace;
+  assert.deepEqual(deleted.result.attachmentIds, []);
+  assert.equal(w.issues.some((issue) => issue.id === a.id), false);
+  assert.equal(w.trash!.length, 1);
+  // New issues don't reuse a trashed issue's number.
+  const made = apply(w, { type: "issue.create", fields: { summary: "Next one" } }, ctx());
+  assert.notEqual(made.result.key, a.key);
+  w = apply(made.workspace, { type: "trash.restore", ids: [a.id] }, ctx()).workspace;
+  const back = w.issues.find((issue) => issue.id === a.id)!;
+  assert.equal(back.key, a.key);
+  assert.ok(w.issues.find((issue) => issue.id === b.id)!.links!.some((link) => link.type === "is_blocked_by" && link.issueId === a.id));
+  assert.deepEqual(w.issues.filter((issue) => issue.parentId === a.id).map((issue) => issue.id).sort(), [...children].sort());
+  assert.equal(w.trash!.length, 0);
+  const page = w.pages[0]!;
+  w = apply(w, { type: "page.delete", pageId: page.id }, ctx()).workspace;
+  assert.equal(apply(w, { type: "trash.purge", ids: null }, ctx()).workspace.trash!.length, 1);
+  assert.equal(apply(w, { type: "trash.purge", ids: [page.id] }, ctx()).workspace.trash!.length, 0);
+});

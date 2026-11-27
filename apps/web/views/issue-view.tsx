@@ -26,6 +26,25 @@ import type { Workspace } from "@hermione/domain";
 export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; issueKey: string }) {
   const parsed = parseIssueKey(key);
   const issue = workspace.issues.find((item) => item.key === key);
+  const trashed = !issue ? (workspace.trash ?? []).find((item) => item.issue?.key === key) : undefined;
+  if (trashed) {
+    return (
+      <section className="page">
+        <div className="empty-state">
+          <Icon name="folder" size={22} />
+          <strong>{key} is in the Trash.</strong>
+          <p>
+            “{trashed.issue!.summary}” was deleted. It stays in the Trash for 30 days; restore it from there.
+          </p>
+          <div className="empty-actions">
+            <Link className="button" href={`/w/${workspace.slug}/settings?section=trash`}>
+              Open the Trash
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
   if (!parsed || parsed.projectKey !== workspace.project.key || !issue) notFound();
 
   const me = currentMember(workspace);

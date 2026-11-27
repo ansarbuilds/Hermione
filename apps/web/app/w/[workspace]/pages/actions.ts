@@ -72,7 +72,7 @@ export async function setPageArchived(slug: string, pageId: string, archived: bo
   return attempt(() => commit(slug, { type: "page.archive", pageId, archived }));
 }
 
-/** Delete a page for good. Its subpages move up to its parent. */
+/** Move a page to the Trash (C24). Its subpages move up to its parent. */
 export async function deletePage(slug: string, pageId: string) {
   const outcome = await attempt(() => commit(slug, { type: "page.delete", pageId }));
   if (!outcome.ok) return outcome;

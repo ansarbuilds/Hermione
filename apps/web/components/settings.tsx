@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import type { CustomField, CustomFieldType, Recurring, StatusCategory } from "@hermione/domain";
 import { localDay } from "@hermione/core";
+import { formatTimestamp } from "@/lib/format";
+import { purgeTrash, restoreFromTrash } from "@/app/w/[workspace]/settings/trash-actions";
 import { deleteRecurring, saveRecurring } from "@/app/w/[workspace]/settings/recurring-actions";
 import {
   deleteCustomField,
@@ -306,6 +308,51 @@ export function RecurringSettings({ slug, rules, users }: { slug: string; rules:
           Add
         </button>
       </form>
+    </Section>
+  );
+}
+
+export function TrashSettings({ slug, items }: { slug: string; items: { id: string; kind: "issue" | "page"; label: string; key?: string; deletedBy: string; deletedAt: string; daysLeft: number }[] }) {
+  const { run } = useAction();
+  const [emptying, setEmptying] = useState(false);
+  return (
+    <Section id="trash" title="Trash" description="Deleted issues and pages stay here for 30 days, then go for good. Restore puts them back where they were.">
+      {items.length === 0 ? <p className="muted">The Trash is empty.</p> : null}
+      <ul className="settings-list">
+        {items.map((item) => (
+          <li key={item.id}>
+            <Icon name={item.kind === "issue" ? "issues" : "file"} size={15} />
+            {item.key ? <span className="mono">{item.key}</span> : null}
+            <strong>{item.label}</strong>
+            <span className="muted">
+              Deleted by {item.deletedBy} {formatTimestamp(item.deletedAt)} · {item.daysLeft === 1 ? "1 day left" : `${item.daysLeft} days left`}
+            </span>
+            <span className="row-tools">
+              <button type="button" className="text-button" onClick={() => run(() => restoreFromTrash(slug, [item.id]), `${item.key ?? item.label} restored.`)}>
+                Restore
+              </button>
+              <button type="button" className="text-button danger-text" aria-label={`Delete ${item.key ?? item.label} for good`} onClick={() => run(() => purgeTrash(slug, [item.id]), "Deleted for good.")}>
+                Delete for good
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {items.length ? (
+        emptying ? (
+          <span className="confirm" role="alert">
+            Delete all {items.length} for good? This can't be undone.
+            <button type="button" className="button button-sm button-danger" onClick={async () => { await run(() => purgeTrash(slug, items.map((item) => item.id)), "Trash emptied."); setEmptying(false); }}>
+              Empty Trash
+            </button>
+            <button type="button" className="button button-sm button-ghost" onClick={() => setEmptying(false)}>Keep</button>
+          </span>
+        ) : (
+          <button type="button" className="button button-sm button-ghost danger-text" onClick={() => setEmptying(true)}>
+            Empty Trash
+          </button>
+        )
+      ) : null}
     </Section>
   );
 }

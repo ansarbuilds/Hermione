@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { demoWorkspace, labelColor } from "@hermione/domain";
 import { Icon } from "@/components/icons";
-import { YouSettings, DataSettings, FieldSettings, RecurringSettings,
+import { YouSettings, DataSettings, FieldSettings, RecurringSettings, TrashSettings,
   LabelSettings, PeopleSettings, ProjectSettings, WorkflowSettings } from "@/components/settings";
 import type { AssistantConfig, Profile } from "@hermione/core";
 import type { ModelsView } from "@/lib/models";
 import type { PlanStatus } from "@/lib/plans";
 import { AssistantSettings } from "@/components/assistant-settings";
 import { PlanSettings } from "@/components/plan-settings";
-import { currentMember } from "@hermione/core";
+import { currentMember, daysLeft } from "@hermione/core";
 import { AboutSettings, PrivacySettings } from "@/components/about-settings";
 import { SyncSettings } from "@/components/sync";
 import type { IconName } from "@/components/icons";
@@ -24,6 +24,7 @@ const groups: { title: string; items: { id: string; label: string; icon: IconNam
       { id: "labels", label: "Labels", icon: "hash" },
       { id: "fields", label: "Custom fields", icon: "layers" },
       { id: "recurring", label: "Recurring", icon: "history" },
+      { id: "trash", label: "Trash", icon: "folder" },
     ],
   },
   { title: "This Mac", items: [{ id: "data", label: "Your data", icon: "hard-drive" }, { id: "sync", label: "Sync", icon: "cloud" }, { id: "privacy", label: "Privacy", icon: "shield" }, { id: "about", label: "About", icon: "book" }] },
@@ -116,6 +117,22 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
           ) : null}
           {section === "fields" ? <FieldSettings slug={workspace.slug} fields={workspace.customFields ?? []} /> : null}
           {section === "recurring" ? <RecurringSettings slug={workspace.slug} rules={workspace.recurring ?? []} users={workspace.users.map((user) => ({ id: user.id, name: user.name }))} /> : null}
+          {section === "trash" ? (
+            <TrashSettings
+              slug={workspace.slug}
+              items={[...(workspace.trash ?? [])]
+                .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
+                .map((item) => ({
+                  id: item.id,
+                  kind: item.kind,
+                  label: item.issue?.summary ?? item.page?.title ?? "Untitled",
+                  key: item.issue?.key,
+                  deletedBy: workspace.users.find((user) => user.id === item.deletedBy)?.name ?? "someone",
+                  deletedAt: item.deletedAt,
+                  daysLeft: daysLeft(item),
+                }))}
+            />
+          ) : null}
           {section === "data" ? (
             <DataSettings slug={workspace.slug} dataDir={data.dataDir} isSample={workspace.slug === demoWorkspace.slug} desktop={data.desktop} backups={data.backups ?? []} />
           ) : null}

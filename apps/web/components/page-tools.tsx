@@ -100,7 +100,7 @@ export function PageMenu({ slug, pageId, archived, hasChildren }: { slug: string
       </button>
       {confirm ? (
         <span className="confirm">
-          Delete for good?{hasChildren ? " Subpages move up a level." : ""}
+          Move to the Trash for 30 days?{hasChildren ? " Subpages move up a level." : ""}
           <button type="button" className="button button-sm button-danger" onClick={() => run(() => deletePage(slug, pageId))}>
             Delete
           </button>

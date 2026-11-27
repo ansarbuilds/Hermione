@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SyncStatusLine } from "@/components/sync";
 import { ViewTransition } from "react";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
-import { currentMember, localDay, overloaded, triageQueue, workload } from "@hermione/core";
+import { currentMember, daysLeft, localDay, overloaded, triageQueue, workload } from "@hermione/core";
 import { RecurringRunner } from "@/components/recurring-runner";
 import { sprintStats } from "@/lib/sprint";
 import { AppearanceControl } from "@/components/appearance";
@@ -60,7 +60,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
 
   return (
     <div className="shell">
-      <RecurringRunner slug={workspace.slug} due={(workspace.recurring ?? []).some((rule) => !rule.paused && rule.next <= localDay())} />
+      <RecurringRunner slug={workspace.slug} due={(workspace.recurring ?? []).some((rule) => !rule.paused && rule.next <= localDay())} staleTrash={(workspace.trash ?? []).some((item) => daysLeft(item) === 0)} />
       <a className="skip" href="#content">
         Skip to content
       </a>

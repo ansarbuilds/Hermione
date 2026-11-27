@@ -976,13 +976,14 @@ export function IssueMenu({ slug, issueId, issueKey, archived }: { slug: string;
       </button>
       {confirm ? (
         <span className="confirm" role="alert">
-          Delete {issueKey} and its files for good?
+          Move {issueKey} to the Trash? It stays there 30 days.
           <button
             type="button"
             className="button button-danger button-sm"
             onClick={async () => {
-              await run(() => deleteIssueAndLeave(slug, issueId));
+              // Leave first, so the page doesn't show the issue as missing while it goes.
               router.push(`/w/${slug}/issues`);
+              await run(() => deleteIssueAndLeave(slug, issueId), `${issueKey} moved to the Trash.`);
             }}
           >
             Delete

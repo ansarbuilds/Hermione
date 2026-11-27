@@ -9,6 +9,7 @@ import type { ImportRow } from "./project";
 import * as sprints from "./sprints";
 import type { ReleaseInput, SprintInput } from "./sprints";
 import * as recurring from "./recurring";
+import * as trash from "./trash";
 import type { RecurringInput } from "./recurring";
 
 /**
@@ -25,7 +26,11 @@ export type Change =
   | { type: "issue.archive"; issueIds: string[]; archived: boolean }
   | { type: "issue.triage"; issueIds: string[]; decision: "accept" | "snooze" | "decline"; until?: string }
   | { type: "project.triage"; on: boolean }
+  /** Moves the issues to the Trash (C24); `trash.purge` deletes for good. */
   | { type: "issue.delete"; issueIds: string[] }
+  | { type: "trash.restore"; ids: string[] }
+  /** The given items, or (ids null) everything past 30 days. */
+  | { type: "trash.purge"; ids: string[] | null }
   | { type: "issue.done"; issueId: string; done: boolean }
   | { type: "issue.watch"; issueId: string }
   | { type: "link.add"; issueId: string; linkType: LinkType; otherId: string }
@@ -147,6 +152,7 @@ export type Result = {
   "issue.create": { id: string; key: string };
   "recurring.run": string[];
   "issue.delete": { attachmentIds: string[] };
+  "trash.purge": { attachmentIds: string[] };
   "comment.add": { id: string };
   "sprint.create": { id: string };
   "release.save": { id: string };
@@ -230,6 +236,7 @@ export function permissionFor(change: Change): Action {
 
 function targetsOf(change: Change, result: unknown): string[] {
   if ("issueIds" in change) return change.issueIds;
+  if ((change.type === "trash.restore" || change.type === "trash.purge") && change.ids) return change.ids;
   if (change.type === "issue.create") return [(result as { id: string }).id];
   if ("issueId" in change) return "otherId" in change ? [change.issueId, change.otherId] : [change.issueId];
   if ("targetId" in change) return [change.targetId];
@@ -280,7 +287,15 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       draft.project = { ...draft.project, triage: c.on };
       break;
     case "issue.delete":
-      result = { attachmentIds: issues.deleteIssues(draft, c.issueIds) };
+      trash.trashIssues(draft, c.issueIds, ctx);
+      // Files stay on disk while the issue is in the Trash.
+      result = { attachmentIds: [] };
+      break;
+    case "trash.restore":
+      trash.restoreFromTrash(draft, c.ids);
+      break;
+    case "trash.purge":
+      result = { attachmentIds: trash.purgeTrash(draft, c.ids, ctx.now) };
       break;
     case "issue.done":
       issues.setDone(draft, c.issueId, c.done, ctx);
@@ -390,7 +405,7 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       pages.setPageArchived(draft, c.pageId, c.archived);
       break;
     case "page.delete":
-      pages.deletePage(draft, c.pageId);
+      trash.trashPage(draft, c.pageId, ctx);
       break;
     case "project.update":
       project.updateProject(draft, c);

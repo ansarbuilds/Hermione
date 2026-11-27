@@ -380,8 +380,8 @@ export function IssueBrowser({
           </button>
           {confirmDelete ? (
             <span className="confirm">
-              Delete {ids.length} for good?
-              <button type="button" className="button button-sm button-danger" onClick={async () => { const ok = await run(() => deleteIssues(slug, ids), `Deleted ${ids.length}.`); if (ok) { setSelected(new Set()); setConfirmDelete(false); } }}>
+              Move {ids.length} to the Trash for 30 days?
+              <button type="button" className="button button-sm button-danger" onClick={async () => { const ok = await run(() => deleteIssues(slug, ids), `Moved ${ids.length} to the Trash.`); if (ok) { setSelected(new Set()); setConfirmDelete(false); } }}>
                 Delete
               </button>
               <button type="button" className="button button-sm button-ghost" onClick={() => setConfirmDelete(false)}>Keep</button>

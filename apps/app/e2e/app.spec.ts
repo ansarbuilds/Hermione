@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -167,6 +167,27 @@ test("a comment gets a reaction and the issue a vote, each taken back with a sec
   await expect(comment.locator(".reaction[aria-pressed=true]")).toContainText("1");
   await comment.locator(".reaction[aria-pressed=true]").click();
   await expect(comment.locator(".reaction[aria-pressed=true]")).toHaveCount(0);
+});
+
+test("a deleted issue waits in the Trash and comes back with Restore", async ({ page }) => {
+  await page.goto(`${W}/issues/new`);
+  await settle(page);
+  await page.getByLabel("Summary").fill("Throwaway idea");
+  await page.getByRole("button", { name: "Create issue" }).click();
+  await expect(page).toHaveURL(/\/issues\/HER-\d+$/);
+  const key = page.url().match(/HER-\d+/)![0];
+  await page.locator(".issue-actions, .page-header").getByRole("button", { name: "Delete", exact: true }).first().click();
+  await expect(page.getByText(`Move ${key} to the Trash?`)).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/issues$/);
+  await page.goto(`${W}/settings?section=trash`);
+  const row = page.locator(".settings-list li", { hasText: "Throwaway idea" });
+  await expect(row).toContainText("30 days left");
+  await row.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText(`${key} restored.`)).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await page.goto(`${W}/issues/${key}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Throwaway idea");
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {
