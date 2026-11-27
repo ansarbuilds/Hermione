@@ -146,7 +146,7 @@ items.
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
 | C18 | Rich-text editor (WYSIWYG, Markdown underneath) for pages and descriptions | Non-technical users | L |
-| C19 | Right-click menus on cards, rows and pages | Expected on the Mac | M |
+| C19 ✅ | Right-click menus on cards, rows and pages | Expected on the Mac | M |
 | C20 | Board multi-select (shift/⌘-click) with bulk move and edit | Fewer repeated drags | M |
 | C21 ✅ | Reorder sub-issues; turn a checklist line into an issue | Breaking work down | S |
 | C22 ✅ | Start/stop timer for time tracking | Freelancers bill by it | S |

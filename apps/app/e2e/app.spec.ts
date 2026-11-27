@@ -318,6 +318,31 @@ test("a card moves with the keyboard and can be undone", async ({ page }) => {
   await expect(page.getByRole("region", { name: "To do" }).filter({ hasText: "HER-8" })).toBeVisible();
 });
 
+test("a card's right-click menu moves it, and the keyboard opens the same menu", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator("[data-card-id]").filter({ hasText: "HER-8" }).click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions for HER-8" });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Status" }).click();
+  await page.getByRole("menu", { name: "Move HER-8 to" }).getByRole("menuitem", { name: "In progress" }).click();
+  await expect(page.getByRole("region", { name: "In progress" }).filter({ hasText: "HER-8" })).toBeVisible();
+  // Shift+F10 opens it from the keyboard; arrows reach "Status" and its list.
+  await page.locator("[data-card-id]").filter({ hasText: "HER-8" }).focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu", { name: "Actions for HER-8" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await page.getByRole("menu", { name: "Move HER-8 to" }).getByRole("menuitem", { name: "To do" }).press("Enter");
+  await expect(page.getByRole("region", { name: "To do" }).filter({ hasText: "HER-8" })).toBeVisible();
+  await page.goto(`${W}/pages`);
+  await settle(page);
+  await page.locator('[data-menu="page"]').first().click({ button: "right" });
+  await expect(page.getByRole("menu", { name: /^Actions for / }).getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
 test("an issue's priority changes in place and a comment is added", async ({ page }) => {
   await page.goto(`${W}/issues/HER-3`);
   await settle(page);

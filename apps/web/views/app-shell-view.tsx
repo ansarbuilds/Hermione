@@ -8,6 +8,7 @@ import { sprintStats } from "@/lib/sprint";
 import { AppearanceControl } from "@/components/appearance";
 import { Avatar } from "@/components/avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "@/components/command-palette";
+import { ContextMenu } from "@/components/context-menu";
 import { TimerChip } from "@/components/timer";
 import { UndoHistory } from "@/components/undo-history";
 import { Icon } from "@/components/icons";
@@ -174,6 +175,11 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
         revision={revision}
         slug={workspace.slug}
         statuses={[...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => ({ id: status.id, name: status.name, key: status.key }))}
+      />
+      <ContextMenu
+        slug={workspace.slug}
+        meId={actor?.user.id ?? null}
+        statuses={[...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => ({ id: status.id, name: status.name }))}
       />
       <Shortcuts slug={workspace.slug} />
       <Toaster />

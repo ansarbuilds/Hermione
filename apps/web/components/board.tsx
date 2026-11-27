@@ -346,6 +346,9 @@ export function Board({
       <article
         key={card.id}
         data-card-id={card.id}
+        data-menu="issue"
+        data-menu-id={card.id}
+        data-menu-key={card.key}
         style={{ "--i": index } as React.CSSProperties}
         className={draggingId === card.id ? "card is-dragging" : "card"}
         data-settled={settledId === card.id ? "true" : undefined}

@@ -79,7 +79,7 @@ export function PagesView({ workspace, canSave }: { workspace: Workspace; canSav
             const under = parentPath(workspace.pages, page);
             return (
               <li key={page.id} style={{ "--i": index } as React.CSSProperties}>
-                <Link href={`${base}/pages/${page.slug}`}>
+                <Link href={`${base}/pages/${page.slug}`} data-menu="page" data-menu-id={page.id} data-menu-slug={page.slug} data-menu-title={page.title}>
                   <span className="page-index-icon" data-emoji={Boolean(page.icon)} aria-hidden="true">
                     {page.icon ? page.icon : <Icon name={children > 0 ? "book" : "file"} size={18} />}
                   </span>
@@ -122,7 +122,7 @@ export function PagesView({ workspace, canSave }: { workspace: Workspace; canSav
           <ul className="plain-list">
             {archived.map((page) => (
               <li key={page.id}>
-                <Link href={`${base}/pages/${page.slug}`}>
+                <Link href={`${base}/pages/${page.slug}`} data-menu="page" data-menu-id={page.id} data-menu-slug={page.slug} data-menu-title={page.title} data-menu-archived="true">
                   <strong>{page.title}</strong>
                   <span className="muted">Updated {formatTimestamp(page.updatedAt)}</span>
                   <Icon name="chevron-right" size={14} />

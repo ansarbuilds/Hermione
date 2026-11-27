@@ -439,6 +439,10 @@ export function IssueBrowser({
                 ) : null}
                 <tr
                   key={row.id}
+                  data-menu="issue"
+                  data-menu-id={row.id}
+                  data-menu-key={row.key}
+                  data-menu-archived={row.archived}
                   style={{ "--i": Math.min(index, 14) } as React.CSSProperties}
                   data-selected={selected.has(row.id)}
                   data-drop-before={overId === row.id && dragId !== row.id ? "true" : undefined}

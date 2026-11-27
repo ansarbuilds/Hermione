@@ -78,3 +78,8 @@ export async function deletePage(slug: string, pageId: string) {
   if (!outcome.ok) return outcome;
   redirect(`/w/${slug}/pages`);
 }
+
+/** Move a page to the Trash and stay where you are (C19 right-click menu). */
+export async function trashPage(slug: string, pageId: string) {
+  return attempt(() => commit(slug, { type: "page.delete", pageId }));
+}

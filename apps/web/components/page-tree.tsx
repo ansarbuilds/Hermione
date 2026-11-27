@@ -49,6 +49,11 @@ export function PageTree({
           <li key={page.id}>
             <Link
               href={`${base}/pages/${page.slug}`}
+              data-menu="page"
+              data-menu-id={page.id}
+              data-menu-slug={page.slug}
+              data-menu-title={page.title}
+              data-menu-archived={page.archived}
               aria-current={page.slug === active ? "page" : undefined}
               draggable={editable}
               data-drop={drop?.id === page.id ? drop.where : undefined}
