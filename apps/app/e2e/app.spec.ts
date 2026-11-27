@@ -190,6 +190,25 @@ test("a deleted issue waits in the Trash and comes back with Restore", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Throwaway idea");
 });
 
+test("the undo history lists recent changes and jumps back past several", async ({ page }) => {
+  await page.goto(`${W}/issues/HER-4`);
+  await settle(page);
+  const priority = page.getByRole("button", { name: /^Priority: / });
+  await priority.click();
+  await page.getByRole("option", { name: "Lowest" }).click();
+  await expect(page.getByRole("button", { name: "Priority: Lowest" })).toBeVisible();
+  await page.getByRole("button", { name: "Vote for this issue, 0 votes" }).click();
+  await expect(page.getByRole("button", { name: /^Take back your vote/ })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Shift+h");
+  const dialog = page.getByRole("dialog", { name: "History" });
+  await expect(dialog.getByRole("button").nth(1)).toContainText("Voted on HER-4");
+  await dialog.getByRole("button", { name: "Undo back to before Changed priority on HER-4 (2 changes)" }).click();
+  await expect(page.getByText("Went back to before “Changed priority on HER-4”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vote for this issue, 0 votes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Priority: / })).not.toHaveText(/Lowest/);
+  await expect(dialog.locator("li[data-undone]")).toHaveCount(2);
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);

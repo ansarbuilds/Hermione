@@ -2166,6 +2166,20 @@ html[data-text="larger"] body { zoom: 1.22; }
 .filter-problem { margin: 0; font-size: 12px; color: color-mix(in srgb, var(--p-high) 58%, var(--ink)); }
 .grid-table .group-row th { position: sticky; top: 0; z-index: 1; padding: 14px 12px 6px; background: var(--bg); text-align: left; font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .grid-table .group-row .count { margin-left: 6px; color: var(--ink-soft); font-weight: 500; }
+.undo-history { max-width: 560px; }
+.undo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.undo-head h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.undo-head .icon-button { margin-left: auto; }
+.undo-empty { padding: 20px 16px; }
+.undo-list { max-height: min(60vh, 520px); margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
+.undo-list button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.undo-list button:hover, .undo-list button:focus-visible { background: var(--hover); }
+.undo-list time { grid-column: 1; font-size: 12px; }
+.undo-label { font-weight: 550; }
+.undo-tag { grid-row: 1 / span 2; grid-column: 2; align-self: center; color: var(--accent-text); font-size: 12px; font-weight: 650; }
+.undo-list li[data-undone] .undo-label { color: var(--ink-soft); text-decoration: line-through; }
+.undo-now { display: flex; align-items: center; gap: 8px; margin: 4px 10px; color: var(--accent-text); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.undo-now::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 40%, transparent); }
 .reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
 .reaction { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-soft); font: inherit; font-size: 12.5px; cursor: pointer; }
 .reaction[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); color: var(--accent-text); }

@@ -17,7 +17,7 @@ export type PaletteItem =
   | { kind: "page"; id: string; label: string; href: string; text: string; icon?: string | null }
   | { kind: "action"; id: string; label: string; icon: IconName; run: ActionId; href?: string; hint?: string; words?: string; patch?: Partial<Appearance> };
 
-type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant" | "quick" | "appearance";
+type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant" | "quick" | "appearance" | "history";
 
 type Recent = { id: string; at: number };
 
@@ -154,6 +154,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
       { kind: "action", id: "act-theme", label: "Switch between light and dark", icon: "moon", run: "theme" },
       { kind: "action", id: "act-sidebar", label: "Collapse or expand the sidebar", icon: "board", run: "sidebar", hint: "[" },
       { kind: "action", id: "act-shortcuts", label: "Show keyboard shortcuts", icon: "command", run: "shortcuts", hint: "?" },
+      { kind: "action", id: "act-history", label: "Show undo history", icon: "history", run: "history", hint: "⌘⇧H", words: "undo redo history go back revert changes" },
       { kind: "action", id: "act-sprint", label: "Plan a sprint", icon: "target", run: "href", href: `/w/${slug}/sprints`, words: "new sprint start complete" },
       { kind: "action", id: "act-release", label: "Add a release", icon: "flag", run: "href", href: `/w/${slug}/releases`, words: "version ship new release" },
       { kind: "action", id: "act-myday", label: "Plan my day", icon: "sun", run: "href", href: `/w/${slug}/my-day`, words: "today focus my day" },
@@ -243,6 +244,9 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
         break;
       case "assistant":
         window.dispatchEvent(new Event("hermione:assistant"));
+        break;
+      case "history":
+        window.dispatchEvent(new Event("hermione:undo-history"));
         break;
       case "quick": {
         const result = await quickCreateIssue(slug, null, query.trim().replace(/^\+\s*/, ""), true);

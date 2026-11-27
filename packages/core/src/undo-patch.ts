@@ -12,6 +12,9 @@ export type UndoPatch = {
   unset: (keyof Workspace)[];
   issues: { put: Issue[]; drop: string[] };
   pages: { put: Page[]; drop: string[] };
+  /** What the step undoes, in plain words, and when it was made (C25). */
+  label?: string;
+  at?: string;
 };
 
 /** A legacy entry was a whole workspace. */

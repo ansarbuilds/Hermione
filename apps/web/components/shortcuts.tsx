@@ -16,6 +16,7 @@ const groups: { title: string; keys: { combo: string[]; label: string }[] }[] = 
       { combo: ["C"], label: "Create an issue" },
       { combo: ["["], label: "Collapse or expand the sidebar" },
       { combo: ["⌘", "Z"], label: "Undo the last change" },
+      { combo: ["⌘", "⇧", "H"], label: "Undo history: go back to any recent change" },
       { combo: ["⇧", "⌘", "Z"], label: "Redo" },
       { combo: ["?"], label: "This list" },
     ],

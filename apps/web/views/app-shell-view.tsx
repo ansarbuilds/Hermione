@@ -9,6 +9,7 @@ import { AppearanceControl } from "@/components/appearance";
 import { Avatar } from "@/components/avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "@/components/command-palette";
 import { TimerChip } from "@/components/timer";
+import { UndoHistory } from "@/components/undo-history";
 import { Icon } from "@/components/icons";
 import { LogoGlyph } from "@/components/logo";
 import { Toaster } from "@/components/toaster";
@@ -164,6 +165,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
           <ViewTransition>{children}</ViewTransition>
         </div>
       </div>
+      <UndoHistory slug={workspace.slug} revision={revision} />
       <CommandPalette
         items={paletteItems}
         revision={revision}

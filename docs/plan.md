@@ -152,7 +152,7 @@ items.
 | C22 ✅ | Start/stop timer for time tracking | Freelancers bill by it | S |
 | C23 ✅ | Reactions and votes on issues and comments | Light feedback | S |
 | C24 ✅ | Trash: deleted issues and pages kept 30 days | Mistakes are recoverable | M |
-| C25 | Undo history panel: the last 30 changes, jump back to any | Confidence to experiment | M |
+| C25 ✅ | Undo history panel: the last 30 changes, jump back to any | Confidence to experiment | M |
 
 ### Workflow and automation
 

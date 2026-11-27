@@ -4,7 +4,8 @@ import { applyDraft, type Change, type ResultOf } from "./changes";
 import { context, CoreError, seededContext, type Seed } from "./context";
 import { currentMember } from "./member";
 import type { Store } from "./store";
-import { makePatch, restore, type UndoEntry } from "./undo-patch";
+import { describeChange } from "./change-labels";
+import { isPatch, makePatch, restore, type UndoEntry, type UndoPatch } from "./undo-patch";
 
 // Hermione's library: every workspace, its history and settings, kept in one
 // document, "workspace", in a Store (a folder on disk, IndexedDB in a
@@ -318,8 +319,8 @@ export function createLibrary(store: Store) {
   }
 
   /** Remember how to get back to `before`. A new change clears redo. */
-  async function pushUndo(slug: string, before: Workspace, after: Workspace) {
-    const patch = makePatch(before, after);
+  async function pushUndo(slug: string, before: Workspace, after: Workspace, label?: string) {
+    const patch: UndoPatch = { ...makePatch(before, after), ...(label ? { label } : {}), at: new Date().toISOString() };
     // Nothing changed (say, a form saved as it was): no step to undo.
     if (!Object.keys(patch.fields).length && !patch.unset.length && !patch.issues.put.length && !patch.issues.drop.length && !patch.pages.put.length && !patch.pages.drop.length) return;
     const stacks = await readUndo();
@@ -364,18 +365,31 @@ export function createLibrary(store: Store) {
     return { undo: entry?.undo.length ?? 0, redo: entry?.redo.length ?? 0 };
   }
 
-  /** Step back (or forward, with `redo`) one saved change. Resolves false when there is nothing to do. */
-  function stepHistory(slug: string, direction: "undo" | "redo"): Promise<boolean> {
+  /** The undo and redo steps, newest first, as labels (C25). */
+  async function undoHistory(slug: string): Promise<{ undo: { label: string; at: string | null }[]; redo: { label: string; at: string | null }[] }> {
+    const entry = (await readUndo())[slug];
+    const shown = (list: UndoEntry[] | undefined) => [...(list ?? [])].reverse().map((step) => ({ label: (isPatch(step) && step.label) || "A change", at: (isPatch(step) && step.at) || null }));
+    return { undo: shown(entry?.undo), redo: shown(entry?.redo) };
+  }
+
+  /** Step back (or forward, with `redo`) `count` saved changes. Resolves false when there is nothing to do. */
+  function stepHistory(slug: string, direction: "undo" | "redo", count = 1): Promise<boolean> {
     const run = queue.then(async () => {
       const stacks = await readUndo();
       const entry = stacks[slug];
       const from = direction === "undo" ? entry?.undo : entry?.redo;
       if (!entry || !from?.length) return false;
       const data = await readStore();
-      const current = workspaceIn(data, slug);
+      let current = workspaceIn(data, slug);
       if (!current) return false;
-      const target = normalizeWorkspace(restore(current, from.pop()!));
-      (direction === "undo" ? entry.redo : entry.undo).push(makePatch(current, target));
+      let target = current;
+      for (let i = 0; i < Math.max(1, count) && from.length; i++) {
+        const step = from.pop()!;
+        target = normalizeWorkspace(restore(current, step));
+        const back: UndoPatch = { ...makePatch(current, target), ...(isPatch(step) && step.label ? { label: step.label } : {}), ...(isPatch(step) && step.at ? { at: step.at } : {}) };
+        (direction === "undo" ? entry.redo : entry.undo).push(back);
+        current = target;
+      }
       data.workspaces[slug] = toRecord(target);
       data.revision += 1;
       await save(data);
@@ -390,7 +404,7 @@ export function createLibrary(store: Store) {
    * Change one workspace. `change` gets a normalized copy and returns the next
    * version (or mutates and returns nothing). Resolves with what was saved.
    */
-  function mutateWorkspace(slug: string, change: (workspace: Workspace) => Workspace | void): Promise<Workspace> {
+  function mutateWorkspace(slug: string, change: (workspace: Workspace) => Workspace | void, label?: string | ((before: Workspace) => string)): Promise<Workspace> {
     return write((store) => {
       const current = workspaceIn(store, slug);
       if (!current) throw new Error(`Workspace ${slug} not found`);
@@ -400,7 +414,7 @@ export function createLibrary(store: Store) {
       if (!store.order.includes(slug)) store.order.push(slug);
       return { next, before: current };
     }).then(async ({ next, before }) => {
-      await pushUndo(slug, before, next).catch(() => {});
+      await pushUndo(slug, before, next, typeof label === "function" ? label(before) : label).catch(() => {});
       return next;
     });
   }
@@ -612,7 +626,7 @@ export function createLibrary(store: Store) {
       const actor = currentMember(draft);
       if (!actor) throw new CoreError("You don't have permission to do that.", "not_allowed");
       out = applyDraft(draft, change, seed ? seededContext(actor.user.id, seed) : context(actor.user.id));
-    });
+    }, (before) => describeChange(change, before));
     return out!.result as ResultOf<C["type"]>;
   }
 
@@ -625,7 +639,7 @@ export function createLibrary(store: Store) {
       if (!actor) throw new CoreError("You don't have permission to do that.", "not_allowed");
       const ctx = seed ? seededContext(actor.user.id, seed) : context(actor.user.id);
       for (const change of changes) results.push(applyDraft(draft, change, ctx).result);
-    });
+    }, (before) => (changes.length === 1 ? describeChange(changes[0]!, before) : `${describeChange(changes[0]!, before)} and ${changes.length - 1} more`));
     return results;
   }
 
@@ -643,6 +657,7 @@ export function createLibrary(store: Store) {
     clearUndo,
     squashUndo,
     undoDepthFor,
+    undoHistory,
     stepHistory,
     mutateWorkspace,
     saveIssue,

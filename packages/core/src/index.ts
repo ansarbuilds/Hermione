@@ -22,5 +22,6 @@ export * from "./recurring";
 export * from "./roadmap";
 export * from "./workload";
 export * from "./trash";
+export * from "./change-labels";
 export * from "./today";
 export * from "./filter";

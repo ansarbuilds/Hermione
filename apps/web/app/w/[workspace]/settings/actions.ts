@@ -10,7 +10,7 @@ import { commit } from "@/lib/commit";
 import { parseCsv } from "@/lib/csv";
 import { execute } from "@hermione/core/assistant";
 import { assistantIO } from "@/lib/assistant";
-import { clearUndo, createWorkspace, deleteWorkspace, readProfile, resetSample, stepHistory } from "@/lib/local-store";
+import { clearUndo, createWorkspace, deleteWorkspace, readProfile, resetSample, stepHistory, undoHistory } from "@/lib/local-store";
 import { isTemplate, templateCalls } from "@/lib/project-templates";
 import { currentMember, getWorkspace } from "@/lib/workspace";
 
@@ -171,6 +171,21 @@ export async function resetSampleWorkspace(slug: string) {
 }
 
 // ---------------------------------------------------------------- undo
+
+/** The last 30 changes you can step back through, newest first (C25). */
+export async function historyFor(slug: string) {
+  return attempt(() => undoHistory(slug));
+}
+
+/** Undo (or redo) several steps at once: jump back to any point in the history. */
+export async function jumpHistory(slug: string, direction: "undo" | "redo", count: number) {
+  return attempt(async () => {
+    await actor(slug, "issue.edit");
+    const moved = await stepHistory(slug, direction, Math.max(1, Math.min(30, Math.floor(count))));
+    if (!moved) throw new Error(direction === "undo" ? "Nothing to undo." : "Nothing to redo.");
+    done(slug);
+  });
+}
 
 export async function undoLast(slug: string, direction: "undo" | "redo") {
   return attempt(async () => {

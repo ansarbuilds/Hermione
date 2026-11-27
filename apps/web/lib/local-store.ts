@@ -27,6 +27,7 @@ export const {
   clearUndo,
   squashUndo,
   undoDepthFor,
+  undoHistory,
   stepHistory,
   mutateWorkspace,
   saveIssue,

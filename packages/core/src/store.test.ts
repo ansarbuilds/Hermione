@@ -101,3 +101,26 @@ test("the library runs on any store: sample, commit, undo", async () => {
   assert.equal(await library.stepHistory("hermione", "undo"), true);
   assert.ok(!(await library.readWorkspace("hermione"))!.issues.some((issue) => issue.key === key));
 });
+
+test("undo history lists labelled steps and jumps back several at once", async () => {
+  const { createLibrary } = await import("./library");
+  const library = createLibrary(new MemoryStore());
+  const start = (await library.readWorkspace("hermione"))!;
+  const issue = start.issues[0]!;
+  const done = start.workflow.statuses.find((status) => status.category === "done")!;
+  await library.commit("hermione", { type: "issue.create", fields: { summary: "First" } });
+  await library.commit("hermione", { type: "issue.move", issueId: issue.id, statusId: done.id });
+  await library.commit("hermione", { type: "issue.create", fields: { summary: "Third" } });
+  const history = await library.undoHistory("hermione");
+  assert.deepEqual(history.undo.map((step) => step.label), ["Created “Third”", `Moved ${issue.key} to ${done.name}`, "Created “First”"]);
+  assert.ok(history.undo.every((step) => step.at));
+  assert.equal(await library.stepHistory("hermione", "undo", 2), true);
+  const after = (await library.readWorkspace("hermione"))!;
+  assert.ok(after.issues.some((item) => item.summary === "First"));
+  assert.ok(!after.issues.some((item) => item.summary === "Third"));
+  assert.equal(after.issues.find((item) => item.id === issue.id)!.statusId, issue.statusId);
+  const later = await library.undoHistory("hermione");
+  assert.deepEqual(later.redo.map((step) => step.label), [`Moved ${issue.key} to ${done.name}`, "Created “Third”"]);
+  assert.equal(await library.stepHistory("hermione", "redo", 2), true);
+  assert.ok((await library.readWorkspace("hermione"))!.issues.some((item) => item.summary === "Third"));
+});
