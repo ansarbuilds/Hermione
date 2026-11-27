@@ -155,6 +155,8 @@ export type CreateIssue = {
   placement?: "board" | "end" | "top";
   /** Shown in the activity, like "quick capture". */
   via?: string;
+  /** Captured quickly: lands in Triage when the project uses it (C1). */
+  triage?: boolean;
 };
 
 export function createIssue(workspace: Workspace, input: CreateIssue, ctx: Ctx): Issue {
@@ -191,6 +193,7 @@ export function createIssue(workspace: Workspace, input: CreateIssue, ctx: Ctx):
     ...(fields.releaseId ? { releaseId: fields.releaseId } : {}),
     ...(fields.estimateMinutes ? { estimateMinutes: fields.estimateMinutes } : {}),
     ...(fields.startOn ? { startOn: fields.startOn } : {}),
+    ...(input.triage && workspace.project.triage ? { triage: true } : {}),
   };
   issue.rank =
     placement === "board"
@@ -251,6 +254,28 @@ export function setArchived(workspace: Workspace, issueIds: string[], archived: 
     const [index, issue] = findIssue(workspace, issueId);
     workspace.issues[index] = { ...issue, archived, activity: [...(issue.activity ?? []), event(ctx, archived ? "archived" : "restored")] };
   }
+}
+
+/**
+ * Triage decisions (C1): accept keeps the issue (and clears any snooze),
+ * snooze hides it until a day (a week by default), decline archives it.
+ */
+export function triageIssues(workspace: Workspace, issueIds: string[], decision: "accept" | "snooze" | "decline", until: string | undefined, ctx: Ctx) {
+  for (const issueId of issueIds) {
+    const [index, issue] = findIssue(workspace, issueId);
+    const { triage: _triage, snoozedUntil: _snoozed, ...rest } = issue;
+    if (decision === "accept") workspace.issues[index] = { ...rest, activity: [...(issue.activity ?? []), event(ctx, "accepted")] };
+    else if (decision === "decline") workspace.issues[index] = { ...rest, archived: true, activity: [...(issue.activity ?? []), event(ctx, "declined")] };
+    else {
+      const day = until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : new Date(Date.parse(ctx.now) + 7 * 86_400_000).toISOString().slice(0, 10);
+      workspace.issues[index] = { ...issue, triage: true, snoozedUntil: day, activity: [...(issue.activity ?? []), event(ctx, "snoozed", day)] };
+    }
+  }
+}
+
+/** Issues waiting in Triage today: not archived, not snoozed past today. */
+export function triageQueue(workspace: Workspace, today = new Date().toISOString().slice(0, 10)): Issue[] {
+  return workspace.issues.filter((issue) => issue.triage && !issue.archived && (!issue.snoozedUntil || issue.snoozedUntil <= today)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** Delete issues for good. Returns the attachment ids whose files can be removed. */

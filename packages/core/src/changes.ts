@@ -8,6 +8,8 @@ import * as project from "./project";
 import type { ImportRow } from "./project";
 import * as sprints from "./sprints";
 import type { ReleaseInput, SprintInput } from "./sprints";
+import * as recurring from "./recurring";
+import type { RecurringInput } from "./recurring";
 
 /**
  * Every change a person can make, as plain data. Changes can be logged, sent
@@ -21,6 +23,8 @@ export type Change =
   | { type: "issue.move"; issueId: string; statusId: string; beforeId?: string | null }
   | { type: "issue.rank"; issueId: string; beforeId: string | null; scope: string[] }
   | { type: "issue.archive"; issueIds: string[]; archived: boolean }
+  | { type: "issue.triage"; issueIds: string[]; decision: "accept" | "snooze" | "decline"; until?: string }
+  | { type: "project.triage"; on: boolean }
   | { type: "issue.delete"; issueIds: string[] }
   | { type: "issue.done"; issueId: string; done: boolean }
   | { type: "issue.watch"; issueId: string }
@@ -65,6 +69,9 @@ export type Change =
   | { type: "label.delete"; name: string }
   | { type: "field.save"; id?: string; name: string; fieldType: CustomFieldType; options: string }
   | { type: "field.delete"; fieldId: string }
+  | { type: "recurring.save"; rule: RecurringInput }
+  | { type: "recurring.delete"; id: string }
+  | { type: "recurring.run"; today: string }
   | { type: "field.value"; issueId: string; fieldId: string; value: string }
   | { type: "issue.import"; rows: ImportRow[] };
 
@@ -136,6 +143,7 @@ export function diffValues(before: Workspace, after: Workspace): ChangeValues {
 /** What each change returns to the caller. */
 export type Result = {
   "issue.create": { id: string; key: string };
+  "recurring.run": string[];
   "issue.delete": { attachmentIds: string[] };
   "comment.add": { id: string };
   "sprint.create": { id: string };
@@ -162,6 +170,8 @@ export function permissionFor(change: Change): Action {
     case "issue.move":
     case "issue.done":
       return "issue.transition";
+    case "issue.triage":
+      return "issue.edit";
     case "issue.watch":
     case "inbox.read":
       return "issue.comment";
@@ -186,6 +196,7 @@ export function permissionFor(change: Change): Action {
     case "page.create":
       return "page.create";
     case "project.update":
+    case "project.triage":
     case "status.save":
     case "status.move":
     case "status.delete":
@@ -193,6 +204,8 @@ export function permissionFor(change: Change): Action {
     case "label.delete":
     case "field.save":
     case "field.delete":
+    case "recurring.save":
+    case "recurring.delete":
       return "project.manage";
     case "person.save":
     case "person.remove":
@@ -255,6 +268,12 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "issue.archive":
       issues.setArchived(draft, c.issueIds, c.archived, ctx);
+      break;
+    case "issue.triage":
+      issues.triageIssues(draft, c.issueIds, c.decision, c.until, ctx);
+      break;
+    case "project.triage":
+      draft.project = { ...draft.project, triage: c.on };
       break;
     case "issue.delete":
       result = { attachmentIds: issues.deleteIssues(draft, c.issueIds) };
@@ -389,6 +408,15 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "field.save":
       project.saveCustomField(draft, { id: c.id, name: c.name, type: c.fieldType, options: c.options }, ctx);
+      break;
+    case "recurring.save":
+      recurring.saveRecurring(draft, c.rule, ctx);
+      break;
+    case "recurring.delete":
+      recurring.deleteRecurring(draft, c.id);
+      break;
+    case "recurring.run":
+      result = recurring.runRecurring(draft, c.today, ctx);
       break;
     case "field.delete":
       project.deleteCustomField(draft, c.fieldId);

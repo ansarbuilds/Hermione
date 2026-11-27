@@ -16,3 +16,6 @@ export * from "./sprint-stats";
 export * from "./licence";
 export * from "./plans";
 export * from "./triage";
+export * from "./issue-templates";
+export * from "./quick-add";
+export * from "./recurring";

@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -135,6 +135,50 @@ test("many changes show as a plan first; unticked steps are left out, and the is
   await expect(page.locator(".meta .ai-mark").first()).toHaveAttribute("title", /Set by the assistant: “make HER-1 low priority/);
   await page.goto(`${W}/settings?section=assistant`);
   await expect(page.locator(".recent-actions-list li").first()).toContainText("make HER-1 low priority");
+});
+
+test("quick capture from ⌘K lands in Triage with its shorthand, and A accepts it", async ({ page }) => {
+  await page.goto(`${W}/triage`);
+  await settle(page);
+  await page.getByLabel(/Capture into Triage/).check();
+  await expect(page.getByLabel(/Capture into Triage/)).toBeChecked();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("+Fix the flaky login test p1 #ci tomorrow");
+  await page.getByRole("option", { name: /Create “Fix the flaky login test/ }).click();
+  // Wait for it to be saved before leaving the page.
+  await expect(page.getByText(/HER-\d+ created/)).toBeVisible();
+  await page.waitForURL(/\/issues\/HER-\d+/);
+  await settle(page);
+  await page.goto(`${W}/triage`);
+  const row = page.locator(".triage-list li", { hasText: "Fix the flaky login test" });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("ci");
+  await row.hover();
+  await page.keyboard.press("a");
+  await expect(page.locator(".triage-list li", { hasText: "Fix the flaky login test" })).toHaveCount(0);
+  await page.goto(`${W}/backlog`);
+  await expect(page.getByText("Fix the flaky login test").first()).toBeVisible();
+});
+
+test("a new issue can start from a template and warns about similar issues", async ({ page }) => {
+  await page.goto(`${W}/issues/new`);
+  await settle(page);
+  await page.getByRole("radio", { name: "Bug" }).click();
+  await expect(page.locator("textarea[name=description]")).toHaveValue(/Steps to reproduce/);
+  await page.getByLabel("Summary").fill("Kanban board for the active sprint columns");
+  await expect(page.locator(".similar")).toContainText("HER-");
+});
+
+test("a recurring issue due today is made when the project opens, once", async ({ page }) => {
+  await page.goto(`${W}/settings?section=recurring`);
+  await settle(page);
+  await page.getByLabel("Recurring issue summary").fill("Water the office plants");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".settings-list li", { hasText: "Water the office plants" })).toContainText("Every week");
+  await page.goto(`${W}/issues`);
+  await expect(page.getByRole("link", { name: "Water the office plants" })).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Water the office plants" })).toHaveCount(1);
 });
 
 test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {

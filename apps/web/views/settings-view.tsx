@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { demoWorkspace, labelColor } from "@hermione/domain";
 import { Icon } from "@/components/icons";
-import { YouSettings, DataSettings, FieldSettings, LabelSettings, PeopleSettings, ProjectSettings, WorkflowSettings } from "@/components/settings";
+import { YouSettings, DataSettings, FieldSettings, RecurringSettings,
+  LabelSettings, PeopleSettings, ProjectSettings, WorkflowSettings } from "@/components/settings";
 import type { AssistantConfig, Profile } from "@hermione/core";
 import type { ModelsView } from "@/lib/models";
 import type { PlanStatus } from "@/lib/plans";
@@ -22,6 +23,7 @@ const groups: { title: string; items: { id: string; label: string; icon: IconNam
       { id: "people", label: "People", icon: "users" },
       { id: "labels", label: "Labels", icon: "hash" },
       { id: "fields", label: "Custom fields", icon: "layers" },
+      { id: "recurring", label: "Recurring", icon: "history" },
     ],
   },
   { title: "This Mac", items: [{ id: "data", label: "Your data", icon: "hard-drive" }, { id: "sync", label: "Sync", icon: "cloud" }, { id: "privacy", label: "Privacy", icon: "shield" }, { id: "about", label: "About", icon: "book" }] },
@@ -113,6 +115,7 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
             />
           ) : null}
           {section === "fields" ? <FieldSettings slug={workspace.slug} fields={workspace.customFields ?? []} /> : null}
+          {section === "recurring" ? <RecurringSettings slug={workspace.slug} rules={workspace.recurring ?? []} users={workspace.users.map((user) => ({ id: user.id, name: user.name }))} /> : null}
           {section === "data" ? (
             <DataSettings slug={workspace.slug} dataDir={data.dataDir} isSample={workspace.slug === demoWorkspace.slug} desktop={data.desktop} backups={data.backups ?? []} />
           ) : null}

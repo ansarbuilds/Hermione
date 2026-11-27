@@ -34,7 +34,7 @@ const iconFor: Record<SectionId, IconName> = {
   pages: "pages",
 };
 
-export function WorkspaceNav({ slug, counts, unread }: { slug: string; counts: Record<SectionId, number>; unread: number }) {
+export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; counts: Record<SectionId, number>; unread: number; triage?: number | null }) {
   const pathname = usePathname();
   const home = `/w/${slug}`;
 
@@ -64,6 +64,17 @@ export function WorkspaceNav({ slug, counts, unread }: { slug: string; counts: R
             </span>
           ) : null}
         </Link>
+        {triage !== null && triage !== undefined ? (
+          <Link href={`${home}/triage`} aria-current={pathname === `${home}/triage` ? "page" : undefined} title="Triage">
+            <span className="nav-label">
+              <span className="nav-icon" data-section="triage">
+                <Icon name="layers" size={15} />
+              </span>
+              <span className="side-label">Triage</span>
+            </span>
+            {triage ? <span className="count">{triage}</span> : null}
+          </Link>
+        ) : null}
       </div>
       {groups.map((group) => (
         <div key={group.label} className="side-group">

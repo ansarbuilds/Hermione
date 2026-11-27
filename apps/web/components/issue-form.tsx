@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useMemo, useState } from "react";
+import { issueTemplates, similarIssues, type IssueTemplate } from "@hermione/core";
 import type { Issue, IssueType, Priority } from "@hermione/domain";
 import { priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
@@ -29,21 +30,55 @@ const priorities: Priority[] = ["highest", "high", "medium", "low", "lowest"];
 
 export function IssueForm({ action, issue, statuses, users, parents, sprints, cancelHref, submitLabel }: IssueFormProps) {
   const [state, formAction, pending] = useActionState(action, { error: null });
+  const [template, setTemplate] = useState<IssueTemplate | null>(null);
+  const [summary, setSummary] = useState(issue?.summary ?? "");
   // After a failed save, show what was typed rather than the original values.
   const typed = state.values;
+  const preset: Record<string, string> = template ? { type: template.type, priority: template.priority, labels: template.labels.join(", "), description: template.description } : {};
   const pick = (name: string, fallback: string | number | null | undefined) =>
-    String(typed ? typed[name] ?? "" : fallback ?? "");
+    String(typed ? typed[name] ?? "" : (preset[name] ?? fallback ?? ""));
+  // Possible duplicates while typing a new issue (C5).
+  const similar = useMemo(
+    () => (issue || summary.trim().length < 6 ? [] : similarIssues(summary, parents.map((option) => ({ ...option, summary: option.label.replace(/^\S+\s/, "") })))),
+    [issue, summary, parents],
+  );
 
   return (
-    <form action={formAction} className="form-grid" key={state.attempt ?? 0}>
+    <form action={formAction} className="form-grid" key={`${state.attempt ?? 0}-${template?.id ?? ""}`}>
       {state.error ? (
         <p className="form-error" role="alert">
           {state.error}
         </p>
       ) : null}
+      {issue ? null : (
+        <div className="field field-wide template-row" role="radiogroup" aria-label="Template">
+          <span>Start from</span>
+          <div className="template-chips">
+            {[null, ...issueTemplates].map((item) => (
+              <button key={item?.id ?? "blank"} type="button" role="radio" aria-checked={(template?.id ?? null) === (item?.id ?? null)} className="chip-button" onClick={() => setTemplate(item)}>
+                {item ? <TypeIcon type={item.type} /> : null}
+                {item?.name ?? "Blank"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <label className="field field-wide">
         <span>Summary</span>
-        <input name="summary" required maxLength={255} defaultValue={pick("summary", issue?.summary)} autoFocus />
+        <input name="summary" required maxLength={255} defaultValue={typed ? pick("summary", summary) : summary} onChange={(event) => setSummary(event.target.value)} autoFocus />
+        {similar.length ? (
+          <span className="similar" role="status">
+            Similar:{" "}
+            {similar.map((item, at) => (
+              <span key={item.id}>
+                {at ? ", " : ""}
+                <a href={`../issues/${item.label.split(" ")[0]}`} title={item.label}>
+                  {item.label.length > 48 ? `${item.label.slice(0, 47)}…` : item.label}
+                </a>
+              </span>
+            ))}
+          </span>
+        ) : null}
       </label>
       <div className="field">
         <span>Type</span>

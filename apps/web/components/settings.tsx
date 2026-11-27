@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { CustomField, CustomFieldType, StatusCategory } from "@hermione/domain";
+import type { CustomField, CustomFieldType, Recurring, StatusCategory } from "@hermione/domain";
+import { localDay } from "@hermione/core";
+import { deleteRecurring, saveRecurring } from "@/app/w/[workspace]/settings/recurring-actions";
 import {
   deleteCustomField,
   deleteLabel,
@@ -243,6 +245,66 @@ export function FieldSettings({ slug, fields }: { slug: string; fields: CustomFi
         <Select className="mini-select" label="Field type" value={draft.type} onChange={(value) => setDraft({ ...draft, type: value as CustomFieldType })} options={[{ value: "text", label: "Text" }, { value: "number", label: "Number" }, { value: "select", label: "Choice" }, { value: "date", label: "Date" }]} />
         {draft.type === "select" ? <input value={draft.options} placeholder="Choices, comma separated" aria-label="Choices" onChange={(event) => setDraft({ ...draft, options: event.target.value })} /> : null}
         <button type="submit" className="button button-sm" disabled={!draft.name.trim()}>Add field</button>
+      </form>
+    </Section>
+  );
+}
+
+const everyOptions = [
+  { value: "day", label: "Every day" },
+  { value: "weekday", label: "Every weekday" },
+  { value: "week", label: "Every week" },
+  { value: "2weeks", label: "Every two weeks" },
+  { value: "month", label: "Every month" },
+];
+
+/** Recurring issues (C6): made on their day when the project is opened. */
+export function RecurringSettings({ slug, rules, users }: { slug: string; rules: Recurring[]; users: { id: string; name: string }[] }) {
+  const { run } = useAction();
+  const blank = { summary: "", every: "week" as Recurring["every"], next: localDay(), assigneeId: "" };
+  const [draft, setDraft] = useState(blank);
+  const label = (every: string) => everyOptions.find((option) => option.value === every)?.label ?? every;
+  return (
+    <Section id="recurring" title="Recurring issues" description="Chores that come back: each is made on its day, the next time this project is opened, due that day.">
+      <ul className="settings-list">
+        {rules.map((rule) => (
+          <li key={rule.id}>
+            <Icon name="history" size={15} />
+            <strong>{rule.summary}</strong>
+            <span className="muted">
+              {label(rule.every)} · next {rule.next}
+              {rule.assigneeId ? ` · ${users.find((user) => user.id === rule.assigneeId)?.name ?? ""}` : ""}
+              {rule.paused ? " · paused" : ""}
+            </span>
+            <span className="row-tools">
+              <button type="button" className="text-button" onClick={() => run(() => saveRecurring(slug, { ...rule, paused: !rule.paused }), rule.paused ? "Resumed." : "Paused.")}>
+                {rule.paused ? "Resume" : "Pause"}
+              </button>
+              <button type="button" className="icon-button small" aria-label={`Delete ${rule.summary}`} onClick={() => run(() => deleteRecurring(slug, rule.id), "Recurring issue removed.")}>
+                <Icon name="plus" size={14} style={{ transform: "rotate(45deg)" }} />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="inline-add"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const ok = await run(
+            () => saveRecurring(slug, { summary: draft.summary, every: draft.every, next: draft.next, assigneeId: draft.assigneeId || null, type: "task", priority: "medium", labels: [] }),
+            "Recurring issue added.",
+          );
+          if (ok) setDraft(blank);
+        }}
+      >
+        <input value={draft.summary} placeholder="e.g. Update dependencies" aria-label="Recurring issue summary" onChange={(event) => setDraft({ ...draft, summary: event.target.value })} />
+        <Select className="mini-select" label="How often" value={draft.every} onChange={(value) => setDraft({ ...draft, every: value as Recurring["every"] })} options={everyOptions} />
+        <input type="date" value={draft.next} aria-label="First day" onChange={(event) => setDraft({ ...draft, next: event.target.value })} />
+        <Select className="mini-select" label="Assignee" value={draft.assigneeId} onChange={(value) => setDraft({ ...draft, assigneeId: value })} options={[{ value: "", label: "Unassigned" }, ...users.map((user) => ({ value: user.id, label: user.name }))]} />
+        <button type="submit" className="button button-sm" disabled={!draft.summary.trim()}>
+          Add
+        </button>
       </form>
     </Section>
   );

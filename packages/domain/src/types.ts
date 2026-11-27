@@ -44,6 +44,8 @@ export interface Project {
   name: string;
   description: string;
   type: ProjectType;
+  /** Issues captured quickly (⌘K, the menu bar) land in Triage first (C1). */
+  triage?: boolean;
 }
 
 export interface Status {
@@ -159,6 +161,20 @@ export interface SavedView {
   query: string;
 }
 
+/** An issue made again on a schedule (C6): "every Monday: update dependencies". */
+export interface Recurring {
+  id: string;
+  summary: string;
+  type: IssueType;
+  priority: Priority;
+  assigneeId: string | null;
+  labels: string[];
+  every: "day" | "weekday" | "week" | "2weeks" | "month";
+  /** The next day an issue is due to be made. */
+  next: string;
+  paused?: boolean;
+}
+
 export interface Issue {
   id: string;
   number: number;
@@ -191,6 +207,12 @@ export interface Issue {
   startOn?: string | null;
   customFields?: Record<string, string | number | null>;
   archived?: boolean;
+  /** Waiting in Triage to be accepted, snoozed or declined (C1). */
+  triage?: boolean;
+  /** Snoozed in Triage until this day. */
+  snoozedUntil?: string | null;
+  /** The recurring rule and day that made this issue, so a day is never made twice. */
+  recurring?: { id: string; on: string } | null;
 }
 
 export interface Space {
@@ -235,6 +257,7 @@ export interface Workspace {
   labels?: LabelMeta[];
   customFields?: CustomField[];
   savedViews?: SavedView[];
+  recurring?: Recurring[];
   /** When the inbox was last opened. */
   inboxReadAt?: string | null;
 }

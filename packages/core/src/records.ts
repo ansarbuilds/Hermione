@@ -5,6 +5,7 @@ import {
   type LabelMeta,
   type Membership,
   type Page,
+  type Recurring,
   type Release,
   type SavedView,
   type Sprint,
@@ -29,7 +30,7 @@ type ById<T> = Record<string, T>;
 
 export type WorkspaceRecord = Omit<
   Workspace,
-  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews"
+  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring"
 > & {
   workflow: Omit<Workflow, "statuses"> & { statuses: ById<Status> };
   users: ById<User>;
@@ -43,6 +44,7 @@ export type WorkspaceRecord = Omit<
   labels: ById<LabelMeta>;
   customFields: ById<CustomField>;
   savedViews: ById<SavedView>;
+  recurring?: ById<Recurring>;
 };
 
 const byKey = <T>(items: T[] | undefined, key: (item: T) => string): ById<T> => {
@@ -68,6 +70,7 @@ export function toRecord(workspace: Workspace): WorkspaceRecord {
     labels: byKey(rest.labels, (label) => label.name.toLowerCase()),
     customFields: byKey(rest.customFields, id),
     savedViews: byKey(rest.savedViews, id),
+    recurring: byKey(rest.recurring, id),
   };
 }
 
@@ -93,6 +96,7 @@ export function fromRecord(record: WorkspaceRecord): Workspace {
     labels: values(record.labels),
     customFields: values(record.customFields),
     savedViews: values(record.savedViews),
+    recurring: values(record.recurring),
   }));
 }
 

@@ -15,7 +15,7 @@ export function boardColumns(workspace: Workspace): BoardColumn[] {
   const statuses = [...workspace.workflow.statuses].sort((a, b) => a.position - b.position);
   const sprintId = workspace.sprint?.id;
   const issues = sprintId
-    ? workspace.issues.filter((issue) => issue.sprintId === sprintId && !issue.archived).sort((a, b) => compareRank(a.rank, b.rank))
+    ? workspace.issues.filter((issue) => issue.sprintId === sprintId && !issue.archived && !issue.triage).sort((a, b) => compareRank(a.rank, b.rank))
     : [];
 
   return statuses.map((status) => ({
@@ -32,7 +32,7 @@ export function backlogIssues(workspace: Workspace): Issue[] {
       .map((sprint) => sprint.id),
   );
   return workspace.issues
-    .filter((issue) => !issue.archived && (issue.sprintId === null || !open.has(issue.sprintId)))
+    .filter((issue) => !issue.archived && !issue.triage && (issue.sprintId === null || !open.has(issue.sprintId)))
     .sort((a, b) => compareRank(a.rank, b.rank));
 }
 

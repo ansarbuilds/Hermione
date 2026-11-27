@@ -28,6 +28,7 @@ const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m
 const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
 const ReleasesView = lazy(() => import("@/views/releases-view").then((m) => ({ default: m.ReleasesView })));
 const InboxView = lazy(() => import("@/views/inbox-view").then((m) => ({ default: m.InboxView })));
+const TriageView = lazy(() => import("@/views/triage-view").then((m) => ({ default: m.TriageView })));
 const HomeView = lazy(() => import("@/views/home-view").then((m) => ({ default: m.HomeView })));
 const PagesView = lazy(() => import("@/views/pages-view").then((m) => ({ default: m.PagesView })));
 const WikiPageView = lazy(() => import("@/views/wiki-page-view").then((m) => ({ default: m.WikiPageView })));
@@ -220,6 +221,7 @@ const sprintsRoute = simpleRoute("sprints", SprintsView);
 const roadmapRoute = simpleRoute("roadmap", RoadmapView);
 const releasesRoute = simpleRoute("releases", ReleasesView);
 const inboxRoute = simpleRoute("inbox", InboxView);
+const triageRoute = simpleRoute("triage", TriageView);
 
 const issueRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -302,7 +304,7 @@ const comparePagesRoute = createRoute({
   },
 });
 
-const settingsSections = ["you", "plan", "assistant", "project", "workflow", "people", "labels", "fields", "data", "sync", "privacy", "about"];
+const settingsSections = ["you", "plan", "assistant", "project", "workflow", "people", "labels", "fields", "recurring", "data", "sync", "privacy", "about"];
 
 const settingsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
@@ -361,6 +363,7 @@ const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, cap
     roadmapRoute,
     releasesRoute,
     inboxRoute,
+    triageRoute,
     pagesRoute,
     newPageRoute,
     wikiPageRoute,

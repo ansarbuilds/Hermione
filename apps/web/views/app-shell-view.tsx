@@ -2,7 +2,8 @@ import Link from "next/link";
 import { SyncStatusLine } from "@/components/sync";
 import { ViewTransition } from "react";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
-import { currentMember } from "@hermione/core";
+import { currentMember, localDay, triageQueue } from "@hermione/core";
+import { RecurringRunner } from "@/components/recurring-runner";
 import { sprintStats } from "@/lib/sprint";
 import { AppearanceControl } from "@/components/appearance";
 import { Avatar } from "@/components/avatar";
@@ -41,6 +42,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
   const paletteItems: PaletteItem[] = [
     { kind: "nav", id: "nav-home", label: "Home", href: base, icon: "sparkles" },
     { kind: "nav", id: "nav-inbox", label: "Inbox", href: `${base}/inbox`, icon: "message" },
+    { kind: "nav", id: "nav-triage", label: "Triage", href: `${base}/triage`, icon: "layers" },
     { kind: "nav", id: "nav-board", label: "Board", href: `${base}/board`, icon: "board" },
     { kind: "nav", id: "nav-backlog", label: "Backlog", href: `${base}/backlog`, icon: "backlog" },
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
@@ -54,6 +56,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
 
   return (
     <div className="shell">
+      <RecurringRunner slug={workspace.slug} due={(workspace.recurring ?? []).some((rule) => !rule.paused && rule.next <= localDay())} />
       <a className="skip" href="#content">
         Skip to content
       </a>
@@ -83,6 +86,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
         <WorkspaceNav
           slug={workspace.slug}
           unread={actor ? unreadCount(workspace, actor.user.id) : 0}
+          triage={workspace.project.triage || workspace.issues.some((issue) => issue.triage && !issue.archived) ? triageQueue(workspace).length : null}
           counts={{
             board: boardCount,
             backlog: backlogIssues(workspace).length,

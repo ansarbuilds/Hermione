@@ -538,7 +538,7 @@ export function Board({
                     value={draft}
                     rows={2}
                     maxLength={255}
-                    placeholder="What needs doing?"
+                    placeholder="What needs doing? e.g. Fix login tomorrow p1 @sam #web"
                     aria-label={`New issue in ${status.name}`}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {

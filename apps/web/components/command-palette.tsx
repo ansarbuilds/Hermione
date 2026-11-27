@@ -4,6 +4,7 @@ import type { IssueType } from "@hermione/domain";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paletteItems } from "@/app/palette-actions";
+import { quickCreateIssue } from "@/app/w/[workspace]/board/actions";
 import { updateIssueField } from "@/app/w/[workspace]/issues/work-actions";
 import { Icon, TypeIcon, type IconName } from "./icons";
 import { toast } from "./toaster";
@@ -14,7 +15,7 @@ export type PaletteItem =
   | { kind: "page"; id: string; label: string; href: string; text: string; icon?: string | null }
   | { kind: "action"; id: string; label: string; icon: IconName; run: ActionId; href?: string; hint?: string };
 
-type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant";
+type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant" | "quick";
 
 type Recent = { id: string; at: number };
 
@@ -146,11 +147,15 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
       const navs = items.filter((item) => item.kind === "nav");
       return [...recents, ...actions.slice(0, currentIssue ? 3 + statuses.length : 3), ...navs].map((item) => ({ item, score: 1, snippet: null }));
     }
-    return all
+    // Anything typed can become an issue, with quick-add shorthand (C2). "+" puts it first.
+    const text = q.replace(/^\+\s*/, "");
+    const quick: Scored[] = text.length > 2 ? [{ item: { kind: "action", id: "act-quick", label: `Create “${text}”`, icon: "plus", run: "quick", hint: "p1 @name #label friday" }, score: 1, snippet: null }] : [];
+    const found = all
       .map((item) => score(item, q))
       .filter((row) => row.score > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 14);
+      .slice(0, 13);
+    return q.startsWith("+") ? [...quick, ...found] : [...found, ...quick];
   }, [all, actions, items, query, recent, currentIssue, statuses.length]);
 
   const recentCount = query.trim() ? 0 : recent.filter((entry) => items.some((item) => (item.kind === "issue" || item.kind === "page") && item.href === entry.id)).length;
@@ -185,6 +190,14 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
       case "assistant":
         window.dispatchEvent(new Event("hermione:assistant"));
         break;
+      case "quick": {
+        const result = await quickCreateIssue(slug, null, query.trim().replace(/^\+\s*/, ""), true);
+        if (result.ok) {
+          toast({ message: `${result.value} created.`, tone: "success" });
+          router.push(`/w/${slug}/issues/${result.value}`);
+        } else toast({ message: result.error, tone: "error" });
+        break;
+      }
       case "status": {
         if (!currentIssue) break;
         const statusId = item.id.replace("act-status-", "");

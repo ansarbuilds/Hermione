@@ -72,3 +72,31 @@ export function suggestTriage(workspace: Workspace, issue: Pick<Issue, "id" | "s
 
   return { labels, assigneeId, priority, basis: scored.map(({ other }) => other.key) };
 }
+
+/**
+ * Issues whose summaries share the rarer words of `text` (C5): "Similar:
+ * HER-12" while a new issue is typed. Needs two shared words, or one rare one
+ * in a short summary.
+ */
+export function similarIssues<T extends { summary: string }>(text: string, items: T[], limit = 3): T[] {
+  const mine = new Set(words(text));
+  if (mine.size === 0) return [];
+  const bags = items.map((item) => ({ item, bag: new Set(words(item.summary)) }));
+  const seen = new Map<string, number>();
+  for (const { bag } of bags) for (const word of bag) seen.set(word, (seen.get(word) ?? 0) + 1);
+  return bags
+    .map(({ item, bag }) => {
+      let shared = 0;
+      let score = 0;
+      for (const word of mine) {
+        if (!bag.has(word)) continue;
+        shared += 1;
+        score += Math.log(1 + items.length / (seen.get(word) ?? 1));
+      }
+      return { item, shared, score: score / Math.sqrt(bag.size + mine.size) };
+    })
+    .filter(({ shared, score }) => shared >= 2 || (shared === 1 && mine.size <= 2 && score > 0.9))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ item }) => item);
+}

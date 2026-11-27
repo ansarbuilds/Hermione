@@ -47,6 +47,7 @@ export function normalizeWorkspace(workspace: Workspace): Workspace {
     labels: workspace.labels ?? [],
     customFields: workspace.customFields ?? [],
     savedViews: workspace.savedViews ?? [],
+    recurring: workspace.recurring ?? [],
     inboxReadAt: workspace.inboxReadAt ?? null,
   };
 }

@@ -2122,10 +2122,24 @@ html[data-text="larger"] body { zoom: 1.22; }
 .toggle-row input { margin-top: 3px; accent-color: var(--accent); }
 .triage { margin-top: 12px; padding: 10px; border-radius: 10px; background: var(--accent-soft); }
 .triage-head { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--accent-text); }
-.triage-head .muted { font-weight: 400; color: var(--ink-soft, var(--ink)); }
+.triage-head .muted { font-weight: 400; color: var(--ink-soft); }
 .triage-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
 .chip-button:hover { border-color: var(--accent); }
+.template-row .template-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.template-row .chip-button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.similar { display: block; margin-top: 6px; font-size: 12.5px; color: var(--ink-soft); }
+.similar a { color: var(--accent-text); }
+.triage-page { display: grid; gap: 14px; }
+.triage-keys kbd { padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; font: inherit; font-size: 11px; }
+.triage-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.triage-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.triage-list li[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.triage-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.triage-summary { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.triage-meta { grid-column: 1; font-size: 12px; }
+.triage-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
+@media (max-width: 640px) { .triage-list li { grid-template-columns: 1fr; } .triage-actions { grid-column: 1; grid-row: auto; flex-wrap: wrap; } }
 .ai-mark { display: inline-flex; vertical-align: -2px; margin-left: 4px; color: var(--accent-text); cursor: help; }
 .bubble-source { position: absolute; right: 8px; top: -8px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 10px; font-weight: 700; }
 .typing { display: inline-flex; gap: 4px; padding: 12px 14px; }

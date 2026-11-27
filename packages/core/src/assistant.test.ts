@@ -139,3 +139,92 @@ test("triage suggests what issues like it had", async () => {
   const nothing = suggestTriage(ws, { ...fresh, summary: "Write the quarterly letter" });
   assert.deepEqual(nothing, { labels: [], assigneeId: null, priority: null, basis: [] });
 });
+
+test("quick add reads the shorthand and leaves the rest as the summary", async () => {
+  const { parseQuickAdd } = await import("./quick-add");
+  const users = [
+    { id: "u1", name: "Sam Lee", handle: "sam", email: "" },
+    { id: "u2", name: "Priya Patel", handle: "ppatel", email: "" },
+  ];
+  const wednesday = new Date(2026, 10, 25);
+  assert.deepEqual(parseQuickAdd("Fix login tomorrow p1 @sam #web 3pts", { users }, "u9", wednesday), {
+    summary: "Fix login",
+    priority: "highest",
+    assigneeId: "u1",
+    labels: ["web"],
+    storyPoints: 3,
+    dueOn: "2026-11-26",
+  });
+  assert.deepEqual(parseQuickAdd("bug: checkout button does nothing !! @me due friday", { users }, "u9", wednesday), {
+    summary: "Checkout button does nothing",
+    type: "bug",
+    priority: "high",
+    assigneeId: "u9",
+    dueOn: "2026-11-27",
+  });
+  assert.equal(parseQuickAdd("Email ops@example.com about @priya's request", { users }, null, wednesday).summary, "Email ops@example.com about @priya's request");
+  assert.equal(parseQuickAdd("Ask @priya about #design tokens", { users }, null, wednesday).assigneeId, "u2", "first names work too");
+  assert.deepEqual(parseQuickAdd("Plain words only", { users }, null, wednesday), { summary: "Plain words only" });
+});
+
+test("similar issues are found by shared rare words", async () => {
+  const { similarIssues } = await import("./triage");
+  const items = [
+    { key: "A-1", summary: "Login fails on Safari" },
+    { key: "A-2", summary: "Board columns overflow" },
+    { key: "A-3", summary: "Safari login button misaligned" },
+    { key: "A-4", summary: "Write release notes" },
+  ];
+  assert.deepEqual(similarIssues("login broken in safari", items).map((item) => item.key).sort(), ["A-1", "A-3"]);
+  assert.deepEqual(similarIssues("update the roadmap", items), []);
+});
+
+test("captured issues wait in triage until accepted, snoozed or declined", async () => {
+  const { triageQueue } = await import("./issues");
+  const { library } = await setup();
+  const make = (summary: string) => library.commit("hermione", { type: "issue.create", fields: { summary }, triage: true, placement: "top" });
+  const off = await make("Captured while triage is off");
+  assert.equal((await library.readWorkspace("hermione"))!.issues.find((issue) => issue.id === off.id)!.triage, undefined, "without the setting, capture goes straight to the backlog");
+  await library.commit("hermione", { type: "project.triage", on: true });
+  const a = await make("First capture");
+  const b = await make("Second capture");
+  const c = await make("Third capture");
+  let ws = (await library.readWorkspace("hermione"))!;
+  assert.deepEqual(triageQueue(ws).map((issue) => issue.id), [a.id, b.id, c.id]);
+  const { backlogIssues } = await import("@hermione/domain");
+  assert.ok(!backlogIssues(ws).some((issue) => issue.id === a.id), "triage items stay off the backlog");
+  await library.commit("hermione", { type: "issue.triage", issueIds: [a.id], decision: "accept" });
+  await library.commit("hermione", { type: "issue.triage", issueIds: [b.id], decision: "snooze", until: "2099-01-01" });
+  await library.commit("hermione", { type: "issue.triage", issueIds: [c.id], decision: "decline" });
+  ws = (await library.readWorkspace("hermione"))!;
+  assert.deepEqual(triageQueue(ws), []);
+  assert.ok(backlogIssues(ws).some((issue) => issue.id === a.id), "accepted reaches the backlog");
+  assert.deepEqual(triageQueue(ws, "2099-01-01").map((issue) => issue.id), [b.id], "a snooze ends on its day");
+  assert.equal(ws.issues.find((issue) => issue.id === c.id)!.archived, true);
+});
+
+test("recurring issues are made once per due day and move on", async () => {
+  const { nextAfter } = await import("./recurring");
+  assert.equal(nextAfter({ every: "weekday" }, "2026-11-27"), "2026-11-30", "Friday to Monday");
+  assert.equal(nextAfter({ every: "month" }, "2026-01-31"), "2026-02-28");
+  assert.equal(nextAfter({ every: "2weeks" }, "2026-11-26"), "2026-12-10");
+  const { library } = await setup();
+  await library.commit("hermione", { type: "recurring.save", rule: { summary: "Update dependencies", type: "task", priority: "low", assigneeId: null, labels: ["chore"], every: "week", next: "2026-11-23" } });
+  assert.deepEqual(await library.commit("hermione", { type: "recurring.run", today: "2026-11-20" }), [], "not due yet");
+  const made = await library.commit("hermione", { type: "recurring.run", today: "2026-12-08" });
+  assert.equal(made.length, 1, "a long break makes one issue, not one per missed week");
+  let ws = (await library.readWorkspace("hermione"))!;
+  const issue = ws.issues.find((item) => item.key === made[0])!;
+  assert.equal(issue.summary, "Update dependencies");
+  assert.equal(issue.dueOn, "2026-12-07");
+  assert.deepEqual(issue.labels, ["chore"]);
+  assert.equal(ws.recurring![0]!.next, "2026-12-14");
+  assert.deepEqual(await library.commit("hermione", { type: "recurring.run", today: "2026-12-08" }), [], "running again the same day makes nothing");
+  // Another device ran the same day before syncing: its issue is there, so the day is skipped.
+  await library.commit("hermione", { type: "recurring.save", rule: { ...ws.recurring![0]!, next: "2026-12-07" } });
+  assert.deepEqual(await library.commit("hermione", { type: "recurring.run", today: "2026-12-08" }), []);
+  ws = (await library.readWorkspace("hermione"))!;
+  assert.equal(ws.recurring![0]!.next, "2026-12-14");
+  await library.commit("hermione", { type: "recurring.delete", id: ws.recurring![0]!.id });
+  assert.deepEqual((await library.readWorkspace("hermione"))!.recurring, []);
+});
