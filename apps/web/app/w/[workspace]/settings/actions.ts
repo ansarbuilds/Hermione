@@ -3,11 +3,10 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ImportRow } from "@hermione/core";
+import { importRowsFrom, importSourceLabel } from "@hermione/core";
 import { can, defaultSoftwareStatuses, type Action, type CustomFieldType, type StatusCategory, type Workspace } from "@hermione/domain";
 import { attempt } from "@/lib/attempt";
 import { commit } from "@/lib/commit";
-import { parseCsv } from "@/lib/csv";
 import { execute } from "@hermione/core/assistant";
 import { assistantIO } from "@/lib/assistant";
 import { clearUndo, createWorkspace, deleteWorkspace, readProfile, resetSample, stepHistory, undoHistory } from "@/lib/local-store";
@@ -85,20 +84,22 @@ export async function setCustomValue(slug: string, issueId: string, fieldId: str
 }
 
 /**
- * Import issues from CSV. The first row names the columns; recognised:
+ * Import issues (C37) from a Jira or Linear CSV export, a Trello board's JSON,
+ * GitHub issues as JSON, or a CSV whose first row names Hermione's columns:
  * summary (required), type, priority, status, assignee, points, labels,
  * description, due. Unknown columns are ignored.
  */
 export async function importIssues(slug: string, form: FormData) {
   return attempt(async () => {
     const file = form.get("file");
-    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CSV file.");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CSV or JSON file.");
     if (file.size > 5 * 1024 * 1024) throw new Error("Keep the file under 5 MB.");
-    const rows = parseCsv(await file.text());
-    const header = (rows.shift() ?? []).map((cell) => cell.trim().toLowerCase());
-    if (!header.includes("summary")) throw new Error("The first row needs a “summary” column.");
-    const records: ImportRow[] = rows.map((row) => Object.fromEntries(header.map((name, i) => [name, row[i] ?? ""])));
-    return (await commit(slug, { type: "issue.import", rows: records })).count;
+    const result = await getWorkspace(slug);
+    if (!result) throw new Error("Workspace not found.");
+    const { source, rows } = importRowsFrom(result.workspace, file.name, await file.text());
+    const label = importSourceLabel[source];
+    const count = (await commit(slug, { type: "issue.import", rows: rows.map((row) => ({ ...row, _from: label })) })).count;
+    return { count, source: label };
   });
 }
 

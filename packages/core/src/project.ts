@@ -228,7 +228,7 @@ export function importIssues(workspace: Workspace, rows: ImportRow[], ctx: Ctx):
       comments: [],
       createdAt: ctx.now,
       updatedAt: ctx.now,
-      activity: [event(ctx, "created", "from CSV")],
+      activity: [event(ctx, "created", `from ${get("_from") || "CSV"}`)],
       watcherIds: [ctx.actorId],
     };
     workspace.issues.push(issue);

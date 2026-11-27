@@ -543,6 +543,17 @@ test("everything exports as a zip of Markdown files", async ({ page }) => {
   expect(text).toContain("/README.md");
 });
 
+test("a Trello board export imports as issues", async ({ page }) => {
+  await page.goto(`${W}/settings?section=data`);
+  await settle(page);
+  const board = { lists: [{ id: "l", name: "Doing" }], labels: [], members: [], cards: [{ name: "Imported from the Trello board", idList: "l", desc: "Card text" }] };
+  await page.locator("#csv-import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
+  await expect(page.getByText("Imported 1 issues from Trello.")).toBeVisible();
+  await page.goto(`${W}/issues?q=${encodeURIComponent('"Imported from the Trello board"')}`);
+  await settle(page);
+  await expect(page.getByRole("link", { name: "Imported from the Trello board" })).toBeVisible();
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

@@ -515,12 +515,12 @@ export function DataSettings({
         </div>
         <div className="data-card">
           <Icon name="arrow-right" size={18} style={{ transform: "rotate(-90deg)" }} />
-          <strong>Import issues from CSV</strong>
-          <span className="muted">First row names the columns: summary, type, priority, status, assignee, points, labels, description, due.</span>
+          <strong>Import issues</strong>
+          <span className="muted">From a Jira or Linear CSV export, a Trello board (JSON), GitHub issues (JSON), or a CSV whose first row names the columns: summary, type, priority, status, assignee, points, labels, description, due.</span>
           <input
             ref={file}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,text/csv,.json,application/json"
             className="sr-only"
             id="csv-import"
             onChange={async (event) => {
@@ -529,11 +529,11 @@ export function DataSettings({
               const form = new FormData();
               form.append("file", chosen);
               const result = await run(() => importIssues(slug, form));
-              if (result && result.ok) window.dispatchEvent(new CustomEvent("hermione:toast", { detail: { message: `Imported ${result.value} issues.`, tone: "success" } }));
+              if (result && result.ok) window.dispatchEvent(new CustomEvent("hermione:toast", { detail: { message: `Imported ${result.value.count} issues from ${result.value.source}.`, tone: "success" } }));
               if (file.current) file.current.value = "";
             }}
           />
-          <label htmlFor="csv-import" className="button button-sm button-ghost">{pending ? "Importing…" : "Choose a CSV file"}</label>
+          <label htmlFor="csv-import" className="button button-sm button-ghost">{pending ? "Importing…" : "Choose a file"}</label>
         </div>
         <div className="data-card">
           <Icon name="history" size={18} />
