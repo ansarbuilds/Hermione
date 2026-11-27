@@ -267,8 +267,15 @@ keys come with E11, E10 and E5. After a revoke the relay still serves the
 revoked device's earlier envelopes, so devices must keep accepting a revoked
 device's envelopes sealed before its revoke (E6).
 
-**Nearby devices (E7, Iroh 1.0):** paired devices also exchange the same
-envelopes directly over Wi-Fi, with the device keys as Iroh addresses. It's a
+**Nearby devices (E7):** paired devices also exchange the same envelopes
+directly over Wi-Fi. Built with plain TCP and a UDP broadcast beacon rather
+than Iroh, so no new libraries: the beacon carries a tag derived from the vault
+key (only the vault's devices recognise it), each side signs the other's fresh
+nonce with its device key and must be on the trusted list, then each sends the
+envelopes the other lacks from an envelope log, so changes hop through a third
+device. The connection isn't encrypted because what crosses it already is:
+someone on the network sees device and document ids and sizes, never content.
+Iroh (encrypted transport, hole punching) stays an option later. It's a
 second way to deliver envelopes, not a second format, and it works without
 internet. iCloud (CloudKit) could be a third, Apple-only route later; live
 iCloud Drive syncing of `workspace.json` stays ruled out (it overwrites whole
@@ -297,7 +304,7 @@ and the integrity of changes (nobody can make a change look like yours).
 | Who | Can | Can't | Notes |
 | --- | --- | --- | --- |
 | The relay operator, us included, or someone who breaks into it | see vault, document and device ids, sizes (rounded), times, IP addresses; delay, drop or withhold envelopes; delete the vault | read anything; forge, alter or replay a change undetected; move a change between documents | withholding shows as a gap or as "last heard from MacBook 2 days ago"; local copies and backups survive a deleted vault |
-| Someone on the network (café Wi-Fi) | see that a device talks to the relay | read or change traffic | TLS to the relay; envelopes are sealed anyway; Iroh traffic is encrypted between device keys |
+| Someone on the network (café Wi-Fi) | see that a device talks to the relay | read or change traffic | TLS to the relay; envelopes are sealed anyway; nearby sync sends only sealed envelopes, after both devices prove their keys |
 | A thief with a locked device | little, if the disk is encrypted (FileVault, iOS data protection) | get keys out of the keychain without the device password | revoke the device from another one |
 | A thief with an unlocked device, or malware running as you | everything the app can see | anything after the device is revoked | out of reach of any app; the honest answer is revoke and rotate |
 | A revoked device | keep what it already synced | read or write anything after the new key epoch | |
@@ -337,7 +344,7 @@ reverse once it is revoked. Lost phrase plus lost devices is lost data.
 | E4 | the relay and its Docker image |
 | E5 | keys in the keychain, the recovery phrase, QR pairing |
 | E6 | the device list, revoking, key epochs |
-| E7 | Iroh between nearby devices |
+| E7 | Nearby devices over TCP and a UDP beacon (`nearby.rs`) |
 | E8 | the status icon (synced, syncing, n waiting, error, last heard from) |
 | E9 | side-by-side view when two people rewrote the same paragraph |
 | E10 | sealed attachments, fetched when opened |

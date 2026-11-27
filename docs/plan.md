@@ -35,7 +35,7 @@ These shape everything below. Change them deliberately, not by drift.
    no server. The React components and CSS move over unchanged. Only the page
    "wiring" (where data comes from) changes.
 3. **Sync uses Automerge with an encrypted relay** that can't read your data,
-   plus direct Wi-Fi sync between nearby devices (Iroh). Loro is the backup
+   plus direct Wi-Fi sync between nearby devices. Loro is the backup
    choice.
 4. **One Pro plan** at CA$10/month or CA$100/year. It can be split into AI and
    AI + Web tiers later.
@@ -229,7 +229,7 @@ paying for.
 | E4 ✅ | Relay server (small Rust service), plus a Docker image for self-hosting: `crates/hermione-relay` (axum and SQLite) with sign-in by signed challenge, envelope upload and download checked for signature, signer and numbering, a changes feed, the device list with revoke, a watch socket and per-vault quotas; [`docs/relay.md`](relay.md) for running your own. Snapshots and attachments come with E11 and E10; the Pro check on the hosted relay waits on where it runs | Pro service; self-hostable for trust | L |
 | E5 ✅ | Pair a device by QR code; 12-word recovery phrase; keys in the Keychain. `keys.rs` (the BIP-39 phrase, key boxes sealed for a device's signed box key or for the phrase) and `pairing.rs` (the invite link and QR code, the sealed hello and signed welcome, the six-digit code) in `crates/hermione-sync`; the relay's pairing mailbox, key boxes and recovery copy; `apps/desktop/src-tauri/src/keychain.rs`. The screens come with E13, when sync is switched on | Easy and private | M |
 | E6 ✅ | Devices list with revoke. The trusted device list (names, signed box keys, revokes) lives in the vault document (`devices.rs`); removing a device prepares a new key epoch sealed for every device that stays and for the phrase (`exchange::Rotation`), applied once the relay accepts the revoke, which takes one per epoch. A removed device's earlier changes still open; nothing under a later key does. The screen comes with E13 | Lost laptop | S |
-| E7 | Wi-Fi sync between nearby devices (Iroh) | Works without internet | M |
+| E7 ✅ | Wi-Fi sync between nearby devices, with no relay or internet: `nearby.rs` in `crates/hermione-sync` (plain TCP and a UDP beacon, no new libraries in place of Iroh). Devices of a vault recognise each other's beacons by a tag from the vault key, prove who they are by signing each other's nonce, are checked against the trusted list, then swap the sealed envelopes each lacks, a third device's too, from an envelope log. The engine runs it next to the relay (E13) | Works without internet | M |
 | E8 | Sync status icon: synced, syncing, offline (n waiting), error | Calm, honest status | S |
 | E9 | Side-by-side conflict view for pages | Never silently lose writing | M |
 | E10 | Encrypted attachment sync, downloaded on demand | Phones have little space | M |

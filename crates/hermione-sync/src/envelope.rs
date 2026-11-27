@@ -416,6 +416,12 @@ fn check_signature(parts: &Parts<'_>, allowed: bool) -> Result<(), EnvelopeError
         .map_err(|_| EnvelopeError::BadSignature)
 }
 
+/// Read an envelope's header, checking nothing. For sorting and storing
+/// envelopes (nearby sync keeps a log of them); [`open`] does the checking.
+pub fn header(bytes: &[u8]) -> Result<Header, EnvelopeError> {
+    Ok(parse(bytes)?.header)
+}
+
 /// What the relay does: read the header and check the signature, with no key.
 pub fn verify(bytes: &[u8], vault: &VaultId, devices: &Devices) -> Result<Header, EnvelopeError> {
     let parts = parse(bytes)?;

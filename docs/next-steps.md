@@ -121,7 +121,7 @@ pick up the envelopes and apply them.
   12-word **recovery phrase** to write down. If you lose every device *and* the
   phrase, nobody (including us) can recover the data. That's the price of real
   privacy, and the app must say so plainly.
-- **Nearby devices sync directly** over your Wi-Fi when they can (using Iroh),
+- **Nearby devices sync directly** over your Wi-Fi when they can,
   even without internet.
 
 **Conflicts, explained:** if you rename an issue on your Mac and change its
