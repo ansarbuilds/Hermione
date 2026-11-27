@@ -1,6 +1,7 @@
 import {
   normalizeWorkspace,
   type CustomField,
+  type Goal,
   type Issue,
   type LabelMeta,
   type Membership,
@@ -31,7 +32,7 @@ type ById<T> = Record<string, T>;
 
 export type WorkspaceRecord = Omit<
   Workspace,
-  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring" | "trash"
+  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring" | "trash" | "goals"
 > & {
   workflow: Omit<Workflow, "statuses"> & { statuses: ById<Status> };
   users: ById<User>;
@@ -47,6 +48,7 @@ export type WorkspaceRecord = Omit<
   savedViews: ById<SavedView>;
   recurring?: ById<Recurring>;
   trash?: ById<TrashItem>;
+  goals?: ById<Goal>;
 };
 
 const byKey = <T>(items: T[] | undefined, key: (item: T) => string): ById<T> => {
@@ -74,6 +76,7 @@ export function toRecord(workspace: Workspace): WorkspaceRecord {
     savedViews: byKey(rest.savedViews, id),
     recurring: byKey(rest.recurring, id),
     trash: byKey(rest.trash, id),
+    goals: byKey(rest.goals, id),
   };
 }
 
@@ -101,6 +104,7 @@ export function fromRecord(record: WorkspaceRecord): Workspace {
     savedViews: values(record.savedViews),
     recurring: values(record.recurring),
     trash: values(record.trash),
+    goals: values(record.goals),
   }));
 }
 

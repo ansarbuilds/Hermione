@@ -81,6 +81,12 @@ export function describeChange(change: Change, workspace: Workspace): string {
       return `Restored ${change.ids.length === 1 ? "an item" : `${change.ids.length} items`} from the Trash`;
     case "trash.purge":
       return "Emptied part of the Trash";
+    case "goal.save":
+      return change.id ? `Edited the goal “${change.title}”` : `Added the goal “${change.title}”`;
+    case "goal.delete":
+      return "Removed a goal";
+    case "goal.link":
+      return change.goalId ? `Linked ${keys(change.issueIds)} to a goal` : `Unlinked ${keys(change.issueIds)} from its goal`;
     case "issue.import":
       return `Imported ${change.rows.length} issues`;
     default:

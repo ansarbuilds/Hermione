@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -236,6 +236,19 @@ test("All projects shows each project with its numbers and opens it", async ({ p
   await expect(card.locator(".portfolio-stats")).toContainText("Open");
   await card.locator(".portfolio-title").click();
   await expect(page).toHaveURL(/\/w\/[^/]+$/);
+});
+
+test("a goal links an epic and shows its progress", async ({ page }) => {
+  await page.goto(`${W}/goals`);
+  await settle(page);
+  await page.getByLabel("New goal").fill("Launch the public beta");
+  await page.getByRole("button", { name: "Add goal" }).click();
+  const card = page.locator(".goal-card", { hasText: "Launch the public beta" });
+  await expect(card).toContainText("No epics linked yet.");
+  await card.getByRole("button", { name: /Link an epic to Launch the public beta/ }).click();
+  await page.getByRole("option", { name: /HER-1 / }).click();
+  await expect(card.locator(".goal-epics")).toContainText("HER-1");
+  await expect(card.locator(".goal-percent")).toHaveText(/\d+%/);
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {

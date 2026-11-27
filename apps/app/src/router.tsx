@@ -30,6 +30,7 @@ const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m
 const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
 const ReleasesView = lazy(() => import("@/views/releases-view").then((m) => ({ default: m.ReleasesView })));
 const InboxView = lazy(() => import("@/views/inbox-view").then((m) => ({ default: m.InboxView })));
+const GoalsView = lazy(() => import("@/views/goals-view").then((m) => ({ default: m.GoalsView })));
 const PortfolioView = lazy(() => import("@/views/portfolio-view").then((m) => ({ default: m.PortfolioView })));
 const MyDayView = lazy(() => import("@/views/my-day-view").then((m) => ({ default: m.MyDayView })));
 const WorkloadView = lazy(() => import("@/views/workload-view").then((m) => ({ default: m.WorkloadView })));
@@ -268,6 +269,7 @@ const roadmapRoute = simpleRoute("roadmap", RoadmapView);
 const calendarRoute = simpleRoute("calendar", CalendarView);
 const workloadRoute = simpleRoute("workload", WorkloadView);
 const myDayRoute = simpleRoute("my-day", MyDayView);
+const goalsRoute = simpleRoute("goals", GoalsView);
 const portfolioRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: "portfolio",
@@ -423,6 +425,7 @@ const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, cap
     workloadRoute,
     myDayRoute,
     portfolioRoute,
+    goalsRoute,
     releasesRoute,
     inboxRoute,
     triageRoute,

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SyncStatusLine } from "@/components/sync";
 import { ViewTransition } from "react";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
-import { currentMember, daysLeft, localDay, overloaded, triageQueue, workload } from "@hermione/core";
+import { currentMember, daysLeft, localDay, overloaded, quarterOf, triageQueue, workload } from "@hermione/core";
 import { RecurringRunner } from "@/components/recurring-runner";
 import { sprintStats } from "@/lib/sprint";
 import { AppearanceControl } from "@/components/appearance";
@@ -50,6 +50,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
+    { kind: "nav", id: "nav-goals", label: "Goals", href: `${base}/goals`, icon: "target" },
     { kind: "nav", id: "nav-portfolio", label: "All projects", href: `${base}/portfolio`, icon: "layers" },
     { kind: "nav", id: "nav-my-day", label: "My day", href: `${base}/my-day`, icon: "sun" },
     { kind: "nav", id: "nav-workload", label: "Workload", href: `${base}/workload`, icon: "users" },
@@ -104,6 +105,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
               const load = workload(workspace);
               return load.rows.filter((row) => row.userId && load.sprints.some((sprint) => overloaded(row.cells[sprint.id], row.usual))).length;
             })(),
+            goals: (workspace.goals ?? []).filter((goal) => goal.quarter === quarterOf(localDay())).length,
             calendar: workspace.issues.filter((issue) => issue.dueOn && !issue.archived && issue.dueOn.slice(0, 7) === localDay().slice(0, 7)).length,
             releases: (workspace.releases ?? []).filter((release) => !release.released).length,
             pages: workspace.pages.length,

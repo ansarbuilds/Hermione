@@ -221,6 +221,8 @@ export interface Issue {
   triage?: boolean;
   /** Snoozed in Triage until this day. */
   snoozedUntil?: string | null;
+  /** The goal this epic counts towards (C28). */
+  goalId?: string | null;
   /** People who voted for this issue (C23). */
   votes?: string[];
   /** The recurring rule and day that made this issue, so a day is never made twice. */
@@ -249,6 +251,15 @@ export interface Page {
   icon?: string | null;
   /** A CSS gradient or colour name for the cover band. */
   cover?: string | null;
+}
+
+/** A goal for a quarter that epics count towards (C28). */
+export interface Goal {
+  id: string;
+  title: string;
+  /** "2026-Q4". */
+  quarter: string;
+  description?: string;
 }
 
 /** Something deleted, kept 30 days so it can be restored (C24). */
@@ -283,6 +294,7 @@ export interface Workspace {
   savedViews?: SavedView[];
   recurring?: Recurring[];
   trash?: TrashItem[];
+  goals?: Goal[];
   /** When the inbox was last opened. */
   inboxReadAt?: string | null;
 }

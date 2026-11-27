@@ -267,3 +267,22 @@ test("a project summary counts open, overdue and mine, and the sprint's points",
   assert.ok(row.mine <= row.open);
   if (w.sprint) assert.equal(row.sprint!.name, w.sprint.name);
 });
+
+test("goals: epics link to a goal and its progress counts the issues under them", async () => {
+  let w = ws();
+  const saved = apply(w, { type: "goal.save", title: "Ship the beta", quarter: "2026-Q4" }, ctx());
+  w = saved.workspace;
+  const goalId = saved.result.id;
+  const epic = w.issues.find((issue) => issue.type === "epic")!;
+  const story = w.issues.find((issue) => issue.type !== "epic")!;
+  assert.throws(() => apply(w, { type: "goal.link", issueIds: [story.id], goalId }, ctx()), CoreError);
+  assert.throws(() => apply(w, { type: "goal.save", title: "x", quarter: "Q4" }, ctx()), CoreError);
+  w = apply(w, { type: "goal.link", issueIds: [epic.id], goalId }, ctx()).workspace;
+  const { goalProgress } = await import("./goals");
+  const progress = goalProgress(w, goalId);
+  assert.equal(progress.epics.length, 1);
+  assert.ok(progress.total > 0);
+  assert.ok(progress.percent >= 0 && progress.percent <= 100);
+  w = apply(w, { type: "goal.delete", goalId }, ctx()).workspace;
+  assert.equal(w.issues.find((issue) => issue.id === epic.id)!.goalId, undefined);
+});

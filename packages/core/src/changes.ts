@@ -10,6 +10,7 @@ import * as sprints from "./sprints";
 import type { ReleaseInput, SprintInput } from "./sprints";
 import * as recurring from "./recurring";
 import * as trash from "./trash";
+import * as goals from "./goals";
 import type { RecurringInput } from "./recurring";
 
 /**
@@ -69,6 +70,9 @@ export type Change =
   | { type: "project.update"; name: string; description: string }
   | { type: "project.look"; icon?: string | null; color?: string | null }
   | { type: "project.archive"; archived: boolean }
+  | { type: "goal.save"; id?: string; title: string; quarter: string; description?: string }
+  | { type: "goal.delete"; goalId: string }
+  | { type: "goal.link"; issueIds: string[]; goalId: string | null }
   | { type: "status.save"; id?: string; name: string; category: StatusCategory }
   | { type: "status.move"; statusId: string; direction: -1 | 1 }
   | { type: "status.delete"; statusId: string; targetId: string }
@@ -155,6 +159,7 @@ export type Result = {
   "recurring.run": string[];
   "issue.delete": { attachmentIds: string[] };
   "trash.purge": { attachmentIds: string[] };
+  "goal.save": { id: string };
   "comment.add": { id: string };
   "sprint.create": { id: string };
   "release.save": { id: string };
@@ -210,6 +215,9 @@ export function permissionFor(change: Change): Action {
     case "project.update":
     case "project.look":
     case "project.archive":
+    case "goal.save":
+    case "goal.delete":
+    case "goal.link":
     case "project.triage":
     case "status.save":
     case "status.move":
@@ -251,6 +259,7 @@ function targetsOf(change: Change, result: unknown): string[] {
   if ("statusId" in change) return [change.statusId];
   if ("userId" in change) return [change.userId];
   if ("fieldId" in change) return [change.fieldId];
+  if ("goalId" in change && change.goalId) return [change.goalId];
   if (result && typeof result === "object" && "id" in result) return [(result as { id: string }).id];
   return [];
 }
@@ -413,6 +422,15 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "project.look":
       project.setProjectLook(draft, c);
+      break;
+    case "goal.save":
+      result = { id: goals.saveGoal(draft, c, ctx) };
+      break;
+    case "goal.delete":
+      goals.deleteGoal(draft, c.goalId);
+      break;
+    case "goal.link":
+      goals.linkGoal(draft, c.issueIds, c.goalId);
       break;
     case "project.archive":
       project.setProjectArchived(draft, c.archived);
