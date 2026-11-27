@@ -53,14 +53,23 @@ jobs:
             apps/app/playwright-report
             apps/web/playwright-report
 
-  rust:
-    runs-on: macos-latest
+  # The store, sync and relay crates are plain Rust, so they run on Linux,
+  # whose minutes cost a fraction of macOS ones.
+  crates:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --manifest-path crates/hermione-store/Cargo.toml
       - run: cargo test --manifest-path crates/hermione-sync/Cargo.toml
       - run: cargo test --manifest-path crates/hermione-relay/Cargo.toml
+
+  # Only the desktop crate needs a Mac (Tauri and the Keychain).
+  rust:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
       - name: TypeScript bindings match the Rust commands
         run: |
           # The llama.cpp runtime and the built app are added only for releases; stand-ins let the crate build.
