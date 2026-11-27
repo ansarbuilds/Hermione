@@ -5,6 +5,7 @@
 # Also prints its SHA-256 for HERMIONE_MODEL_SHA256.
 set -euo pipefail
 export PIP_BREAK_SYSTEM_PACKAGES=1
+export PATH="/usr/local/cuda/bin:$PATH"
 SETUP_ONLY=0
 if [ "${1:-}" = "--setup-only" ]; then
   SETUP_ONLY=1
@@ -16,7 +17,11 @@ QUANT=${QUANT:-Q4_K_M}
 
 if [ ! -d llama.cpp ]; then
   git clone --depth 1 https://github.com/ggml-org/llama.cpp
-  pip install -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
+  if python3 -c "import torch" 2>/dev/null; then
+    pip install -q gguf sentencepiece protobuf
+  else
+    pip install -q -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
+  fi
 fi
 
 # Use Homebrew's llama.cpp on a Mac if it's there; otherwise build the tools
@@ -24,7 +29,10 @@ fi
 QUANTIZE=$(command -v llama-quantize || true)
 if [ -z "$QUANTIZE" ]; then
   if [ ! -x llama.cpp/build/bin/llama-quantize ] || [ ! -x llama.cpp/build/bin/llama-server ]; then
-    GPU_FLAG=""; command -v nvcc >/dev/null && GPU_FLAG="-DGGML_CUDA=ON"
+    GPU_FLAG=""
+    if command -v nvcc >/dev/null; then
+      GPU_FLAG="-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native"
+    fi
     cmake -S llama.cpp -B llama.cpp/build $GPU_FLAG >/dev/null
     cmake --build llama.cpp/build --target llama-quantize llama-server -j >/dev/null
   fi
