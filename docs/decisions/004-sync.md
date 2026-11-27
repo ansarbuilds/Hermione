@@ -320,6 +320,7 @@ reverse once it is revoked. Lost phrase plus lost devices is lost data.
 - **Convergence tests (E12):** three simulated devices make random edits,
   receive each other's envelopes in random order, duplicated and delayed, and
   must end with the same projection, with the repair rules holding.
+  Built in `crates/hermione-sync/tests/convergence.rs`; 300 seeds pass.
 - **Crypto:** fixed test vectors for sealing, signing and the phrase; tests
   that a changed byte, a moved envelope or a wrong epoch is refused; fuzzing
   of the envelope parser.
