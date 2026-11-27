@@ -1,14 +1,16 @@
-import { createRootRoute, createRoute, createRouter, Outlet, redirect, useLoaderData, useSearch } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet, redirect, useLoaderData, useRouter, useSearch } from "@tanstack/react-router";
 import { AppShellView } from "@/views/app-shell-view";
 import { NavigationSignal } from "./shims/navigation";
 import Link from "./shims/link";
-import { lazy, Suspense, useSyncExternalStore, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useSyncExternalStore, type ComponentType } from "react";
 import { cachedWorkspace, lastOpenedWorkspace, listBackups, listWorkspaces, loadWorkspace, readAssistantConfig, readPageVersions, readProfile, readRevision, rememberOpened, subscribeData } from "./data";
 import { modelsView } from "./models";
 import { planStatus } from "./shims/plan-actions";
 import type { SettingsData } from "@/views/settings-view";
 import { DesktopFrame } from "@/components/desktop-frame";
 import { CaptureForm } from "@/components/capture-form";
+import { TodayPanel } from "@/components/today-panel";
+import { currentMember, localDay, todayFor } from "@hermione/core";
 import { useDueReminders } from "./reminders";
 import { inTauri, tauriCommands } from "@hermione/core/tauri";
 
@@ -114,6 +116,46 @@ const captureRoute = createRoute({
     return (
       <main className="capture">
         <CaptureForm workspaces={workspaces} initial={initial} />
+      </main>
+    );
+  },
+});
+
+// The menu bar window (C3), opened from the Mac's menu bar icon.
+const todayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/today",
+  loader: async () => {
+    const slug = (await lastOpenedWorkspace()) ?? (await listWorkspaces())[0]?.slug;
+    const workspace = slug ? await loadWorkspace(slug) : null;
+    if (!workspace) return null;
+    const day = localDay();
+    const items = todayFor(workspace, currentMember(workspace)?.user.id ?? null, day).map(({ issue, why }) => ({
+      key: issue.key,
+      summary: issue.summary,
+      type: issue.type,
+      priority: issue.priority,
+      tone: why,
+      note: why === "late" ? `due ${issue.dueOn}` : why === "today" ? "today" : why === "doing" ? "in progress" : issue.dueOn ? `due ${issue.dueOn}` : "",
+    }));
+    return { slug: workspace.slug, project: workspace.project.name, items };
+  },
+  component: function Today() {
+    const data = todayRoute.useLoaderData();
+    const router = useRouter();
+    useEffect(() => {
+      const refresh = () => void router.invalidate();
+      window.addEventListener("hermione:today", refresh);
+      window.addEventListener("focus", refresh);
+      return () => {
+        window.removeEventListener("hermione:today", refresh);
+        window.removeEventListener("focus", refresh);
+      };
+    }, [router]);
+    if (!data) return <main className="today-page"><p className="muted">Create a project first.</p></main>;
+    return (
+      <main className="today-page">
+        <TodayPanel {...data} onAdded={() => void router.invalidate()} />
       </main>
     );
   },
@@ -350,7 +392,8 @@ const notYetRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, captureDoneRoute, welcomeRoute, newProjectRoute, workspaceRoute.addChildren([
+const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, captureDoneRoute,
+    todayRoute, welcomeRoute, newProjectRoute, workspaceRoute.addChildren([
     homeRoute,
     boardRoute,
     issuesRoute,

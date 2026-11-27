@@ -228,3 +228,15 @@ test("recurring issues are made once per due day and move on", async () => {
   await library.commit("hermione", { type: "recurring.delete", id: ws.recurring![0]!.id });
   assert.deepEqual((await library.readWorkspace("hermione"))!.recurring, []);
 });
+
+test("today lists your late, due and in-progress work first", async () => {
+  const { todayFor } = await import("./today");
+  const { workspace } = await setup();
+  const me = workspace.users[0]!.id;
+  const todo = workspace.workflow.statuses.find((status) => status.category === "todo")!.id;
+  const doing = workspace.workflow.statuses.find((status) => status.category === "in_progress")!.id;
+  const base = workspace.issues[0]!;
+  const issue = (n: number, extra: object) => ({ ...base, id: `d${n}`, key: `D-${n}`, assigneeId: me, statusId: todo, dueOn: null, archived: false, triage: false, ...extra });
+  const ws = { ...workspace, issues: [issue(1, {}), issue(2, { statusId: doing }), issue(3, { dueOn: "2026-11-27" }), issue(4, { dueOn: "2026-11-01" }), issue(5, { assigneeId: null })] };
+  assert.deepEqual(todayFor(ws, me, "2026-11-27").map(({ issue, why }) => `${issue.key}:${why}`), ["D-4:late", "D-3:today", "D-2:doing", "D-1:"]);
+});

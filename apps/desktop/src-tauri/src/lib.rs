@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::menu::{AboutMetadata, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, RunEvent, Url, WebviewUrl,
     WebviewWindowBuilder, WindowEvent,
@@ -70,6 +71,7 @@ pub fn run() {
             build_main_window(&handle)?;
             sync_commands::start(&handle);
             build_menu(&handle)?;
+            build_tray(&handle)?;
             let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
             let _ = app.global_shortcut().register(quick);
             Ok(())
@@ -363,6 +365,110 @@ fn restart(app: &AppHandle) {
         models.stop();
     }
     app.restart();
+}
+
+// ------------------------------------------------------------------ menu bar
+
+/// The menu bar item (C3): a click opens "Today", a small window with your
+/// work and a quick-add box; right-click has the usual few commands.
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = MenuBuilder::new(app)
+        .item(&MenuItemBuilder::with_id("tray-open", "Open Hermione").build(app)?)
+        .item(&MenuItemBuilder::with_id("capture", "Quick capture…").build(app)?)
+        .separator()
+        .item(&MenuItemBuilder::with_id("tray-quit", "Quit Hermione").build(app)?)
+        .build()?;
+    let mut tray = TrayIconBuilder::with_id("hermione")
+        .tooltip("Hermione")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "tray-open" => show_main(app),
+            "tray-quit" => {
+                save_state(app);
+                app.exit(0);
+            }
+            other => on_menu(app, other),
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
+                let position = rect.position.to_physical::<f64>(1.0);
+                let size = rect.size.to_physical::<f64>(1.0);
+                toggle_today(tray.app_handle(), position.x + size.width / 2.0, position.y + size.height);
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.unminimize();
+        let _ = main.show();
+        let _ = main.set_focus();
+    } else {
+        let _ = build_main_window(app);
+    }
+}
+
+const TODAY_WIDTH: f64 = 380.0;
+
+/// Show or hide the Today window under the menu bar icon (`x`, `y` in physical pixels).
+fn toggle_today(app: &AppHandle, x: f64, y: f64) {
+    if let Some(window) = app.get_webview_window("today") {
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.hide();
+            return;
+        }
+        place_today(&window, x, y);
+        let _ = window.eval("window.dispatchEvent(new Event('hermione:today'))");
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let handle = app.clone();
+    let built = WebviewWindowBuilder::new(app, "today", page("today"))
+        .title("Today")
+        .inner_size(TODAY_WIDTH, 460.0)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .user_agent(USER_AGENT)
+        .on_navigation(move |url| {
+            // An issue picked in Today opens in the main window: /today/open/issues/HER-3.
+            if let Some(rest) = url.path().strip_prefix("/today/open/") {
+                show_main(&handle);
+                run_in_page(&handle, &format!("go:{rest}"));
+                if let Some(today) = handle.get_webview_window("today") {
+                    let _ = today.hide();
+                }
+                return false;
+            }
+            allow_navigation(url)
+        })
+        .build();
+    if let Ok(window) = built {
+        place_today(&window, x, y);
+        let _ = window.show();
+        let _ = window.set_focus();
+        let hide = window.clone();
+        window.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Focused(false)) {
+                let _ = hide.hide();
+            }
+        });
+    }
+}
+
+fn place_today(window: &tauri::WebviewWindow, x: f64, y: f64) {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let left = x - TODAY_WIDTH * scale / 2.0;
+    let _ = window.set_position(PhysicalPosition::new(left.max(0.0) as i32, (y + 6.0 * scale) as i32));
 }
 
 fn run_in_page(app: &AppHandle, command: &str) {
