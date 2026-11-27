@@ -95,6 +95,26 @@ test("⌘K filters by kind, and a command run from it shows under Recent", async
   await expect(options.first()).toContainText("Calendar");
 });
 
+test("⌘K reaches settings by what they do, and changes appearance", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  const input = page.getByLabel("Search issues, pages and commands");
+  await input.fill("compact");
+  await expect(page.getByRole("option").first()).toContainText("Density: Compact");
+  await input.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+  await page.keyboard.press("ControlOrMeta+k");
+  await input.fill("billing");
+  await expect(page.getByRole("option").first()).toContainText("Settings: Plan and licence");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/section=plan/);
+  await page.keyboard.press("ControlOrMeta+k");
+  await input.fill("comfortable");
+  await input.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);

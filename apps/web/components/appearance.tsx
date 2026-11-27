@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./icons";
 
-const accents = [
+export const accents = [
   { id: "blue", label: "Indigo" },
   { id: "violet", label: "Violet" },
   { id: "teal", label: "Emerald" },
@@ -13,20 +13,20 @@ const accents = [
   { id: "slate", label: "Graphite" },
 ] as const;
 
-const themes: { id: Theme; label: string; icon: IconName }[] = [
+export const themes: { id: Theme; label: string; icon: IconName }[] = [
   { id: "system", label: "Auto", icon: "sparkles" },
   { id: "light", label: "Light", icon: "sun" },
   { id: "dark", label: "Dark", icon: "moon" },
 ];
 
-const fonts = [
+export const fonts = [
   { id: "inter", label: "Inter" },
   { id: "plex", label: "Plex" },
   { id: "system", label: "System" },
   { id: "mono", label: "Mono" },
 ] as const;
 
-const densities = [
+export const densities = [
   { id: "comfortable", label: "Comfortable" },
   { id: "compact", label: "Compact" },
 ] as const;
@@ -37,7 +37,7 @@ type Font = (typeof fonts)[number]["id"];
 type Density = (typeof densities)[number]["id"];
 
 type TextSize = "small" | "normal" | "large" | "larger";
-type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize };
+export type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize };
 
 const storageKey = "hermione-appearance-v2";
 const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff", text: "normal" };

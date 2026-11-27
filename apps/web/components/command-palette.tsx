@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { paletteItems } from "@/app/palette-actions";
 import { quickCreateIssue } from "@/app/w/[workspace]/board/actions";
 import { updateIssueField } from "@/app/w/[workspace]/issues/work-actions";
+import { settingsCatalog } from "@/lib/palette-catalog";
+import { accents, densities, fonts, themes, updateAppearance, type Appearance } from "./appearance";
 import { Icon, TypeIcon, type IconName } from "./icons";
 import { toast } from "./toaster";
 
@@ -13,9 +15,9 @@ export type PaletteItem =
   | { kind: "nav"; id: string; label: string; href: string; icon: IconName }
   | { kind: "issue"; id: string; label: string; href: string; key: string; type: IssueType; text: string }
   | { kind: "page"; id: string; label: string; href: string; text: string; icon?: string | null }
-  | { kind: "action"; id: string; label: string; icon: IconName; run: ActionId; href?: string; hint?: string };
+  | { kind: "action"; id: string; label: string; icon: IconName; run: ActionId; href?: string; hint?: string; words?: string; patch?: Partial<Appearance> };
 
-type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant" | "quick";
+type ActionId = "href" | "theme" | "sidebar" | "shortcuts" | "status" | "assistant" | "quick" | "appearance";
 
 type Recent = { id: string; at: number };
 
@@ -54,6 +56,7 @@ function score(item: PaletteItem, raw: string): Scored {
   if (key.startsWith(q)) return { item, score: 80, snippet: null };
   if (label.startsWith(q)) return { item, score: 60, snippet: null };
   if (label.includes(q)) return { item, score: 45, snippet: null };
+  if (item.kind === "action" && item.words && q.split(/\s+/).every((word) => item.words!.includes(word) || label.includes(word))) return { item, score: 30, snippet: null };
   if (key.includes(q)) return { item, score: 35, snippet: null };
   if ((item.kind === "issue" || item.kind === "page") && q.length >= 3) {
     const snippet = snippetAround(item.text, q);
@@ -151,6 +154,18 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
       { kind: "action", id: "act-theme", label: "Switch between light and dark", icon: "moon", run: "theme" },
       { kind: "action", id: "act-sidebar", label: "Collapse or expand the sidebar", icon: "board", run: "sidebar", hint: "[" },
       { kind: "action", id: "act-shortcuts", label: "Show keyboard shortcuts", icon: "command", run: "shortcuts", hint: "?" },
+      { kind: "action", id: "act-sprint", label: "Plan a sprint", icon: "target", run: "href", href: `/w/${slug}/sprints`, words: "new sprint start complete" },
+      { kind: "action", id: "act-release", label: "Add a release", icon: "flag", run: "href", href: `/w/${slug}/releases`, words: "version ship new release" },
+      { kind: "action", id: "act-myday", label: "Plan my day", icon: "sun", run: "href", href: `/w/${slug}/my-day`, words: "today focus my day" },
+      { kind: "action", id: "act-export", label: "Export this project", icon: "download", run: "href", href: `/w/${slug}/settings?section=data`, words: "backup json csv download" },
+      { kind: "action", id: "act-import", label: "Import issues", icon: "file", run: "href", href: `/w/${slug}/settings?section=data`, words: "jira csv linear github upload" },
+      { kind: "action", id: "act-new-project", label: "Create a project", icon: "plus", run: "href", href: "/new", words: "new project workspace" },
+      ...themes.map((theme): PaletteItem => ({ kind: "action", id: `act-theme-${theme.id}`, label: `Theme: ${theme.label}`, icon: theme.icon, run: "appearance", patch: { theme: theme.id }, words: "appearance mode dark light system auto" })),
+      ...accents.map((accent): PaletteItem => ({ kind: "action", id: `act-accent-${accent.id}`, label: `Colour: ${accent.label}`, icon: "palette", run: "appearance", patch: { accent: accent.id }, words: "accent color colour appearance" })),
+      ...fonts.map((font): PaletteItem => ({ kind: "action", id: `act-font-${font.id}`, label: `Font: ${font.label}`, icon: "type", run: "appearance", patch: { font: font.id }, words: "typeface font appearance" })),
+      ...densities.map((density): PaletteItem => ({ kind: "action", id: `act-density-${density.id}`, label: `Density: ${density.label}`, icon: "layers", run: "appearance", patch: { density: density.id }, words: "spacing density compact appearance" })),
+      ...(["small", "normal", "large", "larger"] as const).map((size): PaletteItem => ({ kind: "action", id: `act-text-${size}`, label: `Text size: ${size[0]!.toUpperCase()}${size.slice(1)}`, icon: "type", run: "appearance", patch: { text: size }, words: "font size bigger smaller zoom appearance" })),
+      ...settingsCatalog.map((entry): PaletteItem => ({ kind: "action", id: `act-setting-${entry.label}`, label: `Settings: ${entry.label}`, icon: entry.icon, run: "href", href: `/w/${slug}/settings?section=${entry.section}`, words: `settings preferences ${entry.words}` })),
     ],
     [slug, statuses, currentIssue],
   );
@@ -213,6 +228,12 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
         break;
       case "theme":
         window.dispatchEvent(new Event("hermione:toggle-theme"));
+        break;
+      case "appearance":
+        if (item.patch) {
+          updateAppearance(item.patch);
+          toast({ message: `${item.label.replace(":", " set to")}.`, tone: "success" });
+        }
         break;
       case "sidebar":
         window.dispatchEvent(new Event("hermione:toggle-sidebar"));
