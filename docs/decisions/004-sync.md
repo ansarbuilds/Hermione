@@ -349,7 +349,7 @@ reverse once it is revoked. Lost phrase plus lost devices is lost data.
 | E6 | the device list, revoking, key epochs |
 | E7 | Nearby devices over TCP and a UDP beacon (`nearby.rs`) |
 | E8 | the status icon (synced, syncing, n waiting, error, last heard from) |
-| E9 | side-by-side view when two people rewrote the same paragraph |
+| E9 | side-by-side view when two devices wrote the same page at once: both edits merge, and one device keeps each side's text in the page history, marked `conflict` (`PageConflict`, `exchange::keep_conflicts`) |
 | E10 | sealed attachments, fetched when opened |
 | E11 | snapshots and dropping old log entries |
 | E12 | convergence tests |

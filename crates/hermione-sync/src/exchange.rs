@@ -80,6 +80,8 @@ pub struct Received {
     pub gaps: Vec<(envelope::DeviceId, String, std::ops::Range<u64>)>,
     /// Refused, with why. Nothing from these reached the documents.
     pub refused: Vec<Error>,
+    /// Pages written on two devices at once (E9); see [`keep_conflicts`].
+    pub conflicts: Vec<crate::PageConflict>,
 }
 
 /// Check, open and merge incoming envelopes. A bad envelope is refused on its
@@ -116,7 +118,53 @@ pub fn receive(
             Err(error) => out.refused.push(error),
         }
     }
+    out.conflicts = replica.take_conflicts();
     out
+}
+
+/// Keep both sides of each page conflict in the page's history, marked
+/// `conflict: "mine"` and `"theirs"`, so the side-by-side view can show them.
+/// Only conflicts this device is to keep ([`crate::PageConflict::is_mine_to_keep`])
+/// are written; commit the store afterwards. `mine_at` and `theirs_at` are
+/// two different ISO times (now, and a millisecond later), since a version
+/// is known by when and by whom. Returns how many pages got a pair.
+pub fn keep_conflicts(
+    store: &mut Value,
+    conflicts: &[crate::PageConflict],
+    me: &[u8],
+    author: &str,
+    mine_at: &str,
+    theirs_at: &str,
+) -> usize {
+    let mut kept = 0;
+    for conflict in conflicts
+        .iter()
+        .filter(|conflict| conflict.is_mine_to_keep(me))
+    {
+        let Some(workspaces) = store["workspaces"].as_object() else {
+            return kept;
+        };
+        let found = workspaces.iter().find_map(|(slug, workspace)| {
+            let title = workspace["pages"][&conflict.page]["title"].as_str()?;
+            Some((slug.clone(), title.to_string()))
+        });
+        let Some((slug, title)) = found else { continue };
+        if !store["pageVersions"].is_object() {
+            store["pageVersions"] = json!({});
+        }
+        if !store["pageVersions"][&slug].is_object() {
+            store["pageVersions"][&slug] = json!({});
+        }
+        let versions = &mut store["pageVersions"][&slug][&conflict.page];
+        if !versions.is_array() {
+            *versions = json!([]);
+        }
+        let list = versions.as_array_mut().expect("just made an array");
+        list.push(json!({ "title": title, "body": conflict.mine, "authorId": author, "savedAt": mine_at, "conflict": "mine" }));
+        list.push(json!({ "title": title, "body": conflict.theirs, "authorId": author, "savedAt": theirs_at, "conflict": "theirs" }));
+        kept += 1;
+    }
+    kept
 }
 
 /// What snapshot envelopes are called: `snapshot/` and the document's name.

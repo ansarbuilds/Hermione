@@ -5,11 +5,15 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { compareRank, demoWorkspace, isRank, type Workspace } from "@hermione/domain";
 import { createLibrary, MemoryStore } from "./index";
 
 const fixtures = path.join(import.meta.dirname, "..", "fixtures", "upgrade");
+
+// The fixtures were written on 2026-11-26 and hold that day's backup. Run as if
+// it's still that day, so a later date doesn't add a second daily backup.
+mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-26T12:00:00.000Z") });
 
 /** A fixture folder as the app sees it: "backups/x.json" is the document "backups/x", attachments are blobs. */
 async function load(name: string) {

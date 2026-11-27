@@ -76,6 +76,38 @@ pub struct Replica {
     projects: BTreeMap<String, AutoCommit>,
     /// By page id.
     pages: BTreeMap<String, AutoCommit>,
+    /// Pages two devices wrote at the same time, found while receiving (E9).
+    conflicts: Vec<PageConflict>,
+}
+
+/// A page body two devices changed at the same time. Automerge kept both
+/// sets of edits in `merged`, but mixed writing can read badly, so each
+/// side's text is kept too, for the side-by-side view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageConflict {
+    pub page: String,
+    /// The device whose changes arrived.
+    pub from: Vec<u8>,
+    /// This device's text just before.
+    pub mine: String,
+    /// The other device's text, without this device's edits.
+    pub theirs: String,
+    pub merged: String,
+}
+
+impl PageConflict {
+    /// Both devices find the same conflict; only one of them keeps it (the
+    /// lower device id), so the page's history doesn't get two pairs.
+    pub fn is_mine_to_keep(&self, me: &[u8]) -> bool {
+        me < self.from.as_slice()
+    }
+}
+
+fn body_of(doc: &AutoCommit) -> String {
+    reconcile::to_json(doc, &ROOT, schema::Doc::Page, &mut Vec::new())["body"]
+        .as_str()
+        .unwrap_or("")
+        .to_string()
 }
 
 impl Replica {
@@ -91,7 +123,13 @@ impl Replica {
             actor,
             projects: BTreeMap::new(),
             pages: BTreeMap::new(),
+            conflicts: Vec::new(),
         }
+    }
+
+    /// The page conflicts found since the last call.
+    pub fn take_conflicts(&mut self) -> Vec<PageConflict> {
+        std::mem::take(&mut self.conflicts)
     }
 
     /// The one-time import (E13): build every document from a v3 store. Only
@@ -446,7 +484,32 @@ impl Replica {
             changes.push(change);
             rest = &rest[4 + length..];
         }
-        self.named(name)?.apply_changes(changes)?;
+        let hashes: Vec<ChangeHash> = changes.iter().map(Change::hash).collect();
+        let doc = self.named(name)?;
+        let page = name.strip_prefix("page/").map(str::to_string);
+        let mine = page.as_ref().map(|_| body_of(doc));
+        doc.apply_changes(changes)?;
+        if let (Some(page), Some(mine)) = (page, mine) {
+            // Their text: the document as of their changes alone (those that
+            // could be applied; some may wait for earlier ones).
+            let applied: Vec<ChangeHash> = hashes
+                .into_iter()
+                .filter(|hash| doc.get_change_by_hash(hash).is_some())
+                .collect();
+            if !applied.is_empty() {
+                let theirs = body_of(&doc.fork_at(&applied)?);
+                let merged = body_of(doc);
+                if mine != merged && theirs != merged && mine != theirs {
+                    self.conflicts.push(PageConflict {
+                        page,
+                        from: from.to_vec(),
+                        mine,
+                        theirs,
+                        merged,
+                    });
+                }
+            }
+        }
         Ok(())
     }
 }

@@ -11,7 +11,7 @@ import { treePages } from "@/lib/tree";
 import { formatTimestamp } from "@/lib/format";
 import type { PageVersion } from "@hermione/core";
 import { markdownContext } from "@/lib/refs";
-import { currentMember } from "@hermione/core";
+import { currentMember, openConflict } from "@hermione/core";
 
 
 
@@ -52,6 +52,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
   const anchored = page.comments.filter((comment) => comment.anchor);
   const archived = page.status === "archived";
   const words = body.split(/\s+/).filter(Boolean).length;
+  const conflict = shown ? null : openConflict(versions);
 
   return (
     <article className="page doc-page" data-has-cover={Boolean(page.cover)}>
@@ -117,6 +118,18 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
               </span>
             </p>
           )}
+          {conflict ? (
+            <div className="version-note conflict-note" role="status">
+              <span>
+                <Icon name="history" size={14} /> This page was changed on two devices at the same time. Both changes are in the text below, and each device's version is kept in the history.
+              </span>
+              <span className="version-actions">
+                <Link href={`${pageHref}/compare?from=${conflict.mine}&to=${conflict.theirs}`} className="button button-sm">
+                  Compare side by side
+                </Link>
+              </span>
+            </div>
+          ) : null}
           <div data-commentable>
             <Markdown source={body} users={refs.users} issues={refs.issues} />
           </div>
@@ -136,7 +149,8 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
                   .reverse()
                   .map(({ item, number }) => (
                     <li key={number}>
-                      {number === versionNumber ? <strong>Version {number}</strong> : <Link href={`${pageHref}?version=${number}`}>Version {number}</Link>} ·{" "}
+                      {number === versionNumber ? <strong>Version {number}</strong> : <Link href={`${pageHref}?version=${number}`}>Version {number}</Link>}
+                      {item.conflict ? <span className="muted"> ({item.conflict === "mine" ? "this device's side" : "the other device's side"})</span> : null} ·{" "}
                       {nameOf(item.authorId)}, {formatTimestamp(item.savedAt)} ·{" "}
                       <Link href={`${pageHref}/compare?from=${number}`}>compare</Link>
                     </li>

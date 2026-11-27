@@ -15,7 +15,28 @@ import { makePatch, restore, type UndoEntry } from "./undo-patch";
 // kept only what differed from the built-in sample; both upgrade on first
 // read, and the old file is kept in backups/ the first time v3 is saved.
 
-export type PageVersion = { title: string; body: string; authorId: string; savedAt: string };
+export type PageVersion = {
+  title: string;
+  body: string;
+  authorId: string;
+  savedAt: string;
+  /** Kept by sync when two devices wrote the page at once (E9): this device's side, or the other's. */
+  conflict?: "mine" | "theirs";
+};
+
+/**
+ * The newest conflict pair in a page's history, as 1-based version numbers,
+ * while nobody has edited the page since (an edit adds a version after it).
+ */
+export function openConflict(versions: PageVersion[]): { mine: number; theirs: number } | null {
+  const n = versions.length;
+  const last = versions[n - 1];
+  const before = versions[n - 2];
+  if (!last || !before) return null;
+  if (last.conflict === "theirs" && before.conflict === "mine") return { mine: n - 1, theirs: n };
+  if (last.conflict === "mine" && before.conflict === "theirs") return { mine: n, theirs: n - 1 };
+  return null;
+}
 
 export type StoreV3 = {
   version: 3;
