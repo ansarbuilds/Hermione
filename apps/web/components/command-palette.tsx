@@ -21,6 +21,22 @@ type Recent = { id: string; at: number };
 
 type Scored = { item: PaletteItem; score: number; snippet: string | null };
 
+/** Search filters (C16): Tab cycles them, ">" means commands, "/" means pages. */
+type Scope = "all" | "issue" | "page" | "action" | "nav";
+const scopes: { id: Scope; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "issue", label: "Issues" },
+  { id: "page", label: "Pages" },
+  { id: "action", label: "Commands" },
+  { id: "nav", label: "Views" },
+];
+
+function scopeOf(raw: string, chosen: Scope): { scope: Scope; q: string } {
+  if (raw.startsWith(">")) return { scope: "action", q: raw.slice(1).trim() };
+  if (raw.startsWith("/")) return { scope: "page", q: raw.slice(1).trim() };
+  return { scope: chosen, q: raw };
+}
+
 function snippetAround(text: string, query: string): string | null {
   const index = text.toLowerCase().indexOf(query);
   if (index < 0) return null;
@@ -78,6 +94,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<Recent[]>([]);
+  const [chosenScope, setScope] = useState<Scope>("all");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -115,6 +132,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
     if (open) {
       setQuery("");
       setActive(0);
+      setScope("all");
       setRecent(readRecent());
       requestAnimationFrame(() => inputRef.current?.focus());
     }
@@ -139,26 +157,34 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
 
   const all = useMemo(() => [...actions, ...items], [actions, items]);
 
+  const { scope, q: scoped } = scopeOf(query.trim(), chosenScope);
+  const recents = useMemo(() => {
+    const byId = new Map<string, PaletteItem>(all.map((item) => [item.kind === "issue" || item.kind === "page" ? item.href : `cmd:${item.id}`, item]));
+    return recent.map((entry) => byId.get(entry.id)).filter((item): item is PaletteItem => Boolean(item));
+  }, [all, recent]);
+
   const results: Scored[] = useMemo(() => {
-    const q = query.trim();
+    const q = scoped;
+    const inScope = (item: PaletteItem) => scope === "all" || item.kind === scope;
     if (!q) {
-      const byHref = new Map<string, PaletteItem>(items.filter((item) => item.kind === "issue" || item.kind === "page").map((item) => [(item as { href: string }).href, item]));
-      const recents = recent.map((entry) => byHref.get(entry.id)).filter((item): item is PaletteItem => Boolean(item));
+      if (scope !== "all") return all.filter(inScope).slice(0, 40).map((item) => ({ item, score: 1, snippet: null }));
       const navs = items.filter((item) => item.kind === "nav");
-      return [...recents, ...actions.slice(0, currentIssue ? 3 + statuses.length : 3), ...navs].map((item) => ({ item, score: 1, snippet: null }));
+      const seen = new Set(recents.map((item) => item.id));
+      return [...recents, ...[...actions.slice(0, currentIssue ? 3 + statuses.length : 3), ...navs].filter((item) => !seen.has(item.id))].map((item) => ({ item, score: 1, snippet: null }));
     }
     // Anything typed can become an issue, with quick-add shorthand (C2). "+" puts it first.
     const text = q.replace(/^\+\s*/, "");
-    const quick: Scored[] = text.length > 2 ? [{ item: { kind: "action", id: "act-quick", label: `Create “${text}”`, icon: "plus", run: "quick", hint: "p1 @name #label friday" }, score: 1, snippet: null }] : [];
+    const quick: Scored[] = text.length > 2 && (scope === "all" || scope === "issue") ? [{ item: { kind: "action", id: "act-quick", label: `Create “${text}”`, icon: "plus", run: "quick", hint: "p1 @name #label friday" }, score: 1, snippet: null }] : [];
     const found = all
+      .filter(inScope)
       .map((item) => score(item, q))
       .filter((row) => row.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 13);
     return q.startsWith("+") ? [...quick, ...found] : [...found, ...quick];
-  }, [all, actions, items, query, recent, currentIssue, statuses.length]);
+  }, [all, actions, items, scoped, scope, recents, currentIssue, statuses.length]);
 
-  const recentCount = query.trim() ? 0 : recent.filter((entry) => items.some((item) => (item.kind === "issue" || item.kind === "page") && item.href === entry.id)).length;
+  const recentCount = query.trim() || scope !== "all" ? 0 : recents.length;
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -170,6 +196,13 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
     if (!row) return;
     const item = row.item;
     setOpen(false);
+    // Commands and views count as recent too (C16); issues and pages are recorded when opened.
+    if (item.kind === "action" || item.kind === "nav") {
+      const next = [{ id: `cmd:${item.id}`, at: Date.now() }, ...readRecent().filter((entry) => entry.id !== `cmd:${item.id}`)].slice(0, 8);
+      try {
+        localStorage.setItem("hermione-recent", JSON.stringify(next));
+      } catch {}
+    }
     if (item.kind !== "action") {
       router.push(item.href);
       return;
@@ -229,6 +262,12 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
             }}
             onKeyDown={(event) => {
               if (event.key === "Escape") setOpen(false);
+              else if (event.key === "Tab") {
+                event.preventDefault();
+                const at = scopes.findIndex((entry) => entry.id === chosenScope);
+                setScope(scopes[(at + (event.shiftKey ? scopes.length - 1 : 1)) % scopes.length]!.id);
+                setActive(0);
+              }
               else if (event.key === "ArrowDown") {
                 event.preventDefault();
                 setActive((value) => Math.min(value + 1, results.length - 1));
@@ -243,8 +282,30 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
           />
           <kbd>esc</kbd>
         </div>
+        <div className="palette-scopes" role="radiogroup" aria-label="Search in">
+          {scopes.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={scope === entry.id}
+              className="palette-scope"
+              onClick={() => {
+                setScope(entry.id);
+                setActive(0);
+                if (query.startsWith(">") || query.startsWith("/")) setQuery(query.slice(1).trimStart());
+                inputRef.current?.focus();
+              }}
+            >
+              {entry.label}
+            </button>
+          ))}
+          <span className="palette-scope-hint">
+            <kbd>tab</kbd> to switch · <kbd>&gt;</kbd> commands · <kbd>/</kbd> pages
+          </span>
+        </div>
         <ul className="palette-results" id="palette-results" role="listbox" ref={listRef}>
-          {results.length === 0 ? <li className="palette-empty">Nothing matches “{query}”.</li> : null}
+          {results.length === 0 ? <li className="palette-empty">{scoped ? <>Nothing matches “{scoped}”{scope !== "all" ? ` in ${scopes.find((entry) => entry.id === scope)!.label.toLowerCase()}` : ""}.</> : "Nothing here yet."}</li> : null}
           {results.map((row, index) => {
             const item = row.item;
             const section =

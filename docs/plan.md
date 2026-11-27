@@ -138,7 +138,7 @@ items.
 | C13 ✅ | Workload view: points per person per sprint | Spot overload | M |
 | C14 ✅ | "My day": pick today's issues, a focused list | The Things-style daily habit | M |
 | C15 | Spotlight indexing: find issues from macOS search | Native feel | M |
-| C16 | Recent items and search filters in ⌘K | Faster jumping | S |
+| C16 ✅ | Recent items and search filters in ⌘K | Faster jumping | S |
 | C17 | Every action and setting searchable in ⌘K | Keyboard-first | S |
 
 ### Working on issues

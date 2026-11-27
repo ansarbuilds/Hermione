@@ -74,6 +74,27 @@ test("My day: add an issue, reorder, keep it after a reload, and tick it done", 
   await expect(page.getByText("All done for today.")).toBeVisible();
 });
 
+test("⌘K filters by kind, and a command run from it shows under Recent", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  const input = page.getByLabel("Search issues, pages and commands");
+  await input.fill(">sidebar");
+  const options = page.getByRole("option");
+  await expect(options.first()).toContainText("Collapse or expand the sidebar");
+  await expect(page.locator(".palette-kind").filter({ hasNotText: "Command" })).toHaveCount(0);
+  await input.fill("");
+  await input.press("Tab");
+  await expect(page.getByRole("radio", { name: "Issues" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".palette-kind").first()).toHaveText("Issue");
+  await page.getByRole("radio", { name: "Views" }).click();
+  await page.getByRole("option", { name: /Calendar/ }).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.locator(".palette-section").first()).toHaveText("Recent");
+  await expect(options.first()).toContainText("Calendar");
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);
