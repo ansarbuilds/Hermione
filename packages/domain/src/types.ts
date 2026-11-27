@@ -159,6 +159,8 @@ export interface SavedView {
   name: string;
   /** The issue list's query string, e.g. "status=todo&assignee=…". */
   query: string;
+  /** Where it applies (C9); the issue list when not set. */
+  page?: "issues" | "backlog" | "board";
 }
 
 /** An issue made again on a schedule (C6): "every Monday: update dependencies". */

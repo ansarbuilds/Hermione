@@ -34,7 +34,8 @@ export function BacklogView({ workspace }: { workspace: Workspace }) {
         statuses={options.statuses}
         users={options.users}
         sprints={options.sprints}
-        views={[]}
+        views={(workspace.savedViews ?? []).filter((view) => view.page === "backlog")}
+        viewPage="backlog"
         label="Backlog"
         defaultSort="rank"
         rankable

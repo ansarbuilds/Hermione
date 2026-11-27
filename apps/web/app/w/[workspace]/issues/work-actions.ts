@@ -104,8 +104,8 @@ async function toggleWatchImpl(slug: string, issueId: string) {
   await commit(slug, { type: "issue.watch", issueId });
 }
 
-async function saveViewImpl(slug: string, name: string, query: string) {
-  await commit(slug, { type: "view.save", name, query });
+async function saveViewImpl(slug: string, name: string, query: string, page?: "issues" | "backlog" | "board") {
+  await commit(slug, { type: "view.save", name, query, page });
 }
 
 async function deleteViewImpl(slug: string, viewId: string) {

@@ -38,7 +38,7 @@ export function IssuesView({ workspace }: { workspace: Workspace }) {
         statuses={options.statuses}
         users={options.users}
         sprints={options.sprints}
-        views={workspace.savedViews ?? []}
+        views={(workspace.savedViews ?? []).filter((view) => !view.page || view.page === "issues")}
         label="Issues"
         defaultSort="key"
         labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}

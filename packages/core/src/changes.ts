@@ -37,7 +37,7 @@ export type Change =
   | { type: "worklog.delete"; issueId: string; worklogId: string }
   | { type: "attachment.add"; issueId: string; files: Pick<Attachment, "id" | "name" | "size" | "contentType">[] }
   | { type: "attachment.remove"; issueId: string; attachmentId: string }
-  | { type: "view.save"; name: string; query: string }
+  | { type: "view.save"; name: string; query: string; page?: "issues" | "backlog" | "board" }
   | { type: "view.delete"; viewId: string }
   | { type: "inbox.read" }
   | { type: "board.wip"; statusId: string; limit: number | null }
@@ -314,7 +314,7 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
     case "view.save": {
       const name = c.name.trim().slice(0, 60);
       if (!name) invalid("Name the view.");
-      draft.savedViews = [...(draft.savedViews ?? []), { id: ctx.id(), name, query: c.query.replace(/^\?/, "") }];
+      draft.savedViews = [...(draft.savedViews ?? []), { id: ctx.id(), name, query: c.query.replace(/^\?/, ""), ...(c.page && c.page !== "issues" ? { page: c.page } : {}) }];
       break;
     }
     case "view.delete":

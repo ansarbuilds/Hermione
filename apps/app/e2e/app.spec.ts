@@ -217,6 +217,24 @@ test("the filter language narrows the list, and a minus leaves things out", asyn
   await expect(page.locator(".filter-problem")).toContainText("isn't a filter");
 });
 
+test("board filters can be saved as a view and applied again", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  const mine = page.getByRole("button", { name: "Only my issues" });
+  await mine.click();
+  await page.getByRole("button", { name: "Save view" }).click();
+  await page.getByLabel("View name").fill("Just mine");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const view = page.locator(".board-toolbar").getByRole("button", { name: "Just mine", exact: true });
+  await expect(view).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(mine).toHaveAttribute("aria-pressed", "false");
+  await view.click();
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await page.goto(`${W}/issues`);
+  await expect(page.locator(".views")).not.toContainText("Just mine");
+});
+
 test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Project name").fill("Home stuff");

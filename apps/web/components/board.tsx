@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { moveIssue, quickCreateIssue, setWipLimit } from "@/app/w/[workspace]/board/actions";
-import { compareRank, rankBetween, type IssueType, type Priority, type Status } from "@hermione/domain";
+import { deleteView, saveView } from "@/app/w/[workspace]/issues/work-actions";
+import { compareRank, rankBetween, type IssueType, type Priority, type SavedView, type Status } from "@hermione/domain";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
@@ -63,7 +64,10 @@ export function Board({
   users,
   meId,
   labelColors = {},
+  views = [],
 }: {
+  /** Saved board filters (C9). */
+  views?: SavedView[];
   columns: BoardColumnModel[];
   basePath: string;
   workspaceSlug: string;
@@ -88,6 +92,22 @@ export function Board({
   const [types, setTypes] = useState<Set<IssueType>>(new Set());
   const [labelFilter, setLabelFilter] = useState<Set<string>>(new Set());
   const [onlyMine, setOnlyMine] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [viewName, setViewName] = useState("");
+  // The board's filters as a query string, the form saved views keep.
+  const currentView = new URLSearchParams([
+    ...[...people].sort().map((id) => ["person", id]),
+    ...[...types].sort().map((type) => ["type", type]),
+    ...[...labelFilter].sort().map((label) => ["label", label]),
+    ...(onlyMine ? [["mine", "1"]] : []),
+  ]).toString();
+  function applyView(query: string) {
+    const params = new URLSearchParams(query);
+    setPeople(new Set(params.getAll("person")));
+    setTypes(new Set(params.getAll("type") as IssueType[]));
+    setLabelFilter(new Set(params.getAll("label")));
+    setOnlyMine(params.get("mine") === "1");
+  }
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null);
@@ -638,6 +658,42 @@ export function Board({
           >
             Clear filters
           </button>
+        ) : null}
+        {views.map((view) => (
+          <span key={view.id} className="view-chip">
+            <button type="button" className="chip" aria-pressed={currentView === view.query} onClick={() => applyView(view.query)}>
+              <Icon name="flag" size={12} /> {view.name}
+            </button>
+            {canSave ? (
+              <button type="button" className="view-remove" aria-label={`Delete view ${view.name}`} onClick={() => void deleteView(workspaceSlug, view.id).then(() => router.refresh())}>
+                <Icon name="plus" size={12} style={{ transform: "rotate(45deg)" }} />
+              </button>
+            ) : null}
+          </span>
+        ))}
+        {canSave && filtering && !views.some((view) => view.query === currentView) ? (
+          naming ? (
+            <form
+              className="view-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!viewName.trim()) return;
+                void saveView(workspaceSlug, viewName, currentView, "board").then((result) => {
+                  if (!result.ok) return toast({ message: result.error, tone: "error" });
+                  setNaming(false);
+                  setViewName("");
+                  router.refresh();
+                });
+              }}
+            >
+              <input autoFocus value={viewName} onChange={(event) => setViewName(event.target.value)} placeholder="Name this view" aria-label="View name" />
+              <button type="submit" className="button button-sm">Save</button>
+            </form>
+          ) : (
+            <button type="button" className="chip" onClick={() => setNaming(true)}>
+              <Icon name="plus" size={12} /> Save view
+            </button>
+          )
         ) : null}
         <span className="toolbar-spacer" />
         <Select

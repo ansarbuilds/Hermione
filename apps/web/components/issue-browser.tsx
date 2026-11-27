@@ -83,6 +83,7 @@ export function IssueBrowser({
   editable,
   labelColors = {},
   filterContext,
+  viewPage = "issues",
 }: {
   slug: string;
   rows: IssueRow[];
@@ -97,6 +98,8 @@ export function IssueBrowser({
   labelColors?: Record<string, string>;
   /** Who "me" is, today, and the running sprint, for the filter language (C8). */
   filterContext?: FilterContext;
+  /** Which page saved views belong to (C9). */
+  viewPage?: "issues" | "backlog";
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -202,7 +205,7 @@ export function IssueBrowser({
                 className="view-form"
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  const ok = await run(() => saveView(slug, viewName, params.toString()), "View saved.");
+                  const ok = await run(() => saveView(slug, viewName, params.toString(), viewPage), "View saved.");
                   if (ok) {
                     setNaming(false);
                     setViewName("");

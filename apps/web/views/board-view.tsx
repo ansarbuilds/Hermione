@@ -131,6 +131,7 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
         canManage={Boolean(me && can(me.membership, "board.manage"))}
         users={workspace.users.map((user) => ({ id: user.id, name: user.name }))}
         meId={me?.user.id ?? null}
+        views={(workspace.savedViews ?? []).filter((view) => view.page === "board")}
         labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}
       />
       )}
