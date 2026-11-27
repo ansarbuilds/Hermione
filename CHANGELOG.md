@@ -5,6 +5,10 @@ This file is written by `node scripts/changelog.mjs`.
 
 ## Unreleased
 
+- Spotlight: issues and pages in macOS search, refreshed as the data changes, opening in Hermione when chosen; a Privacy setting turns it off. _(C15)_
+- Visual editing: every Markdown editor gets a Visual tab that shows the text formatted and edits one block's Markdown in place, with the toolbar, / menu, mentions and files. _(C18)_
+- Diagrams: ```mermaid flowcharts and sequence diagrams drawn as SVG by Hermione's own parser and layout, themed, with a spoken summary; other kinds keep their text. _(C33)_
+- Accessibility, speed and screenshot checks, Ctrl shortcuts off a Mac, a changelog and a privacy policy draft. _(Q1, Q2, Q6, Q7, G2, H6, H9)_
 - Security review, restore drill and licence checks. _(Q4, Q5, Q8)_
 - French (Canada) and i18n groundwork: a Language choice in Appearance that follows macOS by default, set before first paint, with the app frame translated. _(C44)_
 - Daily digest (opt-in): once a day after a chosen hour, one notification with what's due, late, unread and left in the sprint; worked out on the device. _(C43)_
