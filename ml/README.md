@@ -15,6 +15,13 @@ sell. Qwen2.5-3B is research-only.
 | `train_mlx.py` | The same on an Apple Silicon Mac with MLX-LM ([guide](../docs/training-on-a-mac.md)) |
 | `eval.py` | Scores any OpenAI-compatible server on held-out requests (stdlib only) |
 | `export_gguf.sh` | Merged model to a quantized GGUF for llama.cpp and Ollama |
+| `runpod.sh` | Training day in one command: data, base score, train, export, score against a pass mark, upload, the model list |
+| `test_ml.py` | Checks the data and the scorer with no model (runs in CI) |
+
+**On a RunPod pod, everything at once:** `ml/runpod.sh` (settings at the top
+of the file; `QUICK=1 ml/runpod.sh` for a smoke run first). It stops if a
+model scores below the pass mark, and never needs your signing key: you sign
+`ml/out/models.src.json` on your Mac afterwards.
 
 ```bash
 pnpm ai:schema                                   # from the repo root

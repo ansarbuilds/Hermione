@@ -104,6 +104,15 @@ Left: bundle `llama-server` inside the app (today it uses Homebrew's
 
 ## Running a fine-tune on RunPod
 
+**The short way:** on the pod, `git clone` the repository and run
+`ml/runpod.sh`. It trains Hermione AI and Hermione AI + Web at 2B and 4B,
+scores each against the untrained base and a pass mark (85% exact by
+default), and writes `ml/out/models.src.json`; set `HF_REPO` and `HF_TOKEN`
+to upload the files too. Try `QUICK=1 ml/runpod.sh` first (a few minutes) to
+check the pod works. Then sign the list on your Mac with
+`node scripts/license.mjs sign-manifest ml/out/models.src.json models.json`
+and attach `models.json` to the latest release. The steps it runs, one by one:
+
 1. **Create a pod.** Template *RunPod PyTorch 2.x* (CUDA 12), GPU **RTX 4090** for
    2B/4B or **L40S / A100 80GB** for 7B. Add a 50 GB network volume so models and
    datasets survive restarts. Community Cloud is cheapest; Secure Cloud is

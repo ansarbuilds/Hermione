@@ -4,3 +4,4 @@ llama.cpp/
 *.gguf
 Modelfile
 .venv/
+out/

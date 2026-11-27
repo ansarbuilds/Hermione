@@ -5,11 +5,20 @@ Score a model on held-out requests: did it call the right tools with the right a
     # against a running server (llama-server, Ollama, vLLM: anything OpenAI-compatible)
     python3 eval.py --base-url http://127.0.0.1:8080 --model hermione --data data/test.jsonl
 
-Reports exact match (all calls and arguments right), tool match (right tools,
-any arguments), and per-tool accuracy. Uses only the standard library.
+    # the pass mark for shipping, and a comparison with the base model's run
+    python3 eval.py ... --report runs/trained.json --min-exact 0.9 --compare runs/base.json
+
+Each row's last message is the answer wanted; everything before it (earlier
+turns, research steps) is what the model sees. A row is right when the model
+makes exactly the calls wanted, with the same arguments; for an answer from
+research, the reply must also name the page it came from.
+
+Reports exact match, tool match (right tools, any arguments) and accuracy per
+kind of request. Exits 1 below --min-exact. Uses only the standard library.
 """
 import argparse
 import json
+import sys
 import urllib.request
 from collections import defaultdict
 
@@ -27,47 +36,105 @@ def normalise(calls):
         clean = {k: (sorted(v) if isinstance(v, list) and all(isinstance(x, str) for x in v) else v) for k, v in args.items()}
         if "keys" in clean:
             clean["keys"] = sorted(k.upper() for k in clean["keys"])
+        if fn.get("name") == "comment":
+            # What a comment says is free text: only where it goes is scored.
+            clean.pop("text", None)
         out.append((fn.get("name"), json.dumps(clean, sort_keys=True)))
     return sorted(out)
 
 
+def source_of(row):
+    """The host of the page a research answer should name, if any."""
+    for message in reversed(row["messages"][:-1]):
+        for call in message.get("tool_calls") or []:
+            if call["function"]["name"] == "read_web_page":
+                args = call["function"]["arguments"]
+                url = (json.loads(args) if isinstance(args, str) else args).get("url", "")
+                return url.split("/")[2] if url.count("/") >= 2 else None
+    return None
+
+
 def ask(base, model, row):
-    body = json.dumps({"model": model, "temperature": 0, "messages": row["messages"][:2], "tools": row["tools"], "tool_choice": "auto"}).encode()
+    body = json.dumps({"model": model, "temperature": 0, "messages": row["messages"][:-1], "tools": row["tools"], "tool_choice": "auto"}).encode()
     request = urllib.request.Request(f"{base.rstrip('/')}/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=120) as response:
         return json.loads(response.read())["choices"][0]["message"]
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--base-url", default="http://127.0.0.1:8080")
-    p.add_argument("--model", default="hermione")
-    p.add_argument("--data", default="data/test.jsonl")
-    p.add_argument("--limit", type=int, default=500)
-    args = p.parse_args()
-    rows = [json.loads(line) for line in open(args.data, encoding="utf-8")][: args.limit]
+def score(rows, answer):
+    """`answer(row)` gives the model's message. Returns the report."""
     exact = tools = 0
     per = defaultdict(lambda: [0, 0])
     misses = []
     for row in rows:
-        want = normalise(row["messages"][2].get("tool_calls"))
-        got = normalise(ask(args.base_url, args.model, row).get("tool_calls"))
+        wanted = row["messages"][-1]
+        want = normalise(wanted.get("tool_calls"))
+        message = answer(row)
+        got = normalise(message.get("tool_calls"))
         name = row.get("meta", {}).get("generator", "?")
         per[name][1] += 1
+        right = want == got
+        host = source_of(row)
+        if right and host and not want:
+            right = host in (message.get("content") or "")
         if [w[0] for w in want] == [g[0] for g in got]:
             tools += 1
-        if want == got:
+        if right:
             exact += 1
             per[name][0] += 1
         elif len(misses) < 15:
-            misses.append((row["messages"][1]["content"], want, got))
-    n = len(rows)
-    print(f"Exact match: {exact / n:.1%}   Right tools: {tools / n:.1%}   ({n} requests)")
-    for name, (ok, total) in sorted(per.items(), key=lambda kv: kv[1][0] / kv[1][1]):
-        print(f"  {name:16} {ok / total:6.1%}  ({total})")
-    print("\nSome misses:")
-    for text, want, got in misses:
-        print(f"- {text!r}\n    want {want}\n    got  {got}")
+            said = next((m["content"] for m in reversed(row["messages"]) if m["role"] == "user"), "")
+            misses.append({"request": said, "want": want, "got": got, "reply": message.get("content")})
+    n = max(len(rows), 1)
+    return {
+        "rows": len(rows),
+        "exact": exact / n,
+        "tools": tools / n,
+        "per": {name: {"right": ok, "total": total} for name, (ok, total) in per.items()},
+        "misses": misses,
+    }
+
+
+def show(report, compare=None):
+    print(f"Exact match: {report['exact']:.1%}   Right tools: {report['tools']:.1%}   ({report['rows']} requests)")
+    if compare:
+        print(f"  vs the other run: exact {report['exact'] - compare['exact']:+.1%}, tools {report['tools'] - compare['tools']:+.1%}")
+    for name, item in sorted(report["per"].items(), key=lambda kv: kv[1]["right"] / kv[1]["total"]):
+        line = f"  {name:16} {item['right'] / item['total']:6.1%}  ({item['total']})"
+        before = (compare or {}).get("per", {}).get(name)
+        if before:
+            line += f"   {item['right'] / item['total'] - before['right'] / before['total']:+.1%}"
+        print(line)
+    if report["misses"]:
+        print("\nSome misses:")
+    for miss in report["misses"]:
+        print(f"- {miss['request']!r}\n    want {miss['want']}\n    got  {miss['got']}  {miss['reply'] or ''}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--base-url", default="http://127.0.0.1:8080")
+    p.add_argument("--model", default="hermione")
+    p.add_argument("--data", default="data/test.jsonl")
+    p.add_argument("--limit", type=int, default=500)
+    p.add_argument("--report", help="Write the scores here as JSON")
+    p.add_argument("--compare", help="A report from another run (the base model, the last release) to compare with")
+    p.add_argument("--min-exact", type=float, default=0.0, help="Fail (exit 1) below this exact-match share, 0 to 1")
+    args = p.parse_args()
+    with open(args.data, encoding="utf-8") as handle:
+        rows = [json.loads(line) for line in handle][: args.limit]
+    report = score(rows, lambda row: ask(args.base_url, args.model, row))
+    compare = None
+    if args.compare:
+        with open(args.compare, encoding="utf-8") as handle:
+            compare = json.load(handle)
+    show(report, compare)
+    if args.report:
+        with open(args.report, "w", encoding="utf-8") as handle:
+            json.dump(report, handle, indent=2, ensure_ascii=False)
+    if report["exact"] < args.min_exact:
+        print(f"\nBelow the pass mark of {args.min_exact:.0%}.", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

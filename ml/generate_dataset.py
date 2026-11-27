@@ -99,7 +99,20 @@ def casual(rng, text):
 
 
 def due_phrase(rng, today):
-    choice = rng.randrange(5)
+    choice = rng.randrange(9)
+    if choice == 5:
+        return "the day after tomorrow", today + timedelta(days=2)
+    if choice == 6:
+        d = rng.randrange(7)
+        delta = (d - today.weekday()) % 7 or 7
+        return f"next {WEEKDAYS[d]}", today + timedelta(days=delta)
+    if choice == 7:
+        # Friday this week, or next if it's already Friday or later.
+        delta = (4 - today.weekday()) % 7 or 7
+        return rng.choice(["the end of the week", "end of week"]), today + timedelta(days=delta)
+    if choice == 8:
+        n = rng.choice([1, 2, 3])
+        return {1: "in a week", 2: rng.choice(["in two weeks", "in 2 weeks"]), 3: "in three weeks"}[n], today + timedelta(days=7 * n)
     if choice == 0:
         return "today", today
     if choice == 1:
@@ -330,6 +343,78 @@ def g_clarify(rng, ws, cur):
     return text, [], reply
 
 
+# ------------------------------------------------- D1: messier, more real requests
+
+STOP = {"the", "a", "an", "on", "for", "to", "of", "and", "in"}
+
+
+def words_of(summary):
+    return [w for w in summary.lower().replace(",", "").split() if w not in STOP and len(w) > 2]
+
+
+def g_vague(rng, ws, cur):
+    """An issue named by what it's about, not its key: "the Safari one"."""
+    issue = rng.choice(ws["issues"])
+    words = words_of(issue["summary"].split(" ", 1)[1] if " " in issue["summary"] else issue["summary"])
+    if not words:
+        return g_move(rng, ws, cur)
+    word = rng.choice(words)
+    matches = [i for i in ws["issues"] if word in words_of(i["summary"])]
+    ref = rng.choice([f"the {word} one", f"the {word} issue", f"the {word} ticket", f"that {word} thing", f"the one about {word}"])
+    kind = rng.randrange(3)
+    if kind == 0:
+        status = rng.choice(ws["statuses"])
+        text, args, reply = f"move {ref} to {status.lower()}", {"status": status}, f"Moved {{k}} to {status}."
+    elif kind == 1:
+        person = rng.choice(ws["people"])
+        text, args, reply = f"give {ref} to {person['name'].split()[0]}", {"assignee": person["handle"]}, "Assigned {k}."
+    else:
+        level, options = rng.choice(list(PRIORITY_WORDS.items()))
+        text, args, reply = f"{ref} is {rng.choice(options)} now", {"priority": level}, f"{{k}} is now {level} priority."
+    if len(matches) == 1:
+        key = matches[0]["key"]
+        return text, [call("update_issues", keys=[key], **args)], reply.format(k=key)
+    # More than one fits: ask, naming them, rather than guess.
+    listed = ", ".join(f"{i['key']} ({i['summary']})" for i in matches[:4])
+    return text, [], f"A few issues match \"{word}\": {listed}. Which one?"
+
+
+def g_follow_up(rng, ws, cur):
+    """A second request about what the first one touched: "and make it urgent"."""
+    issue = rng.choice(ws["issues"])
+    key = issue["key"]
+    status = rng.choice(ws["statuses"])
+    first = (f"move {key} to {status.lower()}", f"Moved {key} to {status}.")
+    history = [{"role": "user", "content": first[0]}, {"role": "assistant", "content": first[1]}]
+    kind = rng.randrange(4)
+    if kind == 0:
+        level, options = rng.choice(list(PRIORITY_WORDS.items()))
+        return history, rng.choice(["and make it {w}", "also make it {w}", "it's {w} too", "and set it to {w}"]).format(w=rng.choice(options)), [call("update_issues", keys=[key], priority=level)], f"{key} is now {level} priority."
+    if kind == 1:
+        person = rng.choice(ws["people"])
+        return history, rng.choice(["and give it to {p}", "assign it to {p} as well", "{p} should own it"]).format(p=person["name"].split()[0]), [call("update_issues", keys=[key], assignee=person["handle"])], f"Assigned {key}."
+    if kind == 2:
+        phrase, when = due_phrase(rng, ws["today"])
+        return history, rng.choice(["and it's due {d}", "make it due {d}", "it needs to be done {d}"]).format(d=phrase if phrase.startswith(("in ", "the ", "next")) else phrase), [call("update_issues", keys=[key], due=when.isoformat())], f"{key} is due {when.isoformat()}."
+    note = rng.choice(["waiting on design", "blocked by the API change", "ready for review", "needs a second look"])
+    return history, rng.choice(["and add a comment: {n}", "comment on it: {n}", "leave a note saying {n}"]).format(n=note), [call("comment", key=key, text=note)], f"Commented on {key}."
+
+
+def g_correction(rng, ws, cur):
+    """The person changes their mind: "no, Sam not Ben", "actually, In Review"."""
+    if rng.random() < 0.5 and len(ws["people"]) > 1:
+        wrong, right = rng.sample(ws["people"], 2)
+        key = rng.choice(ws["issues"])["key"]
+        history = [{"role": "user", "content": f"assign {key} to {wrong['name'].split()[0]}"}, {"role": "assistant", "content": f"Assigned {key}."}]
+        text = rng.choice(["no, {r} not {w}", "sorry, I meant {r}", "actually give it to {r} instead", "wrong person, it's {r}"]).format(r=right["name"].split()[0], w=wrong["name"].split()[0])
+        return history, text, [call("update_issues", keys=[key], assignee=right["handle"])], f"Assigned {key}."
+    wrong, right = rng.sample(ws["statuses"], 2)
+    key = rng.choice(ws["issues"])["key"]
+    history = [{"role": "user", "content": f"move {key} to {wrong.lower()}"}, {"role": "assistant", "content": f"Moved {key} to {wrong}."}]
+    text = rng.choice(["oops, I meant {r}", "no, {r}", "actually put it in {r}", "not {w}, {r}"]).format(r=right.lower(), w=wrong.lower())
+    return history, text, [call("update_issues", keys=[key], status=right)], f"Moved {key} to {right}."
+
+
 WEB_QUERIES = [
     ("what's new in react 19?", "what's new in React 19"),
     ("look up the stripe docs for refunds", "Stripe refunds API documentation"),
@@ -350,10 +435,84 @@ def g_web(rng, ws, cur, text=None):
     return said, [call("web_search", query=query)], ""
 
 
+# ------------------------------------------- D2: research in several steps (--web)
+# Search, read the best result, then answer from the page and name it, or make
+# the project change the research was for. Pages and facts are made up with
+# random values, so the model learns to copy from what it read, not to recall.
+
+LIBS = ["React", "Svelte", "Vue", "Astro", "Remix", "Django", "Rails", "Laravel", "Tailwind CSS", "Vite"]
+FEATURES = ["server components by default", "a new router", "faster builds", "built-in forms", "typed config files", "partial hydration", "a new test runner", "streaming responses"]
+OLD = ["Node 18", "Internet Explorer", "the old config format", "Python 3.9", "class components", "the legacy plugin API"]
+SITES = ["docs.{s}.dev", "{s}.dev/blog", "github.com/{s}/{s}/releases", "www.{s}.org/news"]
+NOISE = ["stackoverflow.com/questions/{n}", "www.reddit.com/r/webdev/comments/{n}", "medium.com/@dev/{n}"]
+
+
+def slug(name):
+    return name.lower().replace(" ", "").replace(".", "")
+
+
+def research(rng):
+    lib = rng.choice(LIBS)
+    version = f"{rng.randint(2, 9)}.{rng.randint(0, 9)}"
+    feature, old = rng.choice(FEATURES), rng.choice(OLD)
+    month = rng.choice(["January", "March", "May", "June", "September", "October", "November"])
+    year = rng.choice([2025, 2026])
+    asked, query = rng.choice([
+        (f"what's new in {lib.lower()} {version}?", f"{lib} {version} release notes"),
+        (f"look up what changed in {lib} {version}", f"{lib} {version} changes"),
+        (f"search the web: does {lib} {version} still support {old.lower()}?", f"{lib} {version} {old} support"),
+        (f"when did {lib} {version} come out?", f"{lib} {version} release date"),
+    ])
+    official = f"https://{rng.choice(SITES).format(s=slug(lib))}/{slug(lib)}-{version.replace('.', '-')}"
+    noise = [f"https://{rng.choice(NOISE).format(n=rng.randint(10000, 99999))}" for _ in range(rng.randint(1, 2))]
+    results = [(f"{lib} {version} released", official, f"{lib} {version} is out with {feature}.")] + [
+        (f"Question about {lib} {version}", url, f"Has anyone tried {lib} {version} yet?") for url in noise
+    ]
+    rng.shuffle(results)
+    listing = "\n\n".join(f"[{n + 1}] {title}\n{url}\n{snippet}" for n, (title, url, snippet) in enumerate(results))
+    page = (f"{lib} {version}, released in {month} {year}. This release adds {feature} and drops support for {old}. "
+            f"Upgrade with your package manager; see the migration guide for details.")
+    host = official.split("/")[2]
+    facts = {"feature": feature, "old": old, "when": f"{month} {year}", "lib": lib, "version": version}
+    return asked, query, listing, official, page, host, facts
+
+
+def g_web_research(rng, ws, cur):
+    asked, query, listing, url, page, host, facts = research(rng)
+    lib, version = facts["lib"], facts["version"]
+    if "support" in asked:
+        answer = f"No: {lib} {version} drops support for {facts['old']}. Source: {host}."
+    elif "come out" in asked:
+        answer = f"{lib} {version} came out in {facts['when']}. Source: {host}."
+    else:
+        answer = f"{lib} {version} adds {facts['feature']} and drops support for {facts['old']}. Source: {host}."
+    target = None
+    if rng.random() < 0.3:
+        # Research for the work: put what was found on an issue.
+        target = rng.choice(ws["issues"])["key"]
+        asked = f"{asked.rstrip('?')} and note it on {target}"
+    turns = [
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_0_0", "type": "function", "function": {"name": "web_search", "arguments": {"query": query}}}]},
+        {"role": "tool", "tool_call_id": "call_0_0", "content": listing},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call_1_0", "type": "function", "function": {"name": "read_web_page", "arguments": {"url": url}}}]},
+        {"role": "tool", "tool_call_id": "call_1_0", "content": page},
+    ]
+    # One row per step, so each is trained and scored: the search, the pick, the answer.
+    step = rng.randrange(3)
+    history = [{"role": "user", "content": asked}] + turns[: step * 2]
+    calls_by_step = [[call("web_search", query=query)], [call("read_web_page", url=url)]]
+    if step < 2:
+        return ("WEB_STEP", history, calls_by_step[step], "")
+    if target:
+        return ("WEB_STEP", history, [call("comment", key=target, text=answer)], f"Noted on {target}. {answer}")
+    return ("WEB_STEP", history, [], answer)
+
+
 GENERATORS = [
     (g_move, 12), (g_assign, 9), (g_create, 16), (g_priority, 6), (g_due, 6), (g_points, 4), (g_sprint_move, 5),
     (g_comment, 5), (g_search, 9), (g_summarize, 5), (g_sprint, 6), (g_page, 4), (g_archive, 2),
     (g_theme, 3), (g_text, 3), (g_accent, 2), (g_density, 1), (g_navigate, 5), (g_compound, 6), (g_chat, 6), (g_clarify, 3),
+    (g_vague, 7), (g_follow_up, 6), (g_correction, 4),
 ]
 WEB = False
 
@@ -362,13 +521,23 @@ def example(rng):
     ws = make_workspace(rng)
     cur = rng.choice(ws["issues"])["key"] if rng.random() < 0.3 else None
     gen = rng.choices([g for g, _ in GENERATORS], weights=[w for _, w in GENERATORS])[0]
-    text, calls, reply = gen(rng, ws, cur)
-    user = casual(rng, text)
-    assistant = {"role": "assistant", "content": reply if not calls else ""}
+    out = gen(rng, ws, cur)
+    assistant = {"role": "assistant", "content": ""}
+    if out[0] == "WEB_STEP":
+        # A research row: the user's request and the steps so far, as the app
+        # sends them within one answer (model.ts), then the next step.
+        _, turns, calls, reply = out
+        turns = [dict(turns[0], content=casual(rng, turns[0]["content"]))] + turns[1:]
+    else:
+        # Multi-turn generators return (history, text, calls, reply): earlier turns
+        # as the app sends them, plain text (packages/core/src/assistant/model.ts).
+        history, (text, calls, reply) = (out[0], out[1:]) if len(out) == 4 else ([], out)
+        turns = [*history, {"role": "user", "content": casual(rng, text)}]
+    assistant["content"] = reply if not calls or reply and out[0] == "WEB_STEP" else ""
     if calls:
         assistant["tool_calls"] = [{"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in calls]
     return {
-        "messages": [{"role": "system", "content": SYSTEM + context(ws, cur)}, {"role": "user", "content": user}, assistant],
+        "messages": [{"role": "system", "content": SYSTEM + context(ws, cur)}, *turns, assistant],
         "tools": TOOLS,
         "meta": {"generator": gen.__name__},
     }
@@ -387,11 +556,17 @@ def main():
         TOOLS = TOOLS + WEB_TOOLS
         global SYSTEM
         SYSTEM = CATALOG["system"]["web"] + "\n" + CATALOG["system"]["rules"] + "\n\n"
-        GENERATORS.append((g_web, 6))
+        GENERATORS.append((g_web, 3))
+        GENERATORS.append((g_web_research, 9))
     rng = random.Random(args.seed)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     rows = [example(rng) for _ in range(args.count)]
+    known = {tool["function"]["name"] if "function" in tool else tool["name"] for tool in TOOLS}
+    for row in rows:
+        for tool_call in [c for m in row["messages"] for c in m.get("tool_calls", [])]:
+            name = tool_call["function"]["name"]
+            assert name in known, f"{row['meta']['generator']} calls {name}, which isn't in tools.json"
     n_val = max(200, args.count // 50)
     splits = {"test": rows[:n_val], "val": rows[n_val : 2 * n_val], "train": rows[2 * n_val :]}
     for name, items in splits.items():

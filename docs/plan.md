@@ -200,10 +200,10 @@ paying for.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| D1 | Harder training data: vague references ("the Safari one"), corrections, follow-ups, relative dates | Real requests are messy | M |
-| D2 | Multi-turn web training data (search → read → answer with sources) | The AI + Web model | M |
-| D3 | Evaluation in CI with a pass mark; compare base vs trained | No silent regressions | M |
-| D4 | RunPod one-command script: create data, train 2B and 4B, eval, export, upload | Your training day is one command | M |
+| D1 ✅ | Harder training data: vague references ("the Safari one", asking when several match), corrections, follow-ups, relative dates ("next friday", "end of week", "in two weeks") in `ml/generate_dataset.py` | Real requests are messy | M |
+| D2 ✅ | Multi-turn web training data (search → read → answer with sources, or put what was found on an issue), one row per step | The AI + Web model | M |
+| D3 ✅ | Evaluation with a pass mark and a comparison (`ml/eval.py --min-exact --compare`); CI checks the data and the scorer with no model (`ml/test_ml.py`) and that `tools.json` matches the app. Scoring a real model runs on the pod, in `ml/runpod.sh` | No silent regressions | M |
+| D4 ✅ | RunPod one-command script (`ml/runpod.sh`): create data, score the base, train 2B and 4B, export, score against the pass mark, upload, write the model list for you to sign | Your training day is one command | M |
 | D5 | Ship model 1: Hermione AI 2B (you train; app downloads via A3) | The headline Pro feature | S |
 | D6 | Assistant shows its plan for multi-step work: Apply / Edit / Cancel | Trust (research) | M |
 | D7 | Fields set by AI get a sparkle; hover shows why | Transparency | S |

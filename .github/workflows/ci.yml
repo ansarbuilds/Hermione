@@ -25,6 +25,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm build:web
+      # The training kit: its tools match the app's, its data is consistent,
+      # and its scorer works (no model needed; ml/test_ml.py).
+      - run: pnpm ai:schema && git diff --exit-code ml/tools.json
+      - run: python3 -I ml/test_ml.py
 
   e2e:
     runs-on: ubuntu-24.04
