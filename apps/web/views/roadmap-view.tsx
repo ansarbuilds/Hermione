@@ -2,7 +2,7 @@ import { can } from "@hermione/domain";
 import { Icon } from "@/components/icons";
 import { Roadmap } from "@/components/roadmap";
 import { epicOf } from "@/lib/epics";
-import { currentMember } from "@hermione/core";
+import { currentMember, dependencyWarnings, epicDependencies } from "@hermione/core";
 import type { Workspace } from "@hermione/domain";
 
 /** Shared by the Next.js page and the Vite app. */
@@ -11,6 +11,7 @@ export function RoadmapView({ workspace }: { workspace: Workspace }) {
   const statuses = new Map(workspace.workflow.statuses.map((status) => [status.id, status]));
   const byId = new Map(workspace.issues.map((issue) => [issue.id, issue]));
   const epics = workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived);
+  const waits = epicDependencies(workspace);
 
   return (
     <section className="page">
@@ -21,7 +22,7 @@ export function RoadmapView({ workspace }: { workspace: Workspace }) {
             Planning
           </p>
           <h1>Roadmap</h1>
-          <p className="lede">Epics over time. Drag a bar to move it, or its ends to change when it starts and finishes. The fill shows how many child issues are done.</p>
+          <p className="lede">Epics over time. Drag a bar to move it, or its ends to change when it starts and finishes. The fill shows how many child issues are done; arrows show what waits on what.</p>
         </div>
       </header>
       <Roadmap
@@ -41,6 +42,7 @@ export function RoadmapView({ workspace }: { workspace: Workspace }) {
             done: children.filter((issue) => statuses.get(issue.statusId)?.category === "done").length,
             total: children.length,
             statusKey: statuses.get(epic.statusId)?.key ?? "todo",
+            waitsOn: [...(waits.get(epic.id) ?? [])],
           };
         })}
       />

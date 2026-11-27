@@ -19,5 +19,6 @@ export * from "./triage";
 export * from "./issue-templates";
 export * from "./quick-add";
 export * from "./recurring";
+export * from "./roadmap";
 export * from "./today";
 export * from "./filter";

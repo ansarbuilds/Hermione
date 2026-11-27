@@ -1660,8 +1660,12 @@ html[data-theme="dark"] .card-epic { color: #c4b5fd; background: rgba(139, 92, 2
 .roadmap-months { position: relative; }
 .roadmap-months span { position: absolute; top: 12px; padding-left: 8px; border-left: 1px solid var(--line-strong); color: var(--ink-soft); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .roadmap-row { position: relative; }
+.roadmap-arrows { position: absolute; inset: 0 auto auto 0; z-index: 2; pointer-events: none; overflow: visible; }
+.roadmap-arrows path { fill: none; stroke: var(--ink-soft); stroke-width: 1.6; }
+.roadmap-arrows path[data-late] { stroke: var(--p-high); stroke-dasharray: 4 3; }
+.roadmap-warning { display: inline-flex; margin-left: auto; color: var(--p-high); }
 .roadmap-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: 8px; background: var(--p-high); z-index: 2; pointer-events: none; }
-.roadmap-today span { position: absolute; top: 40px; left: 4px; padding: 1px 6px; border-radius: 6px; background: var(--p-high); color: #fff; font-size: 10.5px; font-weight: 700; }
+.roadmap-today span { position: absolute; top: 40px; left: 4px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--p-high) 100%, black 28%); color: #fff; font-size: 10.5px; font-weight: 700; }
 .roadmap-bar { position: absolute; top: 11px; height: 30px; border-radius: 9px; background: color-mix(in srgb, #8b5cf6 22%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #8b5cf6 45%, transparent), var(--shadow-xs); overflow: hidden; cursor: grab; touch-action: none; transition: box-shadow var(--dur) var(--ease); }
 .roadmap-bar:hover { box-shadow: inset 0 0 0 1.5px #8b5cf6, 0 8px 18px -8px rgba(139,92,246,0.6); }
 .roadmap-bar[data-dragging="true"] { cursor: grabbing; box-shadow: inset 0 0 0 2px #8b5cf6, 0 12px 24px -8px rgba(139,92,246,0.7); }
