@@ -7,11 +7,12 @@ import { CommentThread } from "@/components/issue-panels";
 import { Markdown } from "@/components/markdown";
 import { InlineCommenter, PageLook, PageMenu, RestoreVersion, TableOfContents } from "@/components/page-tools";
 import { PageTree } from "@/components/page-tree";
+import { Backlinks } from "@/components/backlinks";
 import { treePages } from "@/lib/tree";
 import { formatTimestamp } from "@/lib/format";
 import type { PageVersion } from "@hermione/core";
 import { markdownContext } from "@/lib/refs";
-import { currentMember, openConflict } from "@hermione/core";
+import { backlinks, currentMember, openConflict } from "@hermione/core";
 
 
 
@@ -134,6 +135,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
             <Markdown source={body} users={refs.users} issues={refs.issues} />
           </div>
           {!shown ? <InlineCommenter slug={workspace.slug} pageId={page.id} canComment={canComment} /> : null}
+          {!shown ? <Backlinks links={backlinks(workspace, { pageSlug: page.slug })} /> : null}
           {versions.length > 0 ? (
             <details className="history" open={Boolean(shown)}>
               <summary>

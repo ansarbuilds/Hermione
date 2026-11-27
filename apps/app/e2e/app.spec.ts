@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -377,6 +377,20 @@ test("several cards picked with Shift-click and X move together", async ({ page 
   await expect(todo.locator("[data-card-id]").filter({ hasText: second })).toBeVisible();
   await bar.getByRole("button", { name: "Clear selection" }).click();
   await expect(page.getByRole("toolbar", { name: /selected$/ })).toHaveCount(0);
+});
+
+test("an issue mentioned in a comment lists where it was mentioned", async ({ page }) => {
+  await page.goto(`${W}/issues/HER-5`);
+  await settle(page);
+  await page.getByRole("textbox", { name: "Add a comment" }).fill("This waits on HER-6");
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(page.locator(".comments").getByText("This waits on")).toBeVisible();
+  await page.goto(`${W}/issues/HER-6`);
+  await settle(page);
+  const linked = page.getByRole("region", { name: /Linked from/ });
+  await expect(linked.getByRole("link", { name: /HER-5.*in a comment/ })).toBeVisible();
+  await linked.getByRole("link", { name: /HER-5/ }).click();
+  await expect(page).toHaveURL(/issues\/HER-5$/);
 });
 
 test("an issue's priority changes in place and a comment is added", async ({ page }) => {

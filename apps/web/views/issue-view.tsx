@@ -16,10 +16,11 @@ import {
   WorkLog,
 } from "@/components/issue-panels";
 import { Markdown } from "@/components/markdown";
+import { Backlinks } from "@/components/backlinks";
 import { formatTimestamp } from "@/lib/format";
 import { issueFormOptions } from "@/lib/issue-form-options";
 import { markdownContext } from "@/lib/refs";
-import { aiSetFields, currentMember, suggestTriage } from "@hermione/core";
+import { aiSetFields, backlinks, currentMember, suggestTriage } from "@hermione/core";
 import type { Workspace } from "@hermione/domain";
 
 /** Shared by the Next.js page and the Vite app. */
@@ -115,6 +116,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
               </p>
             )}
           </section>
+          <Backlinks links={backlinks(workspace, { issueKey: issue.key })} />
           {children.length > 0 || issue.type === "epic" || issue.type === "story" ? (
             <Subtasks
               slug={workspace.slug}
