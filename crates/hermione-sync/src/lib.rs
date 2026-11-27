@@ -14,6 +14,7 @@
 //! Between devices, changes travel as sealed, signed [`envelope`]s;
 //! [`exchange`] turns a replica's new changes into envelopes and back.
 
+pub mod blobs;
 pub mod devices;
 pub mod envelope;
 pub mod exchange;

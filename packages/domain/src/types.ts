@@ -114,6 +114,8 @@ export interface Attachment {
   contentType: string;
   addedAt: string;
   authorId: string;
+  /** With sync on: the name the sealed file is stored under on the relay (E10), fetched when opened. */
+  blob?: string;
 }
 
 export interface Activity {

@@ -845,3 +845,64 @@ async fn a_snapshot_lets_old_envelopes_go_and_a_device_catches_up_from_it() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn attachments_go_up_in_parts_and_come_down_when_opened() {
+    let api = Api::new(Config::default());
+    let (a, b, _) = devices();
+    let vault = envelope::new_vault_id();
+    let keys = Keyring::new(VaultKey::generate(1));
+    let mut list = Devices::default();
+    list.add(a.key.id());
+    list.add(b.key.id());
+    api.create(&vault, &a.key, None).await;
+    let token_a = api.sign_in(&vault, &a.key).await.unwrap();
+    api.post(
+        &format!("/v1/vaults/{}/devices", hex(&vault)),
+        Some(&token_a),
+        json!({ "device": hex(&b.key.id()) }),
+    )
+    .await;
+    let token_b = api.sign_in(&vault, &b.key).await.unwrap();
+
+    let file = b"a screenshot, say".repeat(1000);
+    let (name, parts) = hermione_sync::blobs::seal_blob(&vault, &keys, &a.key, &file).unwrap();
+    let uri = |part: usize| format!("/v1/vaults/{}/blobs/{name}/{part}", hex(&vault));
+    let put = |part: usize, token: &str, body: Vec<u8>| {
+        let (uri, token, api) = (uri(part), token.to_string(), &api);
+        async move {
+            api.call(Method::PUT, &uri, Some(&token), Body::from(body))
+                .await
+        }
+    };
+    assert_eq!(
+        put(2, &token_a, parts[0].clone()).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        put(1, &token_b, parts[0].clone()).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        put(1, &token_a, parts[0].clone()).await.status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        put(1, &token_a, parts[0].clone()).await.status,
+        StatusCode::OK,
+        "again is fine"
+    );
+
+    let got = api
+        .call(Method::GET, &uri(1), Some(&token_b), Body::empty())
+        .await;
+    assert_eq!(got.status, StatusCode::OK);
+    let opened = hermione_sync::blobs::open_blob(&name, &[got.body], &vault, &list, &keys).unwrap();
+    assert_eq!(opened, file);
+    assert_eq!(
+        api.call(Method::GET, &uri(2), Some(&token_b), Body::empty())
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+}

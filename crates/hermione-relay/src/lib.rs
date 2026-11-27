@@ -174,6 +174,17 @@ CREATE TABLE IF NOT EXISTS snapshots (
   at INTEGER NOT NULL,
   PRIMARY KEY (vault, doc)
 );
+-- E10: sealed attachment parts, kept until the vault is deleted.
+CREATE TABLE IF NOT EXISTS blobs (
+  vault BLOB NOT NULL,
+  name TEXT NOT NULL,
+  part INTEGER NOT NULL,
+  parts INTEGER NOT NULL,
+  device BLOB NOT NULL,
+  body BLOB NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (vault, name, part)
+);
 INSERT OR IGNORE INTO device_seqs (vault, doc, device, last)
   SELECT vault, doc, device, MAX(device_seq) FROM envelopes GROUP BY vault, doc, device;
 ";
@@ -1067,6 +1078,112 @@ async fn get_snapshot(
     Ok(response)
 }
 
+/// E10: store one sealed part of an attachment. Parts never change: sending
+/// the same one again is fine, a different one under the same name isn't.
+async fn put_blob(
+    State(relay): Shared,
+    UrlPath((vault, name, part)): UrlPath<(String, String, u64)>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<impl IntoResponse, Fail> {
+    let vault: VaultId = unhex(&vault, "vault id")?;
+    let session = relay.session(bearer(&headers), &vault)?;
+    let devices = relay.active_devices(&vault)?;
+    let header = envelope::verify(&body, &vault, &devices)
+        .map_err(|error| Fail::new(StatusCode::BAD_REQUEST, &error.to_string()))?;
+    let (named, parts) = hermione_sync::blobs::parse_part_doc(&header.doc)
+        .ok_or_else(|| Fail::new(StatusCode::BAD_REQUEST, "That isn't part of an attachment."))?;
+    if named != name || header.seq != part || part == 0 || part > parts {
+        return Err(Fail::new(
+            StatusCode::BAD_REQUEST,
+            "That part is for another attachment or place.",
+        ));
+    }
+    if header.device != session.device {
+        return Err(Fail::new(
+            StatusCode::FORBIDDEN,
+            "A device can only upload parts it signed.",
+        ));
+    }
+    let mut db = relay.db();
+    let tx = db.transaction().map_err(Fail::db)?;
+    let held: Option<(i64, Vec<u8>)> = tx
+        .query_row(
+            "SELECT parts, body FROM blobs WHERE vault = ?1 AND name = ?2 AND part = ?3",
+            params![&vault[..], &name, part as i64],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(Fail::db)?;
+    if let Some((held_parts, _)) = held {
+        // Another device may seal the same file: same name, its own envelope. Keep the first.
+        if held_parts as u64 != parts {
+            return Err(Fail::new(
+                StatusCode::CONFLICT,
+                "That attachment is already stored with another number of parts.",
+            ));
+        }
+        return Ok((StatusCode::OK, Json(json!({ "stored": false }))));
+    }
+    let bytes_used: i64 = tx
+        .query_row(
+            "SELECT bytes FROM vaults WHERE id = ?1",
+            [&vault[..]],
+            |row| row.get(0),
+        )
+        .map_err(Fail::db)?;
+    if bytes_used as u64 + body.len() as u64 > relay.config.quota_bytes {
+        return Err(Fail::new(
+            StatusCode::INSUFFICIENT_STORAGE,
+            "This vault is full.",
+        ));
+    }
+    tx.execute(
+        "INSERT INTO blobs (vault, name, part, parts, device, body, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![&vault[..], &name, part as i64, parts as i64, &session.device[..], &body[..], now()],
+    )
+    .map_err(Fail::db)?;
+    tx.execute(
+        "UPDATE vaults SET bytes = bytes + ?2 WHERE id = ?1",
+        params![&vault[..], body.len() as i64],
+    )
+    .map_err(Fail::db)?;
+    tx.commit().map_err(Fail::db)?;
+    Ok((StatusCode::CREATED, Json(json!({ "stored": true }))))
+}
+
+/// One sealed part of an attachment, with `x-hermione-parts`: how many there are.
+async fn get_blob(
+    State(relay): Shared,
+    UrlPath((vault, name, part)): UrlPath<(String, String, u64)>,
+    headers: HeaderMap,
+) -> Result<Response, Fail> {
+    let vault: VaultId = unhex(&vault, "vault id")?;
+    relay.session(bearer(&headers), &vault)?;
+    let found: Option<(i64, Vec<u8>)> = relay
+        .db()
+        .query_row(
+            "SELECT parts, body FROM blobs WHERE vault = ?1 AND name = ?2 AND part = ?3",
+            params![&vault[..], &name, part as i64],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(Fail::db)?;
+    let (parts, body) =
+        found.ok_or_else(|| Fail::new(StatusCode::NOT_FOUND, "No such part of an attachment."))?;
+    let mut response = body.into_response();
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
+    );
+    headers.insert(
+        "x-hermione-parts",
+        HeaderValue::from_str(&parts.to_string()).expect("digits"),
+    );
+    Ok(response)
+}
+
 /// Delete the vault and everything stored for it. Local copies are untouched.
 async fn delete_vault(
     State(relay): Shared,
@@ -1082,6 +1199,7 @@ async fn delete_vault(
             "envelopes WHERE vault",
             "device_seqs WHERE vault",
             "snapshots WHERE vault",
+            "blobs WHERE vault",
             "devices WHERE vault",
             "key_boxes WHERE vault",
             "recovery WHERE vault",
@@ -1198,6 +1316,10 @@ pub fn router(relay: Arc<Relay>) -> Router {
         )
         .route("/v1/vaults/{vault}/watch", get(watch))
         .route("/v1/vaults/{vault}/docs/{*doc}", get(read).post(append))
+        .route(
+            "/v1/vaults/{vault}/blobs/{name}/{part}",
+            get(get_blob).put(put_blob),
+        )
         .route(
             "/v1/vaults/{vault}/snapshots/{*doc}",
             get(get_snapshot).put(put_snapshot),

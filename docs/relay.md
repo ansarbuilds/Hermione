@@ -88,6 +88,7 @@ keep their own copies, and can upload again to a new relay.
 | `GET /v1/vaults/{vault}/docs/{doc}?after=n&limit=k` | envelopes after cursor `n`, each as an 8-byte cursor and a frame; `x-hermione-more: true` when there are more |
 | `GET /v1/vaults/{vault}/changes?after=n` | which documents have something after `n`; `snapshot` is set when a snapshot replaced envelopes after `n`, so fetch it first |
 | `PUT /v1/vaults/{vault}/snapshots/{doc}?through=n` | store a sealed snapshot of a document holding everything up to cursor `n`, and drop those envelopes; `409` if the relay has one as recent |
+| `GET`/`PUT /v1/vaults/{vault}/blobs/{name}/{part}` | one sealed part of an attachment (up to 4 MiB, numbered from 1), with `x-hermione-parts` on reads; parts never change |
 | `GET /v1/vaults/{vault}/snapshots/{doc}` | the latest snapshot, with `x-hermione-through`: read envelopes after that next |
 | `GET`/`POST /v1/vaults/{vault}/devices` | the device list and the current key `epoch`; add a paired device |
 | `DELETE /v1/vaults/{vault}/devices/{device}?epoch=n` | remove a device and start key epoch `n`, which must be the current epoch plus one; otherwise `409` with the current `epoch` |

@@ -159,7 +159,10 @@ Each envelope carries:
 - **Attachments** are not in the documents. Each file is sealed with a key
   derived from the vault key and stored under the keyed hash
   (HMAC-SHA256) of its contents, so the relay can't recognise a known file by
-  its hash. Devices fetch them when opened (E10).
+  its hash. Devices fetch them when opened (E10). Built in `blobs.rs`: a file
+  is cut into 4 MiB parts, each an envelope called `blob/<name>/<parts>`; the
+  attachment record carries the `blob` name. Removed attachments stay on the
+  relay until the vault is deleted; clearing them is later work.
 
 ### 4. Keys, pairing and recovery
 
@@ -249,7 +252,7 @@ an object store) for blobs. One binary and a Docker image (E4).
 | `GET /v1/vaults/{vault}/docs/{doc}?after=n` | envelopes after `n`, or a snapshot then the rest |
 | `GET /v1/vaults/{vault}/changes?after=cursor` | which documents changed (so a phone doesn't ask about every project) |
 | `PUT`/`GET /v1/vaults/{vault}/snapshots/{doc}?through=n` | a sealed whole copy of the document holding every envelope up to cursor `n`; the relay drops those envelopes (E11) |
-| `PUT`/`GET /v1/vaults/{vault}/blobs/{hash}` | sealed attachments |
+| `PUT`/`GET /v1/vaults/{vault}/blobs/{name}/{part}` | sealed attachments, in parts of up to 4 MiB (E10) |
 | `GET`/`DELETE /v1/vaults/{vault}/devices/...` | public keys, the sealed vault keys, revoking |
 | WebSocket `/v1/vaults/{vault}/watch` | "something new" pings while the app is open |
 
