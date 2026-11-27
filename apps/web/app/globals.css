@@ -2166,6 +2166,19 @@ html[data-text="larger"] body { zoom: 1.22; }
 .filter-problem { margin: 0; font-size: 12px; color: color-mix(in srgb, var(--p-high) 58%, var(--ink)); }
 .grid-table .group-row th { position: sticky; top: 0; z-index: 1; padding: 14px 12px 6px; background: var(--bg); text-align: left; font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .grid-table .group-row .count { margin-left: 6px; color: var(--ink-soft); font-weight: 500; }
+.myday { display: grid; gap: 16px; max-width: 860px; }
+.myday-list { display: grid; gap: 2px; margin: 8px 0; padding: 0; list-style: none; }
+.myday-row { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; border-radius: 10px; }
+.myday-row:hover { background: var(--hover); }
+.myday-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+.myday-row[data-done] .myday-summary { text-decoration: line-through; color: var(--ink-soft); }
+.myday-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myday-tools { display: inline-flex; gap: 2px; opacity: 0.6; }
+.myday-row:hover .myday-tools, .myday-row:focus-within .myday-tools { opacity: 1; }
+.myday-today { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.myday-cheer { margin: 8px 0 0; font-weight: 600; color: var(--accent-text); }
+.myday-why { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.myday-why[data-why="late"] { background: color-mix(in srgb, var(--p-high) 14%, transparent); color: color-mix(in srgb, var(--p-high) 100%, black 30%); }
 .workload td { vertical-align: top; }
 .workload td[data-over] { background: color-mix(in srgb, var(--p-high) 10%, transparent); }
 .workload-cell { display: grid; gap: 2px; color: inherit; text-decoration: none; }

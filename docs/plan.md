@@ -136,7 +136,7 @@ items.
 | C11 ✅ | Calendar view by due date | Deadlines at a glance | M |
 | C12 ✅ | Dependencies on the roadmap: blocked-by arrows, warnings | Plan realistically | L |
 | C13 ✅ | Workload view: points per person per sprint | Spot overload | M |
-| C14 | "My day": pick today's issues, a focused list | The Things-style daily habit | M |
+| C14 ✅ | "My day": pick today's issues, a focused list | The Things-style daily habit | M |
 | C15 | Spotlight indexing: find issues from macOS search | Native feel | M |
 | C16 | Recent items and search filters in ⌘K | Faster jumping | S |
 | C17 | Every action and setting searchable in ⌘K | Keyboard-first | S |

@@ -48,6 +48,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
+    { kind: "nav", id: "nav-my-day", label: "My day", href: `${base}/my-day`, icon: "sun" },
     { kind: "nav", id: "nav-workload", label: "Workload", href: `${base}/workload`, icon: "users" },
     { kind: "nav", id: "nav-calendar", label: "Calendar", href: `${base}/calendar`, icon: "calendar" },
     { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },

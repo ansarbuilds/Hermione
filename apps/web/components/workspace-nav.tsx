@@ -53,6 +53,14 @@ export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; c
             <span className="side-label">Home</span>
           </span>
         </Link>
+        <Link href={`${home}/my-day`} aria-current={pathname === `${home}/my-day` ? "page" : undefined} title="My day">
+          <span className="nav-label">
+            <span className="nav-icon" data-section="my-day">
+              <Icon name="sun" size={15} />
+            </span>
+            <span className="side-label">My day</span>
+          </span>
+        </Link>
         <Link href={`${home}/inbox`} aria-current={pathname === `${home}/inbox` ? "page" : undefined} title="Inbox">
           <span className="nav-label">
             <span className="nav-icon" data-section="inbox">

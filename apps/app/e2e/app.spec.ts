@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -57,6 +57,21 @@ test("the workload shows open points per person and links to their issues", asyn
   await cell.click();
   await expect(page).toHaveURL(/\/issues\?assignee=/);
   await expect(page.locator("tbody tr").first()).toBeVisible();
+});
+
+test("My day: add an issue, reorder, keep it after a reload, and tick it done", async ({ page }) => {
+  await page.goto(`${W}/my-day`);
+  await expect(page.getByRole("heading", { name: "My day", level: 1 })).toBeVisible();
+  const add = page.getByRole("button", { name: /^Add HER-\d+ to My day$/ });
+  const first = (await add.first().getAttribute("aria-label"))!.match(/HER-\d+/)![0];
+  await add.first().click();
+  const today = page.getByRole("region", { name: "Today" });
+  await expect(today.getByRole("link", { name: first })).toBeVisible();
+  await page.reload();
+  await expect(today.getByRole("link", { name: first })).toBeVisible();
+  await today.getByRole("checkbox", { name: `Mark ${first} done` }).check();
+  await expect(today).toContainText("1 of 1 done");
+  await expect(page.getByText("All done for today.")).toBeVisible();
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {
