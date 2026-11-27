@@ -83,3 +83,12 @@ export async function deletePage(slug: string, pageId: string) {
 export async function trashPage(slug: string, pageId: string) {
   return attempt(() => commit(slug, { type: "page.delete", pageId }));
 }
+
+/** Keep a page's content as a template for new pages (C34). */
+export async function savePageTemplate(slug: string, template: { name: string; description?: string; icon?: string; title: string; body: string }) {
+  return attempt(() => commit(slug, { type: "pageTemplate.save", ...template }));
+}
+
+export async function deletePageTemplate(slug: string, id: string) {
+  return attempt(() => commit(slug, { type: "pageTemplate.delete", id }));
+}

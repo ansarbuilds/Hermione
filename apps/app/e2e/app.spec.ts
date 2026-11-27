@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`, `${W}/portfolio`, `${W}/goals`, `${W}/settings?section=workflow`, `${W}/settings?section=automations`, `${W}/issues/HER-6`, `${W}/pages/new`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -470,6 +470,23 @@ test("a page shows a live issue list from a /issues line", async ({ page }) => {
   await expect(list).toBeVisible();
   await expect(list.getByRole("link", { name: "Open in Issues" })).toHaveAttribute("href", /q=type%3Abug%20is%3Aopen/);
   expect(await list.locator("li").count()).toBeGreaterThan(0);
+});
+
+test("a page saved as a template starts new pages, and the template can be removed", async ({ page }) => {
+  await page.goto(`${W}/pages/getting-started`);
+  await settle(page);
+  await page.getByRole("button", { name: "Save as template" }).click();
+  await page.getByRole("textbox", { name: "Template name" }).fill("Team onboarding");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save as template" })).toBeVisible();
+  await page.goto(`${W}/pages/new`);
+  await settle(page);
+  await page.getByRole("link", { name: /Team onboarding/ }).click();
+  await expect(page.getByRole("textbox", { name: "Content" })).not.toHaveValue("");
+  await page.goto(`${W}/pages/new`);
+  await settle(page);
+  await page.getByRole("button", { name: "Delete the template Team onboarding" }).click();
+  await expect(page.getByRole("link", { name: /Team onboarding/ })).toHaveCount(0);
 });
 
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {

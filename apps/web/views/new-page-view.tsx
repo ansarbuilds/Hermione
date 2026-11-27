@@ -2,6 +2,9 @@ import Link from "next/link";
 import { PageForm } from "@/components/page-form";
 import { parentOptions } from "@/lib/page-options";
 import { pageTemplates } from "@/lib/templates";
+import { DeleteTemplate } from "@/components/page-tools";
+import { can } from "@hermione/domain";
+import { currentMember } from "@hermione/core";
 import { createPage } from "@/app/w/[workspace]/pages/actions";
 import type { Workspace } from "@hermione/domain";
 
@@ -9,7 +12,11 @@ import type { Workspace } from "@hermione/domain";
 export function NewPageView({ workspace, parent, templateId }: { workspace: Workspace; parent?: string; templateId?: string }) {
   const base = `/w/${workspace.slug}`;
   const parentPage = workspace.pages.find((page) => page.slug === parent);
-  const templates = pageTemplates();
+  // The team's own templates (C34) come first, then the built-in ones.
+  const own = (workspace.pageTemplates ?? []).map((item) => ({ ...item, id: `custom-${item.id}`, recordId: item.id }));
+  const templates = [...own, ...pageTemplates().map((item) => ({ ...item, recordId: null as string | null }))];
+  const me = currentMember(workspace);
+  const canManage = Boolean(me && can(me.membership, "page.create"));
   const template = templates.find((item) => item.id === templateId);
   const query = (id: string) => `${base}/pages/new?${new URLSearchParams({ ...(parent ? { parent } : {}), template: id })}`;
 
@@ -46,8 +53,9 @@ export function NewPageView({ workspace, parent, templateId }: { workspace: Work
               <Link href={query(item.id)}>
                 <span className="template-icon" aria-hidden="true">{item.icon}</span>
                 <strong>{item.name}</strong>
-                <span className="muted">{item.description}</span>
+                <span className="muted">{item.description || (item.recordId ? "Saved by your team." : "")}</span>
               </Link>
+              {item.recordId && canManage ? <DeleteTemplate slug={workspace.slug} id={item.recordId} name={item.name} /> : null}
             </li>
           ))}
         </ul>

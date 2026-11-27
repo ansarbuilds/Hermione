@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addComment } from "@/app/w/[workspace]/issues/work-actions";
-import { deletePage, restorePageVersion, setPageArchived, setPageLook } from "@/app/w/[workspace]/pages/actions";
+import { deletePage, deletePageTemplate, restorePageVersion, savePageTemplate, setPageArchived, setPageLook } from "@/app/w/[workspace]/pages/actions";
 import { Icon } from "./icons";
 import { useAction } from "./use-action";
 
@@ -112,6 +112,49 @@ export function PageMenu({ slug, pageId, archived, hasChildren }: { slug: string
         </button>
       )}
     </>
+  );
+}
+
+/** "Save as template" (C34): keeps this page's text so new pages can start from it. */
+export function SaveAsTemplate({ slug, title, body, icon }: { slug: string; title: string; body: string; icon: string | null }) {
+  const { run, pending } = useAction();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState(title);
+  if (!naming) {
+    return (
+      <button type="button" className="button button-ghost" onClick={() => setNaming(true)}>
+        <Icon name="copy" size={15} />
+        Save as template
+      </button>
+    );
+  }
+  return (
+    <form
+      className="confirm template-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const ok = await run(() => savePageTemplate(slug, { name, icon: icon ?? undefined, title, body }), `Saved “${name.trim()}” as a template.`);
+        if (ok) setNaming(false);
+      }}
+    >
+      <input autoFocus value={name} onChange={(event) => setName(event.target.value)} aria-label="Template name" maxLength={80} required />
+      <button type="submit" className="button button-sm" disabled={pending}>
+        Save
+      </button>
+      <button type="button" className="button button-sm button-ghost" onClick={() => setNaming(false)}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+/** Remove a saved template from the gallery (C34). */
+export function DeleteTemplate({ slug, id, name }: { slug: string; id: string; name: string }) {
+  const { run } = useAction();
+  return (
+    <button type="button" className="template-delete" aria-label={`Delete the template ${name}`} title="Delete template" onClick={() => run(() => deletePageTemplate(slug, id), `Template “${name}” removed.`)}>
+      <Icon name="trash" size={14} />
+    </button>
   );
 }
 

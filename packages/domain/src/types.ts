@@ -286,6 +286,16 @@ export interface Goal {
   description?: string;
 }
 
+/** A page template a team saved for itself (C34). */
+export interface PageTemplateRecord {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  title: string;
+  body: string;
+}
+
 /** Something deleted, kept 30 days so it can be restored (C24). */
 export interface TrashItem {
   id: string;
@@ -320,6 +330,7 @@ export interface Workspace {
   trash?: TrashItem[];
   goals?: Goal[];
   automations?: Automation[];
+  pageTemplates?: PageTemplateRecord[];
   /** When the inbox was last opened. */
   inboxReadAt?: string | null;
 }

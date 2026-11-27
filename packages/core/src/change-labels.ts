@@ -91,6 +91,10 @@ export function describeChange(change: Change, workspace: Workspace): string {
       return change.id ? `Edited the goal “${change.title}”` : `Added the goal “${change.title}”`;
     case "goal.delete":
       return "Removed a goal";
+    case "pageTemplate.save":
+      return change.id ? `Edited the page template “${change.name}”` : `Saved the page template “${change.name}”`;
+    case "pageTemplate.delete":
+      return "Removed a page template";
     case "goal.link":
       return change.goalId ? `Linked ${keys(change.issueIds)} to a goal` : `Unlinked ${keys(change.issueIds)} from its goal`;
     case "issue.import":

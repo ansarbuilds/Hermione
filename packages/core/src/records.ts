@@ -3,6 +3,7 @@ import {
   type Automation,
   type CustomField,
   type Goal,
+  type PageTemplateRecord,
   type Issue,
   type LabelMeta,
   type Membership,
@@ -33,7 +34,7 @@ type ById<T> = Record<string, T>;
 
 export type WorkspaceRecord = Omit<
   Workspace,
-  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring" | "trash" | "goals" | "automations"
+  "workflow" | "users" | "memberships" | "sprint" | "issues" | "pages" | "sprints" | "releases" | "labels" | "customFields" | "savedViews" | "recurring" | "trash" | "goals" | "automations" | "pageTemplates"
 > & {
   workflow: Omit<Workflow, "statuses"> & { statuses: ById<Status> };
   users: ById<User>;
@@ -51,6 +52,7 @@ export type WorkspaceRecord = Omit<
   trash?: ById<TrashItem>;
   goals?: ById<Goal>;
   automations?: ById<Automation>;
+  pageTemplates?: ById<PageTemplateRecord>;
 };
 
 const byKey = <T>(items: T[] | undefined, key: (item: T) => string): ById<T> => {
@@ -80,6 +82,7 @@ export function toRecord(workspace: Workspace): WorkspaceRecord {
     trash: byKey(rest.trash, id),
     goals: byKey(rest.goals, id),
     automations: byKey(rest.automations, id),
+    pageTemplates: byKey(rest.pageTemplates, id),
   };
 }
 
@@ -109,6 +112,7 @@ export function fromRecord(record: WorkspaceRecord): Workspace {
     trash: values(record.trash),
     goals: values(record.goals),
     automations: values(record.automations),
+    pageTemplates: values(record.pageTemplates),
   }));
 }
 

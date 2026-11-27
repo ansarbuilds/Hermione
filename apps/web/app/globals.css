@@ -3275,3 +3275,10 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
 .issue-query li .muted { margin-left: auto; flex: none; font-size: 12.5px; }
 .issue-query li[data-done] a { color: var(--ink-soft); }
 .issue-query-problem { color: var(--danger); font-size: 13px; }
+
+/* Saved page templates (C34) */
+.template-grid li { position: relative; }
+.template-delete { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-faint); cursor: pointer; }
+.template-delete:hover, .template-delete:focus-visible { background: var(--hover); color: var(--danger); }
+.template-form { display: inline-flex; align-items: center; gap: 6px; }
+.template-form input { min-height: 30px; padding: 2px 8px; border: 0; border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--line-strong); }

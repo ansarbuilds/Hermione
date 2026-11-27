@@ -50,6 +50,7 @@ export function normalizeWorkspace(workspace: Workspace): Workspace {
     recurring: workspace.recurring ?? [],
     trash: workspace.trash ?? [],
     goals: workspace.goals ?? [],
+    pageTemplates: workspace.pageTemplates ?? [],
     automations: workspace.automations ?? [],
     inboxReadAt: workspace.inboxReadAt ?? null,
   };

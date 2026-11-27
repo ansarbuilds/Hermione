@@ -11,6 +11,7 @@ import type { ReleaseInput, SprintInput } from "./sprints";
 import * as recurring from "./recurring";
 import * as trash from "./trash";
 import * as goals from "./goals";
+import * as pageTemplates from "./page-templates";
 import * as automations from "./automations";
 import type { AutomationInput } from "./automations";
 import type { RecurringInput } from "./recurring";
@@ -76,6 +77,8 @@ export type Change =
   | { type: "automation.delete"; id: string }
   | { type: "goal.save"; id?: string; title: string; quarter: string; description?: string }
   | { type: "goal.delete"; goalId: string }
+  | { type: "pageTemplate.save"; id?: string; name: string; description?: string; icon?: string; title: string; body: string }
+  | { type: "pageTemplate.delete"; id: string }
   | { type: "goal.link"; issueIds: string[]; goalId: string | null }
   | { type: "status.save"; id?: string; name: string; category: StatusCategory }
   | { type: "status.move"; statusId: string; direction: -1 | 1 }
@@ -165,6 +168,7 @@ export type Result = {
   "issue.delete": { attachmentIds: string[] };
   "trash.purge": { attachmentIds: string[] };
   "goal.save": { id: string };
+  "pageTemplate.save": { id: string };
   "automation.save": { id: string };
   "comment.add": { id: string };
   "sprint.create": { id: string };
@@ -217,6 +221,8 @@ export function permissionFor(change: Change): Action {
     case "release.delete":
       return "project.manage";
     case "page.create":
+    case "pageTemplate.save":
+    case "pageTemplate.delete":
       return "page.create";
     case "project.update":
     case "project.look":
@@ -439,6 +445,12 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "goal.save":
       result = { id: goals.saveGoal(draft, c, ctx) };
+      break;
+    case "pageTemplate.save":
+      result = { id: pageTemplates.savePageTemplate(draft, c, ctx) };
+      break;
+    case "pageTemplate.delete":
+      pageTemplates.deletePageTemplate(draft, c.id);
       break;
     case "automation.save":
       result = { id: automations.saveAutomation(draft, c.rule, ctx) };

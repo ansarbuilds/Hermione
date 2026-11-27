@@ -29,3 +29,4 @@ export * from "./automations";
 export * from "./today";
 export * from "./filter";
 export * from "./backlinks";
+export * from "./page-templates";
