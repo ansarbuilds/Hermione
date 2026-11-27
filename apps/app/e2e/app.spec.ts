@@ -472,6 +472,24 @@ test("a page shows a live issue list from a /issues line", async ({ page }) => {
   expect(await list.locator("li").count()).toBeGreaterThan(0);
 });
 
+test("a page draws Mermaid flowcharts and sequence diagrams, and keeps other kinds as text", async ({ page }) => {
+  await page.goto(`${W}/pages/new?template=blank`);
+  await settle(page);
+  await page.getByLabel("Title").fill("How sync works");
+  await page.getByRole("textbox", { name: "Content" }).fill(
+    "```mermaid\nflowchart LR\n  A[Edit] --> B{Online?}\n  B -->|yes| C[Relay]\n  B -->|no| D[Wi-Fi]\n```\n\n```mermaid\nsequenceDiagram\n  Mac->>Relay: Sealed change\n  Relay-->>iPad: Sealed change\n```\n\n```mermaid\npie title Pets\n  \"Dogs\": 3\n```",
+  );
+  await page.getByRole("button", { name: "Create page" }).click();
+  const flow = page.getByRole("img", { name: /^Flowchart with 4 steps and 3 links: Edit, Online\?, Relay, Wi-Fi/ });
+  await expect(flow).toBeVisible();
+  await expect(flow.locator("text", { hasText: "yes" })).toHaveCount(1);
+  await expect(page.getByRole("img", { name: "Sequence diagram between Mac, Relay, iPad, 2 messages" })).toBeVisible();
+  await expect(page.getByText("“pie” diagrams aren't drawn in Hermione yet.")).toBeVisible();
+  await settle(page);
+  const results = await new AxeBuilder({ page }).include(".diagram").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).slice(0, 3).join(" | ")}`)).toEqual([]);
+});
+
 test("a page saved as a template starts new pages, and the template can be removed", async ({ page }) => {
   await page.goto(`${W}/pages/getting-started`);
   await settle(page);

@@ -2702,6 +2702,27 @@ html[data-text="larger"] body { zoom: 1.22; }
 }
 .markdown pre code { padding: 0; background: transparent; color: inherit; }
 
+/* Diagrams from ```mermaid blocks (C33), drawn with the theme's own colours. */
+.diagram { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-strong); overflow-x: auto; }
+.diagram-svg { display: block; max-width: 100%; height: auto; margin: 0 auto; font: 500 13px/1 var(--font, inherit); }
+.diagram-node rect, .diagram-node circle, .diagram-node polygon { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.diagram-node path { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+.diagram-node text, .diagram-note text, .diagram-label text, .diagram-message-text { fill: var(--ink); }
+.diagram-message-text, .diagram-label text { font-size: 12px; }
+.diagram-edge { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; }
+.diagram-edge-dotted { stroke-dasharray: 4 4; }
+.diagram-edge-thick { stroke-width: 3; }
+.diagram-head { fill: var(--ink-faint); }
+.diagram-head-open { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; }
+.diagram-label rect { fill: var(--surface-strong); }
+.diagram-lifeline { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.diagram-note rect { fill: var(--chip); stroke: var(--line); }
+.diagram-source { margin-top: 8px; font-size: 12.5px; }
+.diagram-source summary { cursor: pointer; color: var(--ink-soft); width: fit-content; }
+.diagram-text { padding: 0; border: 0; background: none; }
+.diagram-text figcaption { margin-top: 6px; font-size: 12.5px; }
+@media print { .diagram-source { display: none; } }
+
 .version-note {
   padding: 10px 14px;
   border-radius: var(--r-md);

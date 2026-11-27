@@ -8,3 +8,4 @@ export * from "./fixtures";
 export * from "./normalize";
 export * from "./history";
 export * from "./rank";
+export * from "./diagram";

@@ -1,5 +1,6 @@
 import { parseMarkdown, type Attachment, type MarkdownBlock } from "@hermione/domain";
 import { AttachmentImage } from "./file-links";
+import { Diagram } from "./diagram";
 import type { ReactNode } from "react";
 
 export type IssueRef = { key: string; summary: string; statusKey: string; statusName: string; href: string };
@@ -150,6 +151,7 @@ function BlockView({ block, ctx }: { block: MarkdownBlock; ctx: Context }) {
     case "quote":
       return <blockquote>{inline(block.text, ctx)}</blockquote>;
     case "code":
+      if (block.lang === "mermaid") return <Diagram source={block.text} />;
       return (
         <pre data-lang={block.lang}>
           <code>{block.text}</code>
