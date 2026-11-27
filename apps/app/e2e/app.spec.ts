@@ -629,6 +629,45 @@ test("high contrast turns on from Appearance or from macOS, and passes the stric
   await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
 });
 
+test("the daily digest is off until turned on, then shows once a day", async ({ page }) => {
+  // Record notifications instead of showing them.
+  await page.addInitScript(() => {
+    const shown: { title: string; body?: string }[] = [];
+    (window as unknown as { shown: typeof shown }).shown = shown;
+    class Fake {
+      static permission = "granted";
+      static requestPermission = async () => "granted";
+      constructor(title: string, options?: { body?: string }) {
+        shown.push({ title, body: options?.body });
+      }
+    }
+    (window as unknown as { Notification: unknown }).Notification = Fake;
+  });
+  await page.goto(`${W}/settings?section=you`);
+  await settle(page);
+  const toggle = page.getByRole("checkbox", { name: "Send me a daily digest" });
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/Today it would say|Nothing to report today/)).toBeVisible();
+  await toggle.check();
+  await page.getByRole("combobox", { name: "Digest time" }).selectOption("0");
+  // Pretend yesterday's went out, so today's is due now.
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("hermione.digest") ?? "{}");
+    localStorage.setItem("hermione.digest", JSON.stringify({ ...saved, lastSent: "2000-01-01" }));
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shown: unknown[] }).shown.length), { timeout: 15_000 }).toBe(1);
+  const note = await page.evaluate(() => (window as unknown as { shown: { title: string; body: string }[] }).shown[0]!);
+  expect(note.title).toContain("your day");
+  // Not again the same day.
+  await page.reload();
+  await page.waitForTimeout(6_500);
+  expect(await page.evaluate(() => (window as unknown as { shown: unknown[] }).shown.length)).toBe(0);
+  await page.goto(`${W}/settings?section=you`);
+  await settle(page);
+  await page.getByRole("checkbox", { name: "Send me a daily digest" }).uncheck();
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

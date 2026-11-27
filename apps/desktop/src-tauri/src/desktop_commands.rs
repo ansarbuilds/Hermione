@@ -94,6 +94,16 @@ pub fn remind_due(app: AppHandle, items: Vec<DueItem>) {
     show_due(&app, items);
 }
 
+/// The opt-in daily digest (C43): one notification about the day. The page
+/// decides when (once a day, after the hour the person picked) and what it says.
+#[tauri::command]
+#[specta::specta]
+pub fn notify_digest(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    let title: String = title.chars().take(120).collect();
+    let body: String = body.chars().take(400).collect();
+    app.notification().builder().title(title).body(body).show().map_err(|error| error.to_string())
+}
+
 // ---------------------------------------------------------------- updates
 
 #[derive(Serialize, Type)]

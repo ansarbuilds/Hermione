@@ -9,6 +9,8 @@ import { AppearanceControl } from "@/components/appearance";
 import { Avatar } from "@/components/avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "@/components/command-palette";
 import { ContextMenu } from "@/components/context-menu";
+import { DigestRunner } from "@/components/digest";
+import { digestText } from "@/lib/digest";
 import { TimerChip } from "@/components/timer";
 import { UndoHistory } from "@/components/undo-history";
 import { Icon } from "@/components/icons";
@@ -184,6 +186,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
         meId={actor?.user.id ?? null}
         statuses={[...workspace.workflow.statuses].sort((a, b) => a.position - b.position).map((status) => ({ id: status.id, name: status.name }))}
       />
+      <DigestRunner title={digestText(workspace)?.title ?? null} body={digestText(workspace)?.body ?? null} />
       <Shortcuts slug={workspace.slug} />
       <Toaster />
       <Tour />

@@ -126,6 +126,7 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::desktop_commands::save_download,
         crate::desktop_commands::print_page,
         crate::desktop_commands::remind_due,
+        crate::desktop_commands::notify_digest,
         crate::desktop_commands::update_info,
         crate::desktop_commands::data_folder,
         crate::desktop_commands::data_folder_move,

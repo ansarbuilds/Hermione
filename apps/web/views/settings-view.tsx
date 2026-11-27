@@ -13,6 +13,8 @@ import { AutomationSettings } from "@/components/automation-settings";
 import { AboutSettings, PrivacySettings } from "@/components/about-settings";
 import { SyncSettings } from "@/components/sync";
 import { KeyboardSettings } from "@/components/keyboard-settings";
+import { DigestSettings } from "@/components/digest";
+import { digestText } from "@/lib/digest";
 import type { IconName } from "@/components/icons";
 
 const groups: { title: string; items: { id: string; label: string; icon: IconName }[] }[] = [
@@ -91,6 +93,17 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
         </nav>
         <div className="settings-content">
           {section === "you" ? <YouSettings profile={data.profile ?? null} /> : null}
+          {section === "you" ? (
+            <section className="settings-section" id="digest" aria-labelledby="digest-title">
+              <div className="settings-intro">
+                <h2 id="digest-title">Daily digest</h2>
+                <p className="muted">Off unless you turn it on. Once a day, a notification with what's due, what's late and what's waiting in your inbox.</p>
+              </div>
+              <div className="settings-body">
+                <DigestSettings preview={digestText(workspace)} />
+              </div>
+            </section>
+          ) : null}
           {section === "keyboard" ? (
             <section className="settings-section" id="keyboard" aria-labelledby="keyboard-title">
               <div className="settings-intro">

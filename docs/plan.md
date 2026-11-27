@@ -190,7 +190,7 @@ items.
 | --- | --- | --- | --- |
 | C41 ✅ | Navigation chords (G then B for board…) and a shortcut editor | Keyboard-first | M |
 | C42 ✅ | High-contrast theme; glass only on the frame, solid under text | Readability (research) | S |
-| C43 | Daily digest notification (opt-in) | Gentle habit | S |
+| C43 ✅ | Daily digest notification (opt-in) | Gentle habit | S |
 | C44 | French translation (Canada) and i18n groundwork | Your home market | L |
 
 ## Phase D — Hermione AI 1.0
