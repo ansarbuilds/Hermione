@@ -230,6 +230,12 @@ pub struct Engine {
     /// A device that joined with the phrase adds itself to the vault's
     /// device list once it has the vault document.
     pending_device: Option<SignedBoxKey>,
+    /// The file as of the last sync, and the one before: what this device's
+    /// own edits are measured against (see [`Engine::sync`]).
+    base: Option<Value>,
+    prev_base: Option<Value>,
+    /// The revision and fingerprint of the file sync last wrote.
+    written: Option<(i64, [u8; 32])>,
 }
 
 /// A new device waiting to be let in.
@@ -300,6 +306,9 @@ impl Engine {
             inviting: None,
             fresh: false,
             pending_device: None,
+            base: None,
+            prev_base: None,
+            written: None,
         }
     }
 
@@ -375,6 +384,7 @@ impl Engine {
             engine.put_snapshot(transport, &token, &doc, 0)?;
         }
         engine.outbox = Outbox::from_snapshot(&mut engine.replica);
+        engine.base = Some(store.clone());
         engine.last_synced = Some(now());
         Ok((engine, phrase))
     }
@@ -538,7 +548,8 @@ impl Engine {
 
         // Send (a device that just joined has nothing of its own to send yet).
         if !self.fresh {
-            self.replica.commit(store)?;
+            let edits = self.local_edits(store);
+            self.replica.commit(&edits)?;
         }
         let sealed = self.outbox.seal(
             &mut self.replica,
@@ -697,11 +708,45 @@ impl Engine {
                 next = self.replica.projection(store);
             }
         }
-        if !same_data(&next, store) {
+        if same_data(&next, store) {
+            // The file already says it all.
+            self.base = Some(store.clone());
+        } else {
+            next["revision"] = json!(store["revision"].as_i64().unwrap_or(0) + 1);
             out.store = Some(next);
         }
         self.last_synced = Some(now());
         Ok(out)
+    }
+
+    /// The app wrote the store [`Engine::sync`] handed back: what later
+    /// edits are measured against.
+    pub fn written(&mut self, store: &Value) {
+        self.prev_base = self.base.take();
+        self.base = Some(store.clone());
+        self.written = Some((store["revision"].as_i64().unwrap_or(0), fingerprint(store)));
+    }
+
+    /// This device's edits laid over what the documents hold now.
+    ///
+    /// The app saves by reading the file, changing it and writing it back. A
+    /// save that read the file just before sync wrote it writes back the old
+    /// contents with its edit, and would undo what sync brought in if it were
+    /// taken as it is. So the edits are what changed since the file sync last
+    /// saw (or, after such a save, the one before), merged three ways.
+    fn local_edits(&self, store: &Value) -> Value {
+        let overwritten = match (&self.written, &self.prev_base) {
+            (Some((revision, print)), Some(_)) => {
+                store["revision"].as_i64() == Some(*revision) && fingerprint(store) != *print
+            }
+            _ => false,
+        };
+        let base = if overwritten { self.prev_base.as_ref() } else { self.base.as_ref() };
+        let Some(base) = base else {
+            return store.clone();
+        };
+        let current = self.replica.projection(store);
+        merge3(Some(base), Some(store), Some(&current)).unwrap_or_else(|| store.clone())
     }
 
     /// Everything that must survive a restart, apart from the keys.
@@ -717,6 +762,9 @@ impl Engine {
             "sinceSnapshot": self.since_snapshot,
             "lastSynced": self.last_synced,
             "fresh": self.fresh,
+            "base": self.base,
+            "prevBase": self.prev_base,
+            "written": self.written.map(|(revision, print)| json!([revision, hex(&print)])),
             "pendingDevice": self.pending_device.as_ref().map(|key| json!([hex(&key.device), hex(&key.box_key), hex(&key.signature)])),
         })
     }
@@ -753,6 +801,14 @@ impl Engine {
         engine.last_synced = state["lastSynced"].as_u64();
         engine.log = EnvelopeLog::from_bytes(log);
         engine.fresh = state["fresh"].as_bool().unwrap_or(false);
+        engine.base = Some(state["base"].clone()).filter(|value| !value.is_null());
+        engine.prev_base = Some(state["prevBase"].clone()).filter(|value| !value.is_null());
+        engine.written = state["written"].as_array().and_then(|parts| {
+            Some((
+                parts.first()?.as_i64()?,
+                unhex(parts.get(1)?.as_str()?)?.try_into().ok()?,
+            ))
+        });
         engine.pending_device = state["pendingDevice"].as_array().and_then(|parts| {
             Some(SignedBoxKey {
                 device: unhex(parts.first()?.as_str()?)?.try_into().ok()?,
@@ -1097,6 +1153,68 @@ pub fn recover(
     Ok(engine)
 }
 
+fn fingerprint(store: &Value) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(store.to_string().as_bytes()).into()
+}
+
+/// A three-way merge of JSON: `mine` changed `base` here, `current` holds
+/// everyone else's changes. Where only one side changed, that change wins;
+/// where both did, this device's does. Lists of items with ids merge item by
+/// item, so a comment added here and one added elsewhere both stay. `None`
+/// is "not there".
+pub fn merge3(base: Option<&Value>, mine: Option<&Value>, current: Option<&Value>) -> Option<Value> {
+    if mine == base {
+        return current.cloned();
+    }
+    if current == base || current == mine {
+        return mine.cloned();
+    }
+    match (base, mine, current) {
+        (base, Some(Value::Object(mine)), Some(Value::Object(current))) => {
+            let empty = serde_json::Map::new();
+            let base = base.and_then(Value::as_object).unwrap_or(&empty);
+            let mut out = serde_json::Map::new();
+            let keys: std::collections::BTreeSet<&String> =
+                base.keys().chain(mine.keys()).chain(current.keys()).collect();
+            for key in keys {
+                if let Some(value) = merge3(base.get(key), mine.get(key), current.get(key)) {
+                    out.insert(key.clone(), value);
+                }
+            }
+            Some(Value::Object(out))
+        }
+        (base, Some(Value::Array(mine)), Some(Value::Array(current)))
+            if mine.iter().chain(current.iter()).all(|item| item["id"].is_string()) =>
+        {
+            let by_id = |items: &[Value]| -> BTreeMap<String, Value> {
+                items
+                    .iter()
+                    .filter_map(|item| Some((item["id"].as_str()?.to_string(), item.clone())))
+                    .collect()
+            };
+            let base = base.and_then(Value::as_array).map(|items| by_id(items)).unwrap_or_default();
+            let (mine_by, current_by) = (by_id(mine), by_id(current));
+            let mut out = Vec::new();
+            let order = current
+                .iter()
+                .chain(mine.iter())
+                .filter_map(|item| item["id"].as_str());
+            let mut done = std::collections::BTreeSet::new();
+            for id in order {
+                if !done.insert(id.to_string()) {
+                    continue;
+                }
+                if let Some(value) = merge3(base.get(id), mine_by.get(id), current_by.get(id)) {
+                    out.push(value);
+                }
+            }
+            Some(Value::Array(out))
+        }
+        _ => mine.cloned(),
+    }
+}
+
 /// Two stores hold the same data, ignoring fields that change on every save.
 fn same_data(a: &Value, b: &Value) -> bool {
     let strip = |value: &Value| {
@@ -1144,6 +1262,25 @@ fn iso(millis: i64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn three_way_merge_keeps_both_sides() {
+        let base = json!({ "a": 1, "b": 1, "list": [{ "id": "x", "n": 1 }], "tags": ["p"] });
+        let mine = json!({ "a": 2, "b": 1, "list": [{ "id": "x", "n": 1 }, { "id": "mine" }], "tags": ["p", "q"] });
+        let current = json!({ "a": 1, "b": 3, "list": [{ "id": "x", "n": 5 }, { "id": "theirs" }], "tags": ["r"] });
+        let merged = super::merge3(Some(&base), Some(&mine), Some(&current)).unwrap();
+        assert_eq!(merged["a"], 2, "my change");
+        assert_eq!(merged["b"], 3, "their change");
+        assert_eq!(merged["list"], json!([{ "id": "x", "n": 5 }, { "id": "theirs" }, { "id": "mine" }]));
+        assert_eq!(merged["tags"], json!(["p", "q"]), "both changed a plain list: mine");
+        // Removed here, changed there: removed. Removed there, untouched here: removed.
+        let base = json!({ "list": [{ "id": "x" }, { "id": "y" }] });
+        let mine = json!({ "list": [{ "id": "y" }] });
+        let current = json!({ "list": [{ "id": "x", "n": 2 }] });
+        let merged = super::merge3(Some(&base), Some(&mine), Some(&current)).unwrap();
+        assert_eq!(merged["list"], json!([]));
+    }
     #[test]
     fn iso_times() {
         assert_eq!(super::iso(0), "1970-01-01T00:00:00.000Z");

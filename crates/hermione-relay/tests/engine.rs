@@ -90,8 +90,9 @@ fn edit(store: &Value, summary: &str) -> Value {
 }
 
 /// What a device's file holds after a sync: the new store if there was one.
-fn apply(file: &mut Value, synced: engine::Synced) {
+fn apply(file: &mut Value, synced: engine::Synced, engine: &mut Engine) {
     if let Some(store) = synced.store {
+        engine.written(&store);
         *file = store;
     }
 }
@@ -116,7 +117,7 @@ fn create_pair_sync_recover_and_remove() {
     let synced = mac.sync(&net, &mac_file).unwrap();
     assert_eq!(synced.sent, 1);
     // The first sync tidies the file once (the fixture lists some watchers twice).
-    apply(&mut mac_file, synced);
+    apply(&mut mac_file, synced, &mut mac);
     let synced = mac.sync(&net, &mac_file).unwrap();
     assert!(synced.store.is_none(), "nothing new from elsewhere");
 
@@ -137,21 +138,57 @@ fn create_pair_sync_recover_and_remove() {
         ("Test iPad", joining.code.as_str())
     );
     let synced = mac.invite_confirm(&net, &mac_file).unwrap();
-    apply(&mut mac_file, synced);
+    apply(&mut mac_file, synced, &mut mac);
     let mut ipad = joining.finish(&net).unwrap().expect("welcomed");
     let mut ipad_file = edit(&fixture(), "The iPad's own old data");
     let synced = ipad.sync(&net, &ipad_file).unwrap();
-    apply(&mut ipad_file, synced);
+    apply(&mut ipad_file, synced, &mut ipad);
     assert_eq!(summary(&ipad_file), json!("Changed on the Mac"));
     assert_eq!(ipad_file["workspaces"], mac_file["workspaces"]);
 
     // Both ways.
     ipad_file = edit(&ipad_file, "Changed on the iPad");
     let synced = ipad.sync(&net, &ipad_file).unwrap();
-    apply(&mut ipad_file, synced);
+    apply(&mut ipad_file, synced, &mut ipad);
     let synced = mac.sync(&net, &mac_file).unwrap();
-    apply(&mut mac_file, synced);
+    apply(&mut mac_file, synced, &mut mac);
     assert_eq!(summary(&mac_file), json!("Changed on the iPad"));
+
+    // A save in the app that read the file just before sync wrote it puts the
+    // old contents back with its own edit. Neither side's change is lost.
+    ipad_file = edit(&ipad_file, "From the iPad, again");
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    apply(&mut ipad_file, synced, &mut ipad);
+    let before = mac_file.clone();
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    assert_eq!(summary(&mac_file), json!("From the iPad, again"));
+    let mut stale = before.clone();
+    stale["workspaces"]["hermione"]["issues"][ISSUE]["priority"] = json!("highest");
+    stale["revision"] = json!(before["revision"].as_i64().unwrap() + 1);
+    assert_eq!(
+        stale["revision"], mac_file["revision"],
+        "the same revision sync wrote"
+    );
+    mac_file = stale;
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    assert_eq!(
+        summary(&mac_file),
+        json!("From the iPad, again"),
+        "sync's change survives"
+    );
+    assert_eq!(
+        mac_file["workspaces"]["hermione"]["issues"][ISSUE]["priority"],
+        json!("highest"),
+        "and so does the edit"
+    );
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    apply(&mut ipad_file, synced, &mut ipad);
+    assert_eq!(
+        ipad_file["workspaces"]["hermione"]["issues"][ISSUE]["priority"],
+        json!("highest")
+    );
 
     // The Mac restarts: its state, documents and keychain blob bring it back.
     let state = mac.state();
@@ -171,12 +208,12 @@ fn create_pair_sync_recover_and_remove() {
     let mut spare = engine::recover(&net, relay, &phrase, "Spare laptop").unwrap();
     let mut spare_file = fixture();
     let synced = spare.sync(&net, &spare_file).unwrap();
-    apply(&mut spare_file, synced);
-    assert_eq!(summary(&spare_file), json!("Changed on the iPad"));
+    apply(&mut spare_file, synced, &mut spare);
+    assert_eq!(summary(&spare_file), json!("From the iPad, again"));
     let synced = spare.sync(&net, &spare_file).unwrap();
-    apply(&mut spare_file, synced);
+    apply(&mut spare_file, synced, &mut spare);
     let synced = mac.sync(&net, &mac_file).unwrap();
-    apply(&mut mac_file, synced);
+    apply(&mut mac_file, synced, &mut mac);
     let names: Vec<String> = mac
         .devices(&net)
         .unwrap()
@@ -189,15 +226,15 @@ fn create_pair_sync_recover_and_remove() {
     // The iPad is lost: the Mac removes it. The spare picks up the new key; the iPad is out.
     let ipad_id = engine::hex(&ipad.device_id());
     let synced = mac.remove_device(&net, &ipad_id, &mac_file).unwrap();
-    apply(&mut mac_file, synced);
+    apply(&mut mac_file, synced, &mut mac);
     let listed = mac.devices(&net).unwrap();
     assert!(listed.iter().find(|d| d.id == ipad_id).unwrap().removed);
     assert!(listed.iter().any(|d| d.this_device && d.name == "Test Mac"));
     mac_file = edit(&mac_file, "After the iPad was lost");
     let synced = mac.sync(&net, &mac_file).unwrap();
-    apply(&mut mac_file, synced);
+    apply(&mut mac_file, synced, &mut mac);
     let synced = spare.sync(&net, &spare_file).unwrap();
-    apply(&mut spare_file, synced);
+    apply(&mut spare_file, synced, &mut spare);
     assert_eq!(summary(&spare_file), json!("After the iPad was lost"));
     assert!(matches!(
         ipad.sync(&net, &ipad_file),
@@ -221,21 +258,21 @@ fn many_changes_leave_a_snapshot_and_a_new_device_starts_from_it() {
     ipad.compact_after = 20;
     let mut ipad_file = fixture();
     let synced = ipad.sync(&net, &ipad_file).unwrap();
-    apply(&mut ipad_file, synced);
+    apply(&mut ipad_file, synced, &mut ipad);
     for n in 0..25 {
         mac_file = edit(&mac_file, &format!("Edit {n}"));
         let synced = mac.sync(&net, &mac_file).unwrap();
-        apply(&mut mac_file, synced);
+        apply(&mut mac_file, synced, &mut mac);
     }
     // The iPad reads them all and leaves a snapshot; a later device starts from it.
     let synced = ipad.sync(&net, &ipad_file).unwrap();
-    apply(&mut ipad_file, synced);
+    apply(&mut ipad_file, synced, &mut ipad);
     assert_eq!(summary(&ipad_file), summary(&mac_file));
     let mut late = engine::recover(&net, "https://relay.test", &phrase, "Late").unwrap();
     let mut late_file = fixture();
     let synced = late.sync(&net, &late_file).unwrap();
     // A snapshot per document, not 25 envelopes for the project.
     assert!(synced.received < 25, "{} arrived", synced.received);
-    apply(&mut late_file, synced);
+    apply(&mut late_file, synced, &mut late);
     assert_eq!(late_file["workspaces"], mac_file["workspaces"]);
 }
