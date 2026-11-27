@@ -302,7 +302,7 @@ const comparePagesRoute = createRoute({
   },
 });
 
-const settingsSections = ["you", "plan", "assistant", "project", "workflow", "people", "labels", "fields", "data", "privacy", "about"];
+const settingsSections = ["you", "plan", "assistant", "project", "workflow", "people", "labels", "fields", "data", "sync", "privacy", "about"];
 
 const settingsRoute = createRoute({
   getParentRoute: () => workspaceRoute,

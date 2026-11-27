@@ -21,6 +21,8 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
 hermione-store = { path = "../../../crates/hermione-store" }
+# Sync (src/sync_commands.rs): the documents, the envelopes, the engine.
+hermione-sync = { path = "../../../crates/hermione-sync" }
 # The assistant's model and web calls (src/net_commands.rs). The same versions
 # the updater already uses, so nothing new is built.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }

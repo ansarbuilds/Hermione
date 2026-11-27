@@ -727,6 +727,59 @@ impl Engine {
         self.written = Some((store["revision"].as_i64().unwrap_or(0), fingerprint(store)));
     }
 
+    /// About how many things changed here since the last sync, for "3
+    /// changes waiting": issues and pages count one each, other edits one per
+    /// workspace.
+    pub fn waiting(&self, store: &Value) -> usize {
+        let Some(base) = &self.base else { return 0 };
+        let empty = serde_json::Map::new();
+        let spaces = |value: &Value| value["workspaces"].as_object().cloned().unwrap_or_default();
+        let (before, now) = (spaces(base), spaces(store));
+        let mut count = 0;
+        for slug in before
+            .keys()
+            .chain(now.keys())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let (a, b) = (before.get(slug), now.get(slug));
+            if a == b {
+                continue;
+            }
+            let (a, b) = (
+                a.and_then(Value::as_object).unwrap_or(&empty),
+                b.and_then(Value::as_object).unwrap_or(&empty),
+            );
+            let mut other = false;
+            for key in a
+                .keys()
+                .chain(b.keys())
+                .collect::<std::collections::BTreeSet<_>>()
+            {
+                if a.get(key) == b.get(key) {
+                    continue;
+                }
+                match key.as_str() {
+                    "issues" | "pages" => {
+                        let (x, y) = (
+                            a.get(key).and_then(Value::as_object).unwrap_or(&empty),
+                            b.get(key).and_then(Value::as_object).unwrap_or(&empty),
+                        );
+                        count += x
+                            .keys()
+                            .chain(y.keys())
+                            .collect::<std::collections::BTreeSet<_>>()
+                            .into_iter()
+                            .filter(|id| x.get(*id) != y.get(*id))
+                            .count();
+                    }
+                    _ => other = true,
+                }
+            }
+            count += usize::from(other);
+        }
+        count + usize::from(base["order"] != store["order"])
+    }
+
     /// This device's edits laid over what the documents hold now.
     ///
     /// The app saves by reading the file, changing it and writing it back. A
@@ -741,7 +794,11 @@ impl Engine {
             }
             _ => false,
         };
-        let base = if overwritten { self.prev_base.as_ref() } else { self.base.as_ref() };
+        let base = if overwritten {
+            self.prev_base.as_ref()
+        } else {
+            self.base.as_ref()
+        };
         let Some(base) = base else {
             return store.clone();
         };
@@ -1045,7 +1102,8 @@ impl Joining {
     }
 
     /// Once the other device confirms: this device's engine, ready to sync.
-    pub fn finish(self, transport: &dyn Transport) -> Result<Option<Engine>> {
+    /// Until then the joining comes back, to ask again in a moment.
+    pub fn finish(self, transport: &dyn Transport) -> Result<std::result::Result<Engine, Joining>> {
         let reply = send(
             transport,
             "GET",
@@ -1054,7 +1112,7 @@ impl Joining {
             Vec::new(),
         )?;
         if reply.status == 204 {
-            return Ok(None);
+            return Ok(Err(self));
         }
         let reply = check(reply, &[200])?;
         let welcome = self
@@ -1075,7 +1133,7 @@ impl Joining {
             replica,
         );
         engine.fresh = true;
-        Ok(Some(engine))
+        Ok(Ok(engine))
     }
 }
 
@@ -1163,7 +1221,11 @@ fn fingerprint(store: &Value) -> [u8; 32] {
 /// where both did, this device's does. Lists of items with ids merge item by
 /// item, so a comment added here and one added elsewhere both stay. `None`
 /// is "not there".
-pub fn merge3(base: Option<&Value>, mine: Option<&Value>, current: Option<&Value>) -> Option<Value> {
+pub fn merge3(
+    base: Option<&Value>,
+    mine: Option<&Value>,
+    current: Option<&Value>,
+) -> Option<Value> {
     if mine == base {
         return current.cloned();
     }
@@ -1175,8 +1237,11 @@ pub fn merge3(base: Option<&Value>, mine: Option<&Value>, current: Option<&Value
             let empty = serde_json::Map::new();
             let base = base.and_then(Value::as_object).unwrap_or(&empty);
             let mut out = serde_json::Map::new();
-            let keys: std::collections::BTreeSet<&String> =
-                base.keys().chain(mine.keys()).chain(current.keys()).collect();
+            let keys: std::collections::BTreeSet<&String> = base
+                .keys()
+                .chain(mine.keys())
+                .chain(current.keys())
+                .collect();
             for key in keys {
                 if let Some(value) = merge3(base.get(key), mine.get(key), current.get(key)) {
                     out.insert(key.clone(), value);
@@ -1185,7 +1250,10 @@ pub fn merge3(base: Option<&Value>, mine: Option<&Value>, current: Option<&Value
             Some(Value::Object(out))
         }
         (base, Some(Value::Array(mine)), Some(Value::Array(current)))
-            if mine.iter().chain(current.iter()).all(|item| item["id"].is_string()) =>
+            if mine
+                .iter()
+                .chain(current.iter())
+                .all(|item| item["id"].is_string()) =>
         {
             let by_id = |items: &[Value]| -> BTreeMap<String, Value> {
                 items
@@ -1193,7 +1261,10 @@ pub fn merge3(base: Option<&Value>, mine: Option<&Value>, current: Option<&Value
                     .filter_map(|item| Some((item["id"].as_str()?.to_string(), item.clone())))
                     .collect()
             };
-            let base = base.and_then(Value::as_array).map(|items| by_id(items)).unwrap_or_default();
+            let base = base
+                .and_then(Value::as_array)
+                .map(|items| by_id(items))
+                .unwrap_or_default();
             let (mine_by, current_by) = (by_id(mine), by_id(current));
             let mut out = Vec::new();
             let order = current
@@ -1272,8 +1343,15 @@ mod tests {
         let merged = super::merge3(Some(&base), Some(&mine), Some(&current)).unwrap();
         assert_eq!(merged["a"], 2, "my change");
         assert_eq!(merged["b"], 3, "their change");
-        assert_eq!(merged["list"], json!([{ "id": "x", "n": 5 }, { "id": "theirs" }, { "id": "mine" }]));
-        assert_eq!(merged["tags"], json!(["p", "q"]), "both changed a plain list: mine");
+        assert_eq!(
+            merged["list"],
+            json!([{ "id": "x", "n": 5 }, { "id": "theirs" }, { "id": "mine" }])
+        );
+        assert_eq!(
+            merged["tags"],
+            json!(["p", "q"]),
+            "both changed a plain list: mine"
+        );
         // Removed here, changed there: removed. Removed there, untouched here: removed.
         let base = json!({ "list": [{ "id": "x" }, { "id": "y" }] });
         let mine = json!({ "list": [{ "id": "y" }] });

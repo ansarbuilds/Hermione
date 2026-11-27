@@ -38,10 +38,12 @@ export type IconName =
   | "shield"
   | "book"
   | "globe"
+  | "cloud"
   | "download"
   | "more";
 
 const paths: Record<IconName, React.ReactNode> = {
+  cloud: <path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.56A6 6 0 0 0 6.3 9.2 4.7 4.7 0 0 0 7 18.5Z" />,
   globe: (
     <>
       <circle cx="12" cy="12" r="8.5" />

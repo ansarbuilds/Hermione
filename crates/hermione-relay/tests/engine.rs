@@ -139,7 +139,9 @@ fn create_pair_sync_recover_and_remove() {
     );
     let synced = mac.invite_confirm(&net, &mac_file).unwrap();
     apply(&mut mac_file, synced, &mut mac);
-    let mut ipad = joining.finish(&net).unwrap().expect("welcomed");
+    let Ok(mut ipad) = joining.finish(&net).unwrap() else {
+        panic!("welcomed")
+    };
     let mut ipad_file = edit(&fixture(), "The iPad's own old data");
     let synced = ipad.sync(&net, &ipad_file).unwrap();
     apply(&mut ipad_file, synced, &mut ipad);

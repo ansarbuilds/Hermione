@@ -914,6 +914,38 @@ html.desktop .topbar { top: 40px; margin-top: 40px; }
 .avatar-row li:hover .avatar, .avatar-stack li:hover .avatar { transform: translateY(-3px); position: relative; z-index: 1; }
 .side-foot { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink-faint); font-size: 12px; white-space: nowrap; }
 .saved-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--done); animation: pulse 2.4s ease-out infinite; }
+.sync-line { gap: 2px; }
+.sync-now { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px 2px 4px; margin-left: -4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sync-now:hover:not(:disabled), .sync-more:hover { background: var(--surface-strong); color: var(--ink); }
+.sync-now:focus-visible, .sync-more:focus-visible { outline: 2px solid var(--accent, var(--done)); outline-offset: 1px; }
+.sync-more { display: inline-flex; padding: 3px; border-radius: 6px; color: inherit; }
+.sync-line[data-tone="ok"] svg { color: var(--done); }
+.sync-line[data-tone="busy"] svg { color: var(--ink-soft, var(--ink-faint)); animation: pulse 1.2s ease-out infinite; }
+.sync-line[data-tone="warn"] { color: color-mix(in srgb, var(--p-medium) 48%, var(--ink)); }
+.sync-line[data-tone="bad"] { color: var(--danger); }
+.sync-card { display: grid; gap: 10px; padding: 16px; border-radius: var(--r-lg); background: var(--surface-strong); box-shadow: 0 0 0 1px var(--line); margin-bottom: 14px; }
+.sync-card > .muted, .sync-form > .muted { margin: 0; }
+.sync-form { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sync-form > .muted, .sync-form > .field-wide, .sync-form > .data-actions { grid-column: 1 / -1; }
+.sync-form small { display: block; margin-top: 4px; }
+.phrase-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.phrase-grid li { padding: 8px 10px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-family: var(--font-mono); font-size: 14px; }
+.phrase-grid li .muted { display: inline-block; min-width: 1.6em; font-size: 12px; }
+.phrase-check { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pair-code { margin: 0; font-family: var(--font-mono); font-size: 28px; font-weight: 650; letter-spacing: 0.08em; }
+.pair-card { grid-template-columns: 168px 1fr; align-items: start; gap: 18px; }
+.pair-qr { width: 168px; height: 168px; padding: 8px; border-radius: 10px; background: #fff; }
+.pair-qr svg { display: block; width: 100%; height: 100%; }
+.device-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.device-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.device-list li > span:first-of-type { display: grid; flex: 1; min-width: 180px; }
+.device-list li[data-removed] { opacity: 0.6; }
+.settings-subtitle { margin: 22px 0 10px; font-size: 14px; }
+@media (max-width: 640px) {
+  .sync-form, .phrase-check { grid-template-columns: 1fr; }
+  .phrase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pair-card { grid-template-columns: 1fr; }
+}
 
 .workspace-main {
   min-width: 0;
@@ -1273,7 +1305,7 @@ button.count:disabled { cursor: default; }
 html[data-theme="dark"] .card-epic { color: #c4b5fd; background: rgba(139, 92, 246, 0.2); }
 .due-badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 20px; background: var(--chip); color: var(--ink-soft); }
 .due-badge[data-due="soon"] { background: color-mix(in srgb, var(--p-medium) 16%, transparent); color: color-mix(in srgb, var(--p-medium) 48%, var(--ink)); }
-.due-badge[data-due="overdue"] { background: color-mix(in srgb, var(--p-high) 14%, transparent); color: var(--p-high); }
+.due-badge[data-due="overdue"] { background: color-mix(in srgb, var(--p-high) 14%, transparent); color: color-mix(in srgb, var(--p-high) 58%, var(--ink)); }
 
 .burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 3; }
 .burst i {

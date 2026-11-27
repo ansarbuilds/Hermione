@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SyncStatusLine } from "@/components/sync";
 import { ViewTransition } from "react";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
 import { currentMember } from "@hermione/core";
@@ -139,10 +140,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
                 ))}
               </ul>
             ) : null}
-            <p className="side-foot">
-              <span className="saved-dot" aria-hidden="true" />
-              Saved locally
-            </p>
+            <SyncStatusLine />
           </div>
           <AppearanceControl />
         </div>

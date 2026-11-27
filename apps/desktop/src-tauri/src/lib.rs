@@ -16,6 +16,7 @@ mod keychain;
 mod models;
 mod net_commands;
 mod store_commands;
+mod sync_commands;
 
 const USER_AGENT: &str =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.2.0 Tauri";
@@ -51,6 +52,7 @@ pub fn run() {
         .manage(Notified(Mutex::new(HashSet::new())))
         .manage(store_commands::DataStore::default())
         .manage(models::Models::default())
+        .manage(sync_commands::Sync::default())
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -66,6 +68,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             build_main_window(&handle)?;
+            sync_commands::start(&handle);
             build_menu(&handle)?;
             let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
             let _ = app.global_shortcut().register(quick);

@@ -22,6 +22,24 @@ fn with_store<T>(app: &AppHandle, state: &State<DataStore>, run: impl FnOnce(&St
     run(slot.as_ref().expect("opened above")).map_err(|error| error.to_string())
 }
 
+/// For sync (sync_commands.rs): read a document from Rust.
+pub(crate) fn read_doc(app: &AppHandle, state: &State<DataStore>, name: &str) -> Result<Option<String>, String> {
+    with_store(app, state, |store| store.read(name))
+}
+
+/// For sync: read a document and maybe replace it, with no page save in
+/// between (the page's calls wait on the same lock). `change` returns the
+/// new text, or None to leave it. Returns whether it wrote.
+pub(crate) fn update_doc(app: &AppHandle, state: &State<DataStore>, name: &str, change: impl FnOnce(Option<&str>) -> Option<String>) -> Result<bool, String> {
+    with_store(app, state, |store| {
+        let current = store.read(name)?;
+        match change(current.as_deref()) {
+            Some(text) => store.write(name, &text).map(|()| true),
+            None => Ok(false),
+        }
+    })
+}
+
 /// A document's text, or null when it was never written.
 #[tauri::command]
 #[specta::specta]
@@ -104,6 +122,20 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::desktop_commands::log_append,
         crate::desktop_commands::log_recent,
         crate::desktop_commands::system_info,
+        crate::sync_commands::sync_status,
+        crate::sync_commands::sync_now,
+        crate::sync_commands::sync_create,
+        crate::sync_commands::sync_invite,
+        crate::sync_commands::sync_invite_answer,
+        crate::sync_commands::sync_invite_confirm,
+        crate::sync_commands::sync_invite_cancel,
+        crate::sync_commands::sync_join,
+        crate::sync_commands::sync_join_finish,
+        crate::sync_commands::sync_join_cancel,
+        crate::sync_commands::sync_recover,
+        crate::sync_commands::sync_devices,
+        crate::sync_commands::sync_remove_device,
+        crate::sync_commands::sync_off,
     ]
 }
 

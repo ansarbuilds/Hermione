@@ -65,6 +65,33 @@ export const commands = {
 	/**  The last lines of the log. */
 	logRecent: (lines: number, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("log_recent", { lines }, options),
 	systemInfo: (options?: InvokeOptions) => __TAURI_INVOKE<SystemInfo_Serialize>("system_info", undefined, options),
+	syncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_status", undefined, options),
+	/**  Sync now (the status icon's menu, or after a save). */
+	syncNow: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_now", undefined, options),
+	/**  Turn sync on with this Mac's data as the start. Returns the recovery phrase, shown once. */
+	syncCreate: (relay: string, name: string, token: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("sync_create", { relay, name, token }, options),
+	/**  Show an invite for a new device: the link and its QR code. */
+	syncInvite: (options?: InvokeOptions) => __TAURI_INVOKE<SyncInvite>("sync_invite", undefined, options),
+	/**  Whether the new device has answered: its name and the code to compare. */
+	syncInviteAnswer: (options?: InvokeOptions) => __TAURI_INVOKE<SyncAnswer | null>("sync_invite_answer", undefined, options),
+	/**  The codes matched: let the new device in. */
+	syncInviteConfirm: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_invite_confirm", undefined, options),
+	syncInviteCancel: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_invite_cancel", undefined, options),
+	/**  On a new device: answer an invite link. Returns the code to compare. */
+	syncJoin: (link: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("sync_join", { link, name }, options),
+	/**  On a new device: whether the other device let it in yet. True once joined. */
+	syncJoinFinish: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("sync_join_finish", undefined, options),
+	syncJoinCancel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("sync_join_cancel", undefined, options),
+	/**  Join with the twelve words when no other device is at hand. */
+	syncRecover: (relay: string, phrase: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_recover", { relay, phrase, name }, options),
+	syncDevices: (options?: InvokeOptions) => __TAURI_INVOKE<SyncDevice_Serialize[]>("sync_devices", undefined, options),
+	/**  Remove a lost device: everyone else gets a new key. */
+	syncRemoveDevice: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_remove_device", { id }, options),
+	/**
+	 *  Stop syncing on this device. The data stays here as it is; the vault and
+	 *  the other devices are untouched.
+	 */
+	syncOff: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_off", undefined, options),
 };
 
 /* Types */
@@ -206,6 +233,75 @@ export type ServerView_Serialize = {
 	modelId: string | null,
 	memoryMb: number | null,
 	error?: string,
+};
+
+export type SyncAnswer = {
+	name: string,
+	code: string,
+};
+
+export type SyncDevice = SyncDevice_Serialize | SyncDevice_Deserialize;
+
+export type SyncDevice_Deserialize = {
+	id: string,
+	name: string,
+	addedAt: number | null,
+	lastSeenAt?: number | null,
+	removed: boolean,
+	thisDevice: boolean,
+};
+
+export type SyncDevice_Serialize = {
+	id: string,
+	name: string,
+	addedAt: number | null,
+	lastSeenAt: number | null,
+	removed: boolean,
+	thisDevice: boolean,
+};
+
+export type SyncInvite = {
+	link: string,
+	qrSvg: string,
+	/**  Seconds since 1970. */
+	expires: number | null,
+};
+
+/**  What the status icon and the settings screen show. */
+export type SyncStatus = SyncStatus_Serialize | SyncStatus_Deserialize;
+
+/**  What the status icon and the settings screen show. */
+export type SyncStatus_Deserialize = {
+	/**  "off", "syncing", "synced", "offline", "error" or "removed". */
+	state: string,
+	/**  Changes made here that haven't reached the relay yet. */
+	waiting: number,
+	/**  Seconds since 1970. */
+	lastSyncedAt?: number | null,
+	error?: string | null,
+	relay?: string | null,
+	deviceName?: string | null,
+	/**  Pages written on two devices at once in the last sync. */
+	conflicts: number,
+	/**  A device being added, or this device joining, is waiting on the other side. */
+	pairing: boolean,
+};
+
+/**  What the status icon and the settings screen show. */
+export type SyncStatus_Serialize = {
+	/**  "off", "syncing", "synced", "offline", "error" or "removed". */
+	state: string,
+	/**  Changes made here that haven't reached the relay yet. */
+	waiting: number,
+	/**  Seconds since 1970. */
+	lastSyncedAt: number | null,
+	error: string | null,
+	relay: string | null,
+	deviceName: string | null,
+	/**  Pages written on two devices at once in the last sync. */
+	conflicts: number,
+	/**  A device being added, or this device joining, is waiting on the other side. */
+	pairing: boolean,
 };
 
 /**  The machine, for the diagnostics report. No names, paths outside the home folder are kept. */

@@ -4,9 +4,7 @@
 //!
 //! On a Mac these are generic passwords in the login keychain, which stays on
 //! this Mac (it isn't iCloud Keychain). Windows (Credential Manager) comes
-//! with the Windows build. Sync is not switched on yet (E13), so nothing calls
-//! this outside its test.
-#![cfg_attr(not(test), allow(dead_code))]
+//! with the Windows build. Used by sync_commands.rs.
 
 /// The keychain service every item is filed under. `HERMIONE_KEYCHAIN_SERVICE`
 /// overrides it, so tests and a second data folder don't touch the real keys.

@@ -9,6 +9,7 @@ import { AssistantSettings } from "@/components/assistant-settings";
 import { PlanSettings } from "@/components/plan-settings";
 import { currentMember } from "@hermione/core";
 import { AboutSettings, PrivacySettings } from "@/components/about-settings";
+import { SyncSettings } from "@/components/sync";
 import type { IconName } from "@/components/icons";
 
 const groups: { title: string; items: { id: string; label: string; icon: IconName }[] }[] = [
@@ -23,7 +24,7 @@ const groups: { title: string; items: { id: string; label: string; icon: IconNam
       { id: "fields", label: "Custom fields", icon: "layers" },
     ],
   },
-  { title: "This Mac", items: [{ id: "data", label: "Your data", icon: "hard-drive" }, { id: "privacy", label: "Privacy", icon: "shield" }, { id: "about", label: "About", icon: "book" }] },
+  { title: "This Mac", items: [{ id: "data", label: "Your data", icon: "hard-drive" }, { id: "sync", label: "Sync", icon: "cloud" }, { id: "privacy", label: "Privacy", icon: "shield" }, { id: "about", label: "About", icon: "book" }] },
 ];
 export const sectionIds = groups.flatMap((group) => group.items.map((item) => item.id));
 
@@ -115,6 +116,7 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
           {section === "data" ? (
             <DataSettings slug={workspace.slug} dataDir={data.dataDir} isSample={workspace.slug === demoWorkspace.slug} desktop={data.desktop} backups={data.backups ?? []} />
           ) : null}
+          {section === "sync" ? <SyncSettings /> : null}
           {section === "privacy" ? <PrivacySettings /> : null}
           {section === "about" ? <AboutSettings dataDir={data.dataDir} version={data.version} llama={data.llama} /> : null}
         </div>

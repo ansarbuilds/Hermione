@@ -1,0 +1,582 @@
+//! Sync in the desktop app (E13 and E8 in docs/plan.md): the engine from
+//! `hermione-sync`, a relay reached over HTTPS, keys in the keychain, and a
+//! loop that syncs every half minute and whenever the page asks.
+//!
+//! What's kept where:
+//! - the keys: in the keychain (`keychain.rs`), never in the data folder;
+//! - the documents, the engine's state and the envelope log: `sync/` in the
+//!   data folder, written whole each time (temporary file, then rename);
+//! - the workspace: the same `workspace.json` the app reads and writes. Sync
+//!   reads it, and writes it back (with a higher revision, so open windows
+//!   reload) only when another device changed something.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use hermione_sync::engine::{self, Engine, EngineError, Joining, Reply, Secrets, Transport};
+use hermione_sync::keys::RecoveryPhrase;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use specta::Type;
+use tauri::{AppHandle, Manager, State};
+
+use crate::keychain;
+use crate::store_commands::DataStore;
+
+/// How often the loop syncs while the app is open.
+const EVERY: Duration = Duration::from_secs(30);
+
+/// The relay over HTTPS. Engine calls run on their own thread, so each call
+/// waits on the async client here.
+struct Http {
+    base: String,
+}
+
+impl Transport for Http {
+    fn call(&self, method: &str, path: &str, token: Option<&str>, body: Vec<u8>) -> Result<Reply, String> {
+        let client = crate::net_commands::trusted_client(Some(Duration::from_secs(60)))?;
+        let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|error| error.to_string())?;
+        let url = format!("{}{path}", self.base);
+        let json = body.first() == Some(&b'{');
+        tauri::async_runtime::block_on(async move {
+            let mut request = client.request(method, &url).body(body);
+            request = request.header("content-type", if json { "application/json" } else { "application/octet-stream" });
+            if let Some(token) = token {
+                request = request.bearer_auth(token);
+            }
+            let response = request.send().await.map_err(|error| {
+                if error.is_connect() || error.is_timeout() {
+                    "the sync server didn't answer".to_string()
+                } else {
+                    error.to_string()
+                }
+            })?;
+            let status = response.status().as_u16();
+            let headers = response
+                .headers()
+                .iter()
+                .map(|(name, value)| (name.as_str().to_string(), value.to_str().unwrap_or("").to_string()))
+                .collect();
+            let body = response.bytes().await.map_err(|error| error.to_string())?.to_vec();
+            Ok(Reply { status, body, headers })
+        })
+    }
+}
+
+/// What the status icon and the settings screen show.
+#[derive(Clone, Serialize, Type, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStatus {
+    /// "off", "syncing", "synced", "offline", "error" or "removed".
+    pub state: String,
+    /// Changes made here that haven't reached the relay yet.
+    pub waiting: u32,
+    /// Seconds since 1970.
+    pub last_synced_at: Option<f64>,
+    pub error: Option<String>,
+    pub relay: Option<String>,
+    pub device_name: Option<String>,
+    /// Pages written on two devices at once in the last sync.
+    pub conflicts: u32,
+    /// A device being added, or this device joining, is waiting on the other side.
+    pub pairing: bool,
+}
+
+#[derive(Default)]
+struct Inner {
+    engine: Option<Engine>,
+    joining: Option<Joining>,
+}
+
+#[derive(Default)]
+pub struct Sync {
+    inner: Arc<Mutex<Inner>>,
+    status: Arc<Mutex<SyncStatus>>,
+    /// When the loop last ran, so "sync now" and the timer don't pile up.
+    last_run: Arc<Mutex<Option<Instant>>>,
+}
+
+#[derive(Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncInvite {
+    pub link: String,
+    pub qr_svg: String,
+    /// Seconds since 1970.
+    pub expires: f64,
+}
+
+#[derive(Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncAnswer {
+    pub name: String,
+    pub code: String,
+}
+
+#[derive(Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncDevice {
+    pub id: String,
+    pub name: String,
+    pub added_at: f64,
+    pub last_seen_at: Option<f64>,
+    pub removed: bool,
+    pub this_device: bool,
+}
+
+fn sync_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(crate::data_dir(app).ok_or("Hermione couldn't find its data folder.")?.join("sync"))
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let temp = path.with_extension("tmp");
+    std::fs::write(&temp, bytes).map_err(|error| format!("Couldn't save sync data: {error}"))?;
+    std::fs::rename(&temp, path).map_err(|error| format!("Couldn't save sync data: {error}"))
+}
+
+/// Documents as one file: for each, a name length, the name, a length, the bytes.
+fn pack(documents: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (name, bytes) in documents {
+        out.extend_from_slice(&(name.len() as u32).to_be_bytes());
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+        out.extend_from_slice(bytes);
+    }
+    out
+}
+
+fn unpack(mut bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    let mut out = BTreeMap::new();
+    let take = |bytes: &mut &[u8]| -> Option<Vec<u8>> {
+        let len = u32::from_be_bytes(bytes.get(..4)?.try_into().ok()?) as usize;
+        let item = bytes.get(4..4 + len)?.to_vec();
+        *bytes = &bytes[4 + len..];
+        Some(item)
+    };
+    while let (Some(name), Some(doc)) = (take(&mut bytes), take(&mut bytes)) {
+        if let Ok(name) = String::from_utf8(name) {
+            out.insert(name, doc);
+        }
+    }
+    out
+}
+
+fn save_engine(app: &AppHandle, engine: &mut Engine) -> Result<(), String> {
+    let dir = sync_dir(app)?;
+    std::fs::create_dir_all(&dir).map_err(|error| format!("Couldn't make the sync folder: {error}"))?;
+    let (documents, log) = engine.documents();
+    write_atomic(&dir.join("documents.bin"), &pack(&documents))?;
+    write_atomic(&dir.join("log.bin"), &log)?;
+    write_atomic(&dir.join("state.json"), engine.state().to_string().as_bytes())?;
+    keychain::save(&keychain::vault_keys(&engine::hex(&engine.vault)), &engine.secrets().to_bytes())
+}
+
+/// The engine as this device left it, if sync is on.
+fn load_engine(app: &AppHandle) -> Result<Option<Engine>, String> {
+    let dir = sync_dir(app)?;
+    let Ok(state) = std::fs::read_to_string(dir.join("state.json")) else {
+        return Ok(None);
+    };
+    let state: Value = serde_json::from_str(&state).map_err(|error| format!("The sync state is unreadable: {error}"))?;
+    let vault = state["vault"].as_str().unwrap_or_default();
+    let secrets = keychain::load(&keychain::vault_keys(vault))?
+        .and_then(|bytes| Secrets::from_bytes(&bytes))
+        .ok_or("This device's sync keys aren't in the keychain. Turn sync off and join again.")?;
+    let documents = unpack(&std::fs::read(dir.join("documents.bin")).unwrap_or_default());
+    let log = std::fs::read(dir.join("log.bin")).unwrap_or_default();
+    Engine::load(&state, &documents, &log, secrets).map(Some).map_err(|error| error.to_string())
+}
+
+/// The workspace file as the app last saved it.
+fn read_store(app: &AppHandle) -> Result<Value, String> {
+    let state = app.state::<DataStore>();
+    let text = crate::store_commands::read_doc(app, &state, "workspace")?
+        .ok_or("Open Hermione once before turning sync on, so there is a workspace to sync.")?;
+    serde_json::from_str(&text).map_err(|error| format!("The workspace file is unreadable: {error}"))
+}
+
+/// Write what sync brought in, unless the app saved meanwhile (the next round merges that).
+fn write_store(app: &AppHandle, read_revision: Option<i64>, store: &Value) -> Result<bool, String> {
+    let state = app.state::<DataStore>();
+    crate::store_commands::update_doc(app, &state, "workspace", |current| {
+        let now: Option<i64> = current.and_then(|text| serde_json::from_str::<Value>(text).ok()).and_then(|value| value["revision"].as_i64());
+        (now == read_revision).then(|| serde_json::to_string_pretty(store).unwrap_or_default())
+    })
+}
+
+fn set_status(sync: &Sync, change: impl FnOnce(&mut SyncStatus)) {
+    let mut status = sync.status.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    change(&mut status);
+}
+
+/// One round: send, receive, write. Runs on the caller's thread.
+fn run_once(app: &AppHandle, sync: &Sync) {
+    let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if inner.engine.is_none() {
+        match load_engine(app) {
+            Ok(engine) => inner.engine = engine,
+            Err(error) => {
+                set_status(sync, |status| {
+                    status.state = "error".into();
+                    status.error = Some(error);
+                });
+                return;
+            }
+        }
+    }
+    let Some(engine) = inner.engine.as_mut() else {
+        set_status(sync, |status| *status = SyncStatus { state: "off".into(), ..Default::default() });
+        return;
+    };
+    set_status(sync, |status| {
+        status.state = "syncing".into();
+        status.relay = Some(engine.relay.clone());
+        status.device_name = Some(engine.name.clone());
+    });
+    let store = match read_store(app) {
+        Ok(store) => store,
+        Err(error) => {
+            set_status(sync, |status| {
+                status.state = "error".into();
+                status.error = Some(error);
+            });
+            return;
+        }
+    };
+    let transport = Http { base: engine.relay.clone() };
+    let result = engine.sync(&transport, &store);
+    let waiting = engine.waiting(&store) as u32;
+    match result {
+        Ok(synced) => {
+            let mut error = None;
+            if let Some(next) = &synced.store {
+                match write_store(app, store["revision"].as_i64(), next) {
+                    Ok(true) => engine.written(next),
+                    Ok(false) => {}
+                    Err(message) => error = Some(message),
+                }
+            }
+            if let Err(message) = save_engine(app, engine) {
+                error = Some(message);
+            }
+            set_status(sync, |status| {
+                status.state = if error.is_some() { "error".into() } else { "synced".into() };
+                status.error = error;
+                status.waiting = 0;
+                status.conflicts = synced.conflicts as u32;
+                status.last_synced_at = engine.last_synced.map(|at| at as f64);
+            });
+        }
+        Err(EngineError::Offline(why)) => {
+            let _ = save_engine(app, engine);
+            set_status(sync, |status| {
+                status.state = "offline".into();
+                status.error = Some(why);
+                status.waiting = waiting;
+            });
+        }
+        Err(EngineError::Removed) => set_status(sync, |status| {
+            status.state = "removed".into();
+            status.error = Some("This device was removed from sync on another device. Turn sync off here to keep working on your own copy.".into());
+        }),
+        Err(error) => set_status(sync, |status| {
+            status.state = "error".into();
+            status.error = Some(error.to_string());
+            status.waiting = waiting;
+        }),
+    }
+}
+
+/// Start the loop at launch. It does nothing until sync is on.
+pub fn start(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        let sync = app.state::<Sync>();
+        let due = sync.last_run.lock().map(|last| last.is_none_or(|at| at.elapsed() >= EVERY)).unwrap_or(true);
+        if due {
+            *sync.last_run.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
+            run_once(&app, &sync);
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    });
+}
+
+/// Run `work` with the engine on a thread of its own, then save it.
+async fn with_engine<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&mut Engine, &Http, &AppHandle) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sync = app.state::<Sync>();
+        let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if inner.engine.is_none() {
+            inner.engine = load_engine(&app)?;
+        }
+        let engine = inner.engine.as_mut().ok_or("Sync isn't on.")?;
+        let transport = Http { base: engine.relay.clone() };
+        let out = work(engine, &transport, &app)?;
+        save_engine(&app, engine)?;
+        Ok(out)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn clean_relay(relay: &str) -> Result<String, String> {
+    let relay = relay.trim().trim_end_matches('/');
+    let url = reqwest::Url::parse(relay).map_err(|_| "That sync server address isn't a web address.".to_string())?;
+    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    if url.scheme() != "https" && !(url.scheme() == "http" && local) {
+        return Err("Use an https:// address for the sync server (http:// only for this Mac).".into());
+    }
+    Ok(relay.to_string())
+}
+
+fn written_after(app: &AppHandle, engine: &mut Engine, synced: engine::Synced, read: Option<i64>) -> Result<(), String> {
+    if let Some(next) = synced.store {
+        if write_store(app, read, &next)? {
+            engine.written(&next);
+        }
+    }
+    Ok(())
+}
+
+fn begin(app: &AppHandle, engine: Engine) -> Result<(), String> {
+    let sync = app.state::<Sync>();
+    let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut engine = engine;
+    save_engine(app, &mut engine)?;
+    inner.engine = Some(engine);
+    drop(inner);
+    // The loop picks it up at once.
+    *sync.last_run.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn sync_status(sync: State<Sync>) -> SyncStatus {
+    let inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut status = sync.status.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+    if status.state.is_empty() {
+        status.state = "off".into();
+    }
+    status.pairing = inner.joining.is_some();
+    status
+}
+
+/// Sync now (the status icon's menu, or after a save).
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_now(app: AppHandle) -> Result<SyncStatus, String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let sync = handle.state::<Sync>();
+        *sync.last_run.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
+        run_once(&handle, &sync);
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    Ok(sync_status(app.state::<Sync>()))
+}
+
+/// Turn sync on with this Mac's data as the start. Returns the recovery phrase, shown once.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_create(app: AppHandle, relay: String, name: String, token: Option<String>) -> Result<Vec<String>, String> {
+    let relay = clean_relay(&relay)?;
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if handle.state::<Sync>().inner.lock().map(|inner| inner.engine.is_some()).unwrap_or(false) || load_engine(&handle)?.is_some() {
+            return Err("Sync is already on.".to_string());
+        }
+        let store = read_store(&handle)?;
+        let transport = Http { base: relay.clone() };
+        let token = token.filter(|token| !token.trim().is_empty());
+        let (engine, phrase) = Engine::create(&transport, &relay, name.trim(), &store, token.as_deref().map(str::trim)).map_err(|error| error.to_string())?;
+        let words = phrase.words().to_vec();
+        begin(&handle, engine)?;
+        Ok(words)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Show an invite for a new device: the link and its QR code.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_invite(app: AppHandle) -> Result<SyncInvite, String> {
+    with_engine(app, |engine, transport, _| {
+        let (link, qr_svg, expires) = engine.invite(transport).map_err(|error| error.to_string())?;
+        Ok(SyncInvite { link, qr_svg, expires: expires as f64 })
+    })
+    .await
+}
+
+/// Whether the new device has answered: its name and the code to compare.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_invite_answer(app: AppHandle) -> Result<Option<SyncAnswer>, String> {
+    with_engine(app, |engine, transport, _| {
+        Ok(engine.invite_answer(transport).map_err(|error| error.to_string())?.map(|(name, code)| SyncAnswer { name, code }))
+    })
+    .await
+}
+
+/// The codes matched: let the new device in.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_invite_confirm(app: AppHandle) -> Result<(), String> {
+    with_engine(app, |engine, transport, app| {
+        let store = read_store(app)?;
+        let synced = engine.invite_confirm(transport, &store).map_err(|error| error.to_string())?;
+        written_after(app, engine, synced, store["revision"].as_i64())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_invite_cancel(app: AppHandle) -> Result<(), String> {
+    with_engine(app, |engine, _, _| {
+        engine.cancel_invite();
+        Ok(())
+    })
+    .await
+}
+
+/// On a new device: answer an invite link. Returns the code to compare.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_join(app: AppHandle, link: String, name: String) -> Result<String, String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if load_engine(&handle)?.is_some() {
+            return Err("Sync is already on. Turn it off first to join another vault.".to_string());
+        }
+        let relay = hermione_sync::pairing::Invite::parse(link.trim()).map_err(|error| error.to_string())?.relay;
+        let transport = Http { base: clean_relay(&relay)? };
+        let joining = Joining::start(&transport, link.trim(), name.trim()).map_err(|error| error.to_string())?;
+        let code = joining.code.clone();
+        handle.state::<Sync>().inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).joining = Some(joining);
+        Ok(code)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// On a new device: whether the other device let it in yet. True once joined.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_join_finish(app: AppHandle) -> Result<bool, String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let sync = handle.state::<Sync>();
+        let joining = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).joining.take().ok_or("No join is waiting.")?;
+        let transport = Http { base: clean_relay(joining.relay())? };
+        match joining.finish(&transport) {
+            Ok(Ok(engine)) => {
+                begin(&handle, engine)?;
+                Ok(true)
+            }
+            Ok(Err(still)) => {
+                sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).joining = Some(still);
+                Ok(false)
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn sync_join_cancel(sync: State<Sync>) {
+    sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).joining = None;
+}
+
+/// Join with the twelve words when no other device is at hand.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_recover(app: AppHandle, relay: String, phrase: String, name: String) -> Result<(), String> {
+    let relay = clean_relay(&relay)?;
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if load_engine(&handle)?.is_some() {
+            return Err("Sync is already on.".to_string());
+        }
+        let phrase = RecoveryPhrase::parse(&phrase).map_err(|error| error.to_string())?;
+        let transport = Http { base: relay.clone() };
+        let engine = engine::recover(&transport, &relay, &phrase, name.trim()).map_err(|error| error.to_string())?;
+        begin(&handle, engine)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_devices(app: AppHandle) -> Result<Vec<SyncDevice>, String> {
+    with_engine(app, |engine, transport, _| {
+        Ok(engine
+            .devices(transport)
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .map(|device| SyncDevice {
+                id: device.id,
+                name: device.name,
+                added_at: device.added_at as f64,
+                last_seen_at: device.last_seen_at.map(|at| at as f64),
+                removed: device.removed,
+                this_device: device.this_device,
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Remove a lost device: everyone else gets a new key.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_remove_device(app: AppHandle, id: String) -> Result<(), String> {
+    with_engine(app, move |engine, transport, app| {
+        let store = read_store(app)?;
+        let synced = engine.remove_device(transport, &id, &store).map_err(|error| error.to_string())?;
+        written_after(app, engine, synced, store["revision"].as_i64())
+    })
+    .await
+}
+
+/// Stop syncing on this device. The data stays here as it is; the vault and
+/// the other devices are untouched.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_off(app: AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let sync = handle.state::<Sync>();
+        let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let vault = match inner.engine.take() {
+            Some(engine) => Some(engine::hex(&engine.vault)),
+            None => std::fs::read_to_string(sync_dir(&handle)?.join("state.json"))
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .and_then(|state| state["vault"].as_str().map(str::to_string)),
+        };
+        inner.joining = None;
+        if let Some(vault) = vault {
+            keychain::remove(&keychain::vault_keys(&vault))?;
+        }
+        let dir = sync_dir(&handle)?;
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).map_err(|error| format!("Couldn't remove the sync folder: {error}"))?;
+        }
+        set_status(&sync, |status| *status = SyncStatus { state: "off".into(), ..Default::default() });
+        Ok(())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
