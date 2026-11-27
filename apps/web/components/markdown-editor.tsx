@@ -16,6 +16,7 @@ const commands: Command[] = [
   { id: "task", label: "To-do list", hint: "Checkboxes", icon: "check", insert: "- [ ] ", caret: 6 },
   { id: "quote", label: "Quote", hint: "Call out a passage", icon: "message", insert: "> ", caret: 2 },
   { id: "code", label: "Code block", hint: "Monospaced block", icon: "command", insert: "```\n\n```", caret: 4 },
+  { id: "issues", label: "Issue list", hint: "A live list, e.g. is:open label:web", icon: "issues", insert: "/issues is:open ", caret: 16 },
   { id: "table", label: "Table", hint: "Rows and columns", icon: "layers", insert: "| Column | Column |\n| --- | --- |\n|  |  |", caret: 2 },
   { id: "divider", label: "Divider", hint: "A horizontal rule", icon: "backlog", insert: "---\n", caret: 4 },
   { id: "image", label: "Image", hint: "From a link", icon: "file", insert: "![description](https://)", caret: 2 },

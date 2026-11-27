@@ -3263,3 +3263,15 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
 .backlinks a:hover { background: var(--hover); }
 .backlinks a svg { color: var(--ink-faint); flex: none; }
 .backlinks .count { margin-left: 2px; }
+
+/* Live issue lists in pages (C31) */
+.issue-query { margin: 16px 0; padding: 10px 12px; border-radius: var(--r-lg, 14px); background: var(--surface-strong); box-shadow: 0 0 0 1px var(--line); }
+.issue-query figcaption { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--ink-soft); font-size: 13px; }
+.issue-query figcaption a { margin-left: auto; font-size: 13px; }
+.issue-query ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.issue-query li { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 14px; }
+.issue-query li a { min-width: 0; overflow: hidden; color: var(--ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.issue-query li a:hover { text-decoration: underline; }
+.issue-query li .muted { margin-left: auto; flex: none; font-size: 12.5px; }
+.issue-query li[data-done] a { color: var(--ink-soft); }
+.issue-query-problem { color: var(--danger); font-size: 13px; }

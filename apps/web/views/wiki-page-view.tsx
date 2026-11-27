@@ -8,6 +8,7 @@ import { Markdown } from "@/components/markdown";
 import { InlineCommenter, PageLook, PageMenu, RestoreVersion, TableOfContents } from "@/components/page-tools";
 import { PageTree } from "@/components/page-tree";
 import { Backlinks } from "@/components/backlinks";
+import { IssueQuery } from "@/components/issue-query";
 import { treePages } from "@/lib/tree";
 import { formatTimestamp } from "@/lib/format";
 import type { PageVersion } from "@hermione/core";
@@ -132,7 +133,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
             </div>
           ) : null}
           <div data-commentable>
-            <Markdown source={body} users={refs.users} issues={refs.issues} />
+            <Markdown source={body} users={refs.users} issues={refs.issues} issueQuery={(query) => <IssueQuery workspace={workspace} query={query} meId={me?.user.id ?? null} />} />
           </div>
           {!shown ? <InlineCommenter slug={workspace.slug} pageId={page.id} canComment={canComment} /> : null}
           {!shown ? <Backlinks links={backlinks(workspace, { pageSlug: page.slug })} /> : null}

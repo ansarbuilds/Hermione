@@ -460,6 +460,18 @@ test("a page starts from a template", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Consequences" })).toBeVisible();
 });
 
+test("a page shows a live issue list from a /issues line", async ({ page }) => {
+  await page.goto(`${W}/pages/new?template=blank`);
+  await settle(page);
+  await page.getByLabel("Title").fill("Open bugs");
+  await page.getByRole("textbox", { name: "Content" }).fill("Bugs we still have:\n\n/issues type:bug is:open\n\nThat's all.");
+  await page.getByRole("button", { name: "Create page" }).click();
+  const list = page.getByRole("figure", { name: "Issues: type:bug is:open" });
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("link", { name: "Open in Issues" })).toHaveAttribute("href", /q=type%3Abug%20is%3Aopen/);
+  expect(await list.locator("li").count()).toBeGreaterThan(0);
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

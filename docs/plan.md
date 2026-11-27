@@ -168,7 +168,7 @@ items.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| C31 | Live issue lists inside pages (`/issues status:open label:web`) | Plans that stay current | M |
+| C31 ✅ | Live issue lists inside pages (`/issues status:open label:web`) | Plans that stay current | M |
 | C32 ✅ | Backlinks: "linked from" on pages and issues | A real knowledge base | S |
 | C33 | Mermaid diagrams in Markdown | Architecture docs | S |
 | C34 | Custom page templates and a template gallery | Faster writing | S |

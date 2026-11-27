@@ -3,7 +3,7 @@ import { AttachmentImage } from "./file-links";
 import type { ReactNode } from "react";
 
 export type IssueRef = { key: string; summary: string; statusKey: string; statusName: string; href: string };
-type Context = { users?: { handle: string; name: string }[]; issues?: Map<string, IssueRef>; slug?: string; files?: Map<string, Attachment>; taskAction?: (text: string) => ReactNode };
+type Context = { users?: { handle: string; name: string }[]; issues?: Map<string, IssueRef>; slug?: string; files?: Map<string, Attachment>; taskAction?: (text: string) => ReactNode; issueQuery?: (query: string) => ReactNode };
 
 // One pattern, tried left to right. Order matters: code first so nothing inside it is parsed.
 const INLINE =
@@ -157,6 +157,8 @@ function BlockView({ block, ctx }: { block: MarkdownBlock; ctx: Context }) {
       );
     case "hr":
       return <hr />;
+    case "issues":
+      return ctx.issueQuery ? <>{ctx.issueQuery(block.query)}</> : <p className="muted">/issues {block.query}</p>;
     case "table":
       return (
         <div className="md-table">
@@ -196,6 +198,7 @@ export function Markdown({
   slug,
   files,
   taskAction,
+  issueQuery,
 }: {
   source: string;
   users?: { handle: string; name: string }[];
@@ -204,6 +207,8 @@ export function Markdown({
   files?: Map<string, Attachment>;
   /** Shown after each open to-do line, e.g. "Make an issue" (C21). */
   taskAction?: (text: string) => ReactNode;
+  /** Renders a "/issues …" line as a live list (C31). */
+  issueQuery?: (query: string) => ReactNode;
 }) {
   const blocks = parseMarkdown(source);
   const ctx: Context = {
@@ -211,6 +216,7 @@ export function Markdown({
     files,
     users,
     taskAction,
+    issueQuery,
     issues: issues instanceof Map ? issues : issues ? new Map(issues.map((ref) => [ref.key, ref])) : undefined,
   };
   return (

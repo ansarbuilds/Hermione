@@ -7,13 +7,16 @@ export type MarkdownBlock =
   | { type: "quote"; text: string }
   | { type: "code"; text: string; lang?: string }
   | { type: "table"; head: string[]; rows: string[][]; align: ("left" | "center" | "right" | null)[] }
-  | { type: "hr" };
+  | { type: "hr" }
+  /** A live issue list (C31): a line "/issues status:open label:web". */
+  | { type: "issues"; query: string };
 
 const TASK = /^[-*]\s\[( |x|X)\]\s/;
 const BULLET = /^[-*]\s/;
 const ORDERED = /^\d+\.\s/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const RULE = /^(-{3,}|\*{3,}|_{3,})\s*$/;
+const ISSUES = /^\/issues(?:\s+(.*))?$/;
 
 /** The anchor id for a heading: lower-case words joined by hyphens. */
 export function headingId(text: string): string {
@@ -49,6 +52,7 @@ function isSpecial(line: string): boolean {
     line.startsWith("```") ||
     ORDERED.test(line) ||
     RULE.test(line) ||
+    ISSUES.test(line.trim()) ||
     isTableRow(line)
   );
 }
@@ -87,6 +91,13 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
       ids.set(base, seen + 1);
       const level = Math.min(3, heading[1]!.length) as 1 | 2 | 3;
       blocks.push({ type: "h", level, text, id: seen ? `${base}-${seen + 1}` : base });
+      index += 1;
+      continue;
+    }
+
+    const issues = ISSUES.exec(line.trim());
+    if (issues) {
+      blocks.push({ type: "issues", query: (issues[1] ?? "").trim() });
       index += 1;
       continue;
     }
