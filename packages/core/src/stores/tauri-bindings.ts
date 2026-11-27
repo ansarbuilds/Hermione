@@ -92,6 +92,12 @@ export const commands = {
 	 *  the other devices are untouched.
 	 */
 	syncOff: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_off", undefined, options),
+	/**
+	 *  Open an attachment another device added: fetch its file from the relay,
+	 *  keep it here, and hand it back. None when it has no file on the relay
+	 *  (sync off, or added before sync was on and not uploaded yet).
+	 */
+	syncFetchAttachment: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<number[] | null>("sync_fetch_attachment", { id }, options),
 };
 
 /* Types */

@@ -161,8 +161,15 @@ Each envelope carries:
   (HMAC-SHA256) of its contents, so the relay can't recognise a known file by
   its hash. Devices fetch them when opened (E10). Built in `blobs.rs`: a file
   is cut into 4 MiB parts, each an envelope called `blob/<name>/<parts>`; the
-  attachment record carries the `blob` name. Removed attachments stay on the
-  relay until the vault is deleted; clearing them is later work.
+  attachment record carries the `blob` name. The device that added a file
+  uploads it in its next sync, before the record naming it goes out, so a
+  name always points at a stored file.
+- **Removed attachments** are cleared by the devices, since the relay can't
+  see which are in use: once a day a device lists the vault's attachments
+  and deletes those no record refers to (anywhere in the documents, archived
+  issues included) that have sat unused for 30 days. The wait lets a device that's
+  been away bring in an edit that still uses one, and is longer than the 14
+  daily backups a restore could bring one back from.
 
 ### 4. Keys, pairing and recovery
 
@@ -253,6 +260,7 @@ an object store) for blobs. One binary and a Docker image (E4).
 | `GET /v1/vaults/{vault}/changes?after=cursor` | which documents changed (so a phone doesn't ask about every project) |
 | `PUT`/`GET /v1/vaults/{vault}/snapshots/{doc}?through=n` | a sealed whole copy of the document holding every envelope up to cursor `n`; the relay drops those envelopes (E11) |
 | `PUT`/`GET /v1/vaults/{vault}/blobs/{name}/{part}` | sealed attachments, in parts of up to 4 MiB (E10) |
+| `GET /v1/vaults/{vault}/blobs`, `DELETE …/blobs/{name}` | list attachments, delete an unused one |
 | `GET`/`DELETE /v1/vaults/{vault}/devices/...` | public keys, the sealed vault keys, revoking |
 | WebSocket `/v1/vaults/{vault}/watch` | "something new" pings while the app is open |
 

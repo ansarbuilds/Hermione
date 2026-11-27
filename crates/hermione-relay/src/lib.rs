@@ -174,7 +174,8 @@ CREATE TABLE IF NOT EXISTS snapshots (
   at INTEGER NOT NULL,
   PRIMARY KEY (vault, doc)
 );
--- E10: sealed attachment parts, kept until the vault is deleted.
+-- E10: sealed attachment parts, kept until a device of the vault deletes
+-- them (one no issue uses any more) or the vault is deleted.
 CREATE TABLE IF NOT EXISTS blobs (
   vault BLOB NOT NULL,
   name TEXT NOT NULL,
@@ -1186,6 +1187,70 @@ async fn get_blob(
     Ok(response)
 }
 
+/// Every attachment stored for the vault: its name, parts, size and when its
+/// last part came. Devices use it to find the ones nothing refers to any more.
+async fn list_blobs(
+    State(relay): Shared,
+    UrlPath(vault): UrlPath<String>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, Fail> {
+    let vault: VaultId = unhex(&vault, "vault id")?;
+    relay.session(bearer(&headers), &vault)?;
+    let db = relay.db();
+    let mut query = db
+        .prepare(
+            "SELECT name, MAX(parts), SUM(LENGTH(body)), MAX(at) FROM blobs WHERE vault = ?1 GROUP BY name ORDER BY name",
+        )
+        .map_err(Fail::db)?;
+    let blobs = query
+        .query_map([&vault[..]], |row| {
+            Ok(json!({
+                "name": row.get::<_, String>(0)?,
+                "parts": row.get::<_, i64>(1)?,
+                "bytes": row.get::<_, i64>(2)?,
+                "at": row.get::<_, i64>(3)?,
+            }))
+        })
+        .map_err(Fail::db)?
+        .collect::<rusqlite::Result<Vec<Value>>>()
+        .map_err(Fail::db)?;
+    Ok(Json(json!({ "blobs": blobs })))
+}
+
+/// Delete every part of one attachment, freeing its space. Any current device
+/// of the vault may: the relay can't see which attachments are in use, so the
+/// devices decide (after a grace period, see the engine's sweep).
+async fn delete_blob(
+    State(relay): Shared,
+    UrlPath((vault, name)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, Fail> {
+    let vault: VaultId = unhex(&vault, "vault id")?;
+    relay.session(bearer(&headers), &vault)?;
+    let mut db = relay.db();
+    let tx = db.transaction().map_err(Fail::db)?;
+    let freed: i64 = tx
+        .query_row(
+            "SELECT COALESCE(SUM(LENGTH(body)), 0) FROM blobs WHERE vault = ?1 AND name = ?2",
+            params![&vault[..], &name],
+            |row| row.get(0),
+        )
+        .map_err(Fail::db)?;
+    let deleted = tx
+        .execute(
+            "DELETE FROM blobs WHERE vault = ?1 AND name = ?2",
+            params![&vault[..], &name],
+        )
+        .map_err(Fail::db)?;
+    tx.execute(
+        "UPDATE vaults SET bytes = MAX(bytes - ?2, 0) WHERE id = ?1",
+        params![&vault[..], freed],
+    )
+    .map_err(Fail::db)?;
+    tx.commit().map_err(Fail::db)?;
+    Ok(Json(json!({ "deleted": deleted > 0, "freed": freed })))
+}
+
 /// Delete the vault and everything stored for it. Local copies are untouched.
 async fn delete_vault(
     State(relay): Shared,
@@ -1318,6 +1383,8 @@ pub fn router(relay: Arc<Relay>) -> Router {
         )
         .route("/v1/vaults/{vault}/watch", get(watch))
         .route("/v1/vaults/{vault}/docs/{*doc}", get(read).post(append))
+        .route("/v1/vaults/{vault}/blobs", get(list_blobs))
+        .route("/v1/vaults/{vault}/blobs/{name}", delete(delete_blob))
         .route(
             "/v1/vaults/{vault}/blobs/{name}/{part}",
             get(get_blob).put(put_blob),

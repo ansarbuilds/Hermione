@@ -31,6 +31,71 @@ pub const RECOVERY_CONTEXT: &[u8] = b"hermione-relay/v1/recovery";
 /// so the relay can let them go (E11).
 pub const COMPACT_AFTER: u64 = 500;
 const PAGE: usize = 1000;
+/// An attachment nothing refers to stays on the relay this long before a
+/// device deletes it: time for a device that's been away to bring in an edit
+/// that still uses it, and longer than the app's 14 daily backups.
+pub const ATTACHMENT_GRACE: u64 = 30 * 24 * 60 * 60;
+/// How often a device looks for attachments to delete.
+const SWEEP_EVERY: u64 = 24 * 60 * 60;
+
+/// Where the app keeps attachment files, by attachment id: read to upload.
+pub trait Files {
+    fn read(&self, id: &str) -> Option<Vec<u8>>;
+}
+
+/// For syncing without attachments (tests, and the Wi-Fi exchange).
+pub struct NoFiles;
+
+impl Files for NoFiles {
+    fn read(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// Every attachment record in a store, wherever it sits.
+fn attachments(value: &Value, out: &mut Vec<serde_json::Map<String, Value>>) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                if key == "attachments" {
+                    for item in child.as_array().into_iter().flatten() {
+                        if let Some(record) = item.as_object() {
+                            out.push(record.clone());
+                        }
+                    }
+                } else {
+                    attachments(child, out);
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| attachments(item, out)),
+        _ => {}
+    }
+}
+
+/// Give each attachment `blob` its name, by attachment id.
+fn name_attachments(value: &mut Value, names: &BTreeMap<String, String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map.iter_mut() {
+                if key == "attachments" {
+                    for item in child.as_array_mut().into_iter().flatten() {
+                        let id = item["id"].as_str().unwrap_or_default().to_string();
+                        if let Some(name) = names.get(&id) {
+                            item["blob"] = json!(name);
+                        }
+                    }
+                } else {
+                    name_attachments(child, names);
+                }
+            }
+        }
+        Value::Array(items) => items
+            .iter_mut()
+            .for_each(|item| name_attachments(item, names)),
+        _ => {}
+    }
+}
 
 /// A reply from the relay.
 pub struct Reply {
@@ -200,6 +265,13 @@ pub struct Synced {
     pub received: usize,
     /// Pages written on two devices at once; both sides are in their history.
     pub conflicts: usize,
+    /// Attachments sealed and uploaded.
+    pub uploaded: usize,
+    /// An attachment that couldn't be uploaded (too large, the vault full),
+    /// while the rest of the sync went on. Tried again next time.
+    pub attachment_error: Option<String>,
+    /// Attachments deleted from the relay because nothing used them.
+    pub swept: usize,
 }
 
 /// A device's sync: its documents, its place in the relay's log, its keys.
@@ -211,6 +283,10 @@ pub struct Engine {
     pub name: String,
     /// How many envelopes of one document before this device leaves a snapshot.
     pub compact_after: u64,
+    /// How long an unused attachment stays on the relay ([`ATTACHMENT_GRACE`]).
+    pub attachment_grace: u64,
+    /// When this device last looked for unused attachments.
+    last_sweep: Option<u64>,
     secrets: Secrets,
     replica: Replica,
     outbox: Outbox,
@@ -290,6 +366,55 @@ impl NearbyOffer {
     }
 }
 
+/// Fetches attachments without holding the engine (see [`Engine::fetcher`]).
+pub struct Fetcher {
+    vault: VaultId,
+    token: String,
+    signers: Devices,
+    keys: Keyring,
+}
+
+impl Fetcher {
+    pub fn fetch(&self, transport: &dyn Transport, name: &str) -> Result<Vec<u8>> {
+        let get = |part: u64| -> Result<Reply> {
+            let reply = send(
+                transport,
+                "GET",
+                &format!("/v1/vaults/{}/blobs/{name}/{part}", hex(&self.vault)),
+                Some(&self.token),
+                Vec::new(),
+            )?;
+            if reply.status == 404 {
+                return Err(other("That file isn't on the sync server any more."));
+            }
+            check(reply, &[200])
+        };
+        let first = get(1)?;
+        let total: u64 = first
+            .header("x-hermione-parts")
+            .and_then(|parts| parts.parse().ok())
+            .filter(|parts| (1..=crate::blobs::MAX_PARTS).contains(parts))
+            .ok_or_else(|| other("The sync server sent a damaged file."))?;
+        let mut parts = vec![first.body];
+        for part in 2..=total {
+            parts.push(get(part)?.body);
+        }
+        crate::blobs::open_blob(name, &parts, &self.vault, &self.signers, &self.keys).map_err(other)
+    }
+}
+
+/// The `blob` name of the attachment with this id, anywhere in a store.
+pub fn attachment_blob(store: &Value, id: &str) -> Option<String> {
+    let mut records = Vec::new();
+    attachments(store, &mut records);
+    records
+        .into_iter()
+        .find(|record| record.get("id").and_then(Value::as_str) == Some(id))?
+        .get("blob")?
+        .as_str()
+        .map(str::to_string)
+}
+
 /// A new device waiting to be let in.
 pub struct Joining {
     invite: Invite,
@@ -346,6 +471,8 @@ impl Engine {
             relay: relay.trim_end_matches('/').to_string(),
             name: name.to_string(),
             compact_after: COMPACT_AFTER,
+            attachment_grace: ATTACHMENT_GRACE,
+            last_sweep: None,
             secrets,
             replica,
             outbox: Outbox::default(),
@@ -569,17 +696,35 @@ impl Engine {
     /// Send what changed here, take what changed elsewhere. `store` is the
     /// file as the app last saved it.
     pub fn sync(&mut self, transport: &dyn Transport, store: &Value) -> Result<Synced> {
-        match self.sync_once(transport, store) {
+        self.sync_files(transport, store, &NoFiles)
+    }
+
+    /// [`Engine::sync`], also uploading attachments added here (E10): each
+    /// file is sealed and stored on the relay, and its record gets the
+    /// `blob` name other devices fetch it by. Once a day, attachments nothing
+    /// uses any more are deleted from the relay.
+    pub fn sync_files(
+        &mut self,
+        transport: &dyn Transport,
+        store: &Value,
+        files: &dyn Files,
+    ) -> Result<Synced> {
+        match self.sync_once(transport, store, files) {
             // The token ended early (the relay restarted, say): sign in again, once.
             Err(EngineError::Relay { status: 401, .. }) => {
                 self.token = None;
-                self.sync_once(transport, store)
+                self.sync_once(transport, store, files)
             }
             other => other,
         }
     }
 
-    fn sync_once(&mut self, transport: &dyn Transport, store: &Value) -> Result<Synced> {
+    fn sync_once(
+        &mut self,
+        transport: &dyn Transport,
+        store: &Value,
+        files: &dyn Files,
+    ) -> Result<Synced> {
         let mut out = Synced::default();
         let token = self.token(transport)?;
         let (relay_list, epoch) = self.relay_devices(transport, &token)?;
@@ -608,9 +753,17 @@ impl Engine {
             }
         }
 
-        // Send what this device sealed since the relay last took something,
-        // now or while it was out of reach.
-        self.seal_local(store)?;
+        // Attachments added here first, so the relay has each file before
+        // any device learns its name. Then send what this device sealed
+        // since the relay last took something, now or while it was out of reach.
+        let edits = if self.fresh {
+            None
+        } else {
+            let mut edits = self.local_edits(store);
+            self.upload_attachments(transport, &token, &mut edits, files, &mut out)?;
+            Some(edits)
+        };
+        self.seal_edits(edits)?;
         let unsent = self
             .log
             .from_sender_after(&self.device_id(), &self.uploaded);
@@ -738,15 +891,167 @@ impl Engine {
 
         self.settle(store, &conflicts, &mut out)?;
         self.last_synced = Some(now());
+
+        if self
+            .last_sweep
+            .is_none_or(|at| now().saturating_sub(at) >= SWEEP_EVERY)
+        {
+            match self.sweep_attachments(transport, store) {
+                Ok(swept) => out.swept = swept,
+                Err(EngineError::Offline(why)) => return Err(EngineError::Offline(why)),
+                // A failed sweep costs nothing but space; try again tomorrow.
+                Err(_) => self.last_sweep = Some(now()),
+            }
+        }
         Ok(out)
+    }
+
+    /// Seal and store each attachment that has a file here and no `blob`
+    /// name yet, then name it in `edits`.
+    fn upload_attachments(
+        &mut self,
+        transport: &dyn Transport,
+        token: &str,
+        edits: &mut Value,
+        files: &dyn Files,
+        out: &mut Synced,
+    ) -> Result<()> {
+        let mut records = Vec::new();
+        attachments(&edits["workspaces"], &mut records);
+        let mut names = BTreeMap::new();
+        for record in records {
+            if record.get("blob").and_then(Value::as_str).is_some() {
+                continue;
+            }
+            let Some(id) = record.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let Some(bytes) = files.read(id) else {
+                continue;
+            };
+            match self.put_attachment(transport, token, &bytes) {
+                Ok(name) => {
+                    names.insert(id.to_string(), name);
+                    out.uploaded += 1;
+                }
+                Err(EngineError::Offline(why)) => return Err(EngineError::Offline(why)),
+                Err(error) => {
+                    let label = record
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("A file");
+                    out.attachment_error = Some(format!("{label} didn't upload: {error}"));
+                }
+            }
+        }
+        if !names.is_empty() {
+            name_attachments(&mut edits["workspaces"], &names);
+        }
+        Ok(())
+    }
+
+    /// Seal one file and store its parts. Returns its name.
+    fn put_attachment(
+        &self,
+        transport: &dyn Transport,
+        token: &str,
+        bytes: &[u8],
+    ) -> Result<String> {
+        let (name, parts) =
+            crate::blobs::seal_blob(&self.vault, &self.secrets.keys, &self.secrets.device, bytes)?;
+        for (index, part) in parts.into_iter().enumerate() {
+            check(
+                send(
+                    transport,
+                    "PUT",
+                    &format!("/v1/vaults/{}/blobs/{name}/{}", hex(&self.vault), index + 1),
+                    Some(token),
+                    part,
+                )?,
+                &[200, 201],
+            )?;
+        }
+        Ok(name)
+    }
+
+    /// Fetch an attachment's file from the relay by its `blob` name, checked
+    /// against the name, when it's opened on a device that doesn't have it.
+    pub fn fetch_attachment(&mut self, transport: &dyn Transport, name: &str) -> Result<Vec<u8>> {
+        self.fetcher(transport)?.fetch(transport, name)
+    }
+
+    /// What fetching needs, signed in, so a long download can run with the
+    /// engine let go (see [`Fetcher`]).
+    pub fn fetcher(&mut self, transport: &dyn Transport) -> Result<Fetcher> {
+        let token = self.token(transport)?;
+        let (relay_list, _) = self.relay_devices(transport, &token)?;
+        Ok(Fetcher {
+            vault: self.vault,
+            token,
+            signers: self.signers(&relay_list),
+            keys: self.secrets.keys.clone(),
+        })
+    }
+
+    /// Delete from the relay every attachment no record refers to (in the
+    /// documents or in `store`, the file as the app last saved it) and that
+    /// has been there longer than [`Engine::attachment_grace`]. Returns how
+    /// many went.
+    pub fn sweep_attachments(&mut self, transport: &dyn Transport, store: &Value) -> Result<usize> {
+        let token = self.token(transport)?;
+        let mut records = Vec::new();
+        attachments(&self.replica.projection(store), &mut records);
+        attachments(store, &mut records);
+        let used: std::collections::BTreeSet<String> = records
+            .iter()
+            .filter_map(|record| record.get("blob")?.as_str().map(str::to_string))
+            .collect();
+        let listed = check(
+            send(
+                transport,
+                "GET",
+                &format!("/v1/vaults/{}/blobs", hex(&self.vault)),
+                Some(&token),
+                Vec::new(),
+            )?,
+            &[200],
+        )?
+        .json();
+        let mut swept = 0;
+        for blob in listed["blobs"].as_array().into_iter().flatten() {
+            let Some(name) = blob["name"].as_str() else {
+                continue;
+            };
+            let age = now().saturating_sub(blob["at"].as_u64().unwrap_or(u64::MAX));
+            if used.contains(name) || age < self.attachment_grace {
+                continue;
+            }
+            check(
+                send(
+                    transport,
+                    "DELETE",
+                    &format!("/v1/vaults/{}/blobs/{name}", hex(&self.vault)),
+                    Some(&token),
+                    Vec::new(),
+                )?,
+                &[200],
+            )?;
+            swept += 1;
+        }
+        self.last_sweep = Some(now());
+        Ok(swept)
     }
 
     /// Commit this device's edits and seal them into the log, where the relay
     /// upload and nearby devices find them. A device that just joined has
     /// nothing of its own to send yet.
     fn seal_local(&mut self, store: &Value) -> Result<()> {
-        if !self.fresh {
-            let edits = self.local_edits(store);
+        let edits = (!self.fresh).then(|| self.local_edits(store));
+        self.seal_edits(edits)
+    }
+
+    fn seal_edits(&mut self, edits: Option<Value>) -> Result<()> {
+        if let Some(edits) = edits {
             self.replica.commit(&edits)?;
         }
         let sealed = self.outbox.seal(
@@ -953,6 +1258,7 @@ impl Engine {
             "outbox": self.outbox.to_json(),
             "uploaded": self.uploaded,
             "logFloors": self.log.floors_json(),
+            "lastSweep": self.last_sweep,
             "seen": self.seen.to_json(),
             "cursor": self.cursor,
             "sinceSnapshot": self.since_snapshot,
@@ -1005,6 +1311,7 @@ impl Engine {
         engine.last_synced = state["lastSynced"].as_u64();
         engine.log = EnvelopeLog::from_bytes(log);
         engine.log.load_floors(&state["logFloors"]);
+        engine.last_sweep = state["lastSweep"].as_u64();
         engine.fresh = state["fresh"].as_bool().unwrap_or(false);
         engine.base = Some(state["base"].clone()).filter(|value| !value.is_null());
         engine.prev_base = Some(state["prevBase"].clone()).filter(|value| !value.is_null());

@@ -474,3 +474,132 @@ fn snapshots_trim_the_wifi_log_and_wifi_keeps_working() {
     );
     assert_eq!(summary(&ipad_file), json!("After the snapshot, over Wi-Fi"));
 }
+
+/// Attachment files kept on a device, by attachment id.
+#[derive(Default)]
+struct Files(std::collections::HashMap<String, Vec<u8>>);
+
+impl engine::Files for Files {
+    fn read(&self, id: &str) -> Option<Vec<u8>> {
+        self.0.get(id).cloned()
+    }
+}
+
+fn attach(store: &Value, id: &str, name: &str, size: usize) -> Value {
+    let mut next = store.clone();
+    let issue = &mut next["workspaces"]["hermione"]["issues"][ISSUE];
+    if !issue["attachments"].is_array() {
+        issue["attachments"] = json!([]);
+    }
+    issue["attachments"].as_array_mut().unwrap().push(json!({
+        "id": id,
+        "name": name,
+        "size": size,
+        "contentType": "application/octet-stream",
+        "addedAt": "2026-11-26T12:00:00.000Z",
+        "authorId": "someone",
+    }));
+    next
+}
+
+fn blob_of(store: &Value, id: &str) -> Option<String> {
+    store["workspaces"]["hermione"]["issues"][ISSUE]["attachments"]
+        .as_array()?
+        .iter()
+        .find(|record| record["id"] == id)?["blob"]
+        .as_str()
+        .map(str::to_string)
+}
+
+#[test]
+fn attachments_upload_fetch_on_demand_and_unused_ones_are_swept() {
+    let net = Local {
+        relay: Relay::open(None, Config::default()).unwrap(),
+        runtime: tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    };
+    let mut mac_file = fixture();
+    let (mut mac, _) =
+        Engine::create(&net, "https://relay.test", "Test Mac", &mac_file, None).unwrap();
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+
+    // Two files added on the Mac: a small one and one of two parts.
+    let small: Vec<u8> = b"a small note".to_vec();
+    let large: Vec<u8> = (0..(5 << 20)).map(|i| (i % 251) as u8).collect();
+    let mut files = Files::default();
+    files.0.insert("att-small".into(), small.clone());
+    files.0.insert("att-large".into(), large.clone());
+    mac_file = attach(&mac_file, "att-small", "note.txt", small.len());
+    mac_file = attach(&mac_file, "att-large", "video.bin", large.len());
+    let synced = mac.sync_files(&net, &mac_file, &files).unwrap();
+    assert_eq!(synced.uploaded, 2);
+    assert!(synced.attachment_error.is_none());
+    apply(&mut mac_file, synced, &mut mac);
+    let small_blob = blob_of(&mac_file, "att-small").expect("named");
+    let large_blob = blob_of(&mac_file, "att-large").expect("named");
+    assert_ne!(small_blob, large_blob);
+
+    // Nothing to upload the next time.
+    let synced = mac.sync_files(&net, &mac_file, &files).unwrap();
+    assert_eq!(synced.uploaded, 0);
+    assert!(synced.store.is_none());
+
+    // The iPad learns the names and fetches a file when it's opened.
+    let (link, _, _) = mac.invite(&net).unwrap();
+    let joining = Joining::start(&net, &link, "Test iPad").unwrap();
+    mac.invite_answer(&net).unwrap().unwrap();
+    let synced = mac.invite_confirm(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    let Ok(mut ipad) = joining.finish(&net).unwrap() else {
+        panic!("welcomed")
+    };
+    let mut ipad_file = fixture();
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    apply(&mut ipad_file, synced, &mut ipad);
+    assert_eq!(blob_of(&ipad_file, "att-large"), Some(large_blob.clone()));
+    assert_eq!(ipad.fetch_attachment(&net, &small_blob).unwrap(), small);
+    assert_eq!(ipad.fetch_attachment(&net, &large_blob).unwrap(), large);
+    assert!(ipad.fetch_attachment(&net, &"0".repeat(64)).is_err());
+
+    // The large one is removed on the iPad.
+    let issue = &mut ipad_file["workspaces"]["hermione"]["issues"][ISSUE];
+    issue["attachments"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|record| record["id"] != "att-large");
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    apply(&mut ipad_file, synced, &mut ipad);
+    let synced = mac.sync_files(&net, &mac_file, &files).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    assert_eq!(blob_of(&mac_file, "att-large"), None);
+    assert_eq!(synced_uploads_again(&net, &mut mac, &mac_file, &files), 0);
+
+    // Within the grace period nothing goes.
+    assert_eq!(mac.sweep_attachments(&net, &mac_file).unwrap(), 0);
+    // Past it, only the unused one does, and it can't be fetched any more.
+    mac.attachment_grace = 0;
+    assert_eq!(mac.sweep_attachments(&net, &mac_file).unwrap(), 1);
+    assert_eq!(mac.sweep_attachments(&net, &mac_file).unwrap(), 0);
+    assert!(ipad.fetch_attachment(&net, &large_blob).is_err());
+    assert_eq!(ipad.fetch_attachment(&net, &small_blob).unwrap(), small);
+    // Strangers can't list or delete them.
+    let path = format!("/v1/vaults/{}/blobs", engine::hex(&mac.vault));
+    assert_eq!(
+        net.call("GET", &path, None, Vec::new()).unwrap().status,
+        401
+    );
+    let one = format!("{path}/{small_blob}");
+    assert_eq!(
+        net.call("DELETE", &one, None, Vec::new()).unwrap().status,
+        401
+    );
+    assert_eq!(ipad.fetch_attachment(&net, &small_blob).unwrap(), small);
+}
+
+/// Sync again and say how many attachments went up: none, once each has a name.
+fn synced_uploads_again(net: &Local, engine: &mut Engine, file: &Value, files: &Files) -> usize {
+    engine.sync_files(net, file, files).unwrap().uploaded
+}

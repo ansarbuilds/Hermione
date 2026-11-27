@@ -10,7 +10,7 @@ import { commands as generated } from "./tauri-bindings";
 
 export type TauriCommands = Pick<
   typeof generated,
-  "storeRead" | "storeWrite" | "storeRemove" | "storeList" | "storeSize" | "storeReadBlob" | "storeWriteBlob" | "storeRemoveBlob"
+  "storeRead" | "storeWrite" | "storeRemove" | "storeList" | "storeSize" | "storeReadBlob" | "storeWriteBlob" | "storeRemoveBlob" | "syncFetchAttachment"
 >;
 
 export class TauriStore implements Store {
@@ -33,8 +33,17 @@ export class TauriStore implements Store {
     return this.commands.storeSize(checkName(name));
   }
   async readBlob(id: string) {
-    const data = await this.commands.storeReadBlob(checkBlobId(id));
+    const data = (await this.commands.storeReadBlob(checkBlobId(id))) ?? (await this.fetchSynced(id));
     return data ? Uint8Array.from(data) : null;
+  }
+  /** A file another device added: fetched from the sync server when opened, then kept here. */
+  private async fetchSynced(id: string) {
+    try {
+      return await this.commands.syncFetchAttachment(id);
+    } catch {
+      // Sync off or out of reach: the file just isn't here.
+      return null;
+    }
   }
   async writeBlob(id: string, data: Uint8Array) {
     await this.commands.storeWriteBlob(checkBlobId(id), [...data]);

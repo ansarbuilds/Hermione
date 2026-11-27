@@ -10,6 +10,11 @@
 //!   reads it, and writes it back (with a higher revision, so open windows
 //!   reload) only when another device changed something.
 //!
+//! Attachments (E10): the loop uploads each file added here, and a file
+//! another device added is fetched when it's opened
+//! ([`sync_fetch_attachment`]). Once a day the engine deletes attachments
+//! nothing uses any more from the relay, 30 days after they were last used.
+//!
 //! Wi-Fi sync (E7) runs next to the relay loop while sync is on: a beacon
 //! every few seconds, a listener for the vault's other devices, and an
 //! exchange with each one found, so devices on the same network keep each
@@ -80,6 +85,18 @@ impl Transport for Http {
             let body = response.bytes().await.map_err(|error| error.to_string())?.to_vec();
             Ok(Reply { status, body, headers })
         })
+    }
+}
+
+/// The app's attachment files, for the engine to upload.
+struct DiskFiles<'a> {
+    app: &'a AppHandle,
+}
+
+impl engine::Files for DiskFiles<'_> {
+    fn read(&self, id: &str) -> Option<Vec<u8>> {
+        let state = self.app.state::<DataStore>();
+        crate::store_commands::read_file(self.app, &state, id).ok().flatten()
     }
 }
 
@@ -272,7 +289,7 @@ fn run_once(app: &AppHandle, sync: &Sync) {
         }
     };
     let transport = Http { base: engine.relay.clone() };
-    let result = engine.sync(&transport, &store);
+    let result = engine.sync_files(&transport, &store, &DiskFiles { app });
     let waiting = engine.waiting(&store) as u32;
     match result {
         Ok(synced) => {
@@ -286,6 +303,9 @@ fn run_once(app: &AppHandle, sync: &Sync) {
             }
             if let Err(message) = save_engine(app, engine) {
                 error = Some(message);
+            }
+            if error.is_none() {
+                error = synced.attachment_error.clone();
             }
             set_status(sync, |status| {
                 status.state = if error.is_some() { "error".into() } else { "synced".into() };
@@ -725,6 +745,36 @@ pub async fn sync_off(app: AppHandle) -> Result<(), String> {
         }
         set_status(&sync, |status| *status = SyncStatus { state: "off".into(), ..Default::default() });
         Ok(())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Open an attachment another device added: fetch its file from the relay,
+/// keep it here, and hand it back. None when it has no file on the relay
+/// (sync off, or added before sync was on and not uploaded yet).
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_fetch_attachment(app: AppHandle, id: String) -> Result<Option<Vec<u8>>, String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = read_store(&handle)?;
+        let Some(name) = engine::attachment_blob(&store, &id) else { return Ok(None) };
+        // Signed in with the engine held, then fetched with it let go.
+        let (fetcher, relay) = {
+            let sync = handle.state::<Sync>();
+            let mut inner = sync.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if inner.engine.is_none() {
+                inner.engine = load_engine(&handle)?;
+            }
+            let Some(engine) = inner.engine.as_mut() else { return Ok(None) };
+            let transport = Http { base: engine.relay.clone() };
+            (engine.fetcher(&transport).map_err(|error| error.to_string())?, engine.relay.clone())
+        };
+        let bytes = fetcher.fetch(&Http { base: relay }, &name).map_err(|error| error.to_string())?;
+        let state = handle.state::<DataStore>();
+        crate::store_commands::write_file(&handle, &state, &id, &bytes)?;
+        Ok(Some(bytes))
     })
     .await
     .map_err(|error| error.to_string())?

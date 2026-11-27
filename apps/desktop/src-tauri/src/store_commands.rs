@@ -27,6 +27,16 @@ pub(crate) fn read_doc(app: &AppHandle, state: &State<DataStore>, name: &str) ->
     with_store(app, state, |store| store.read(name))
 }
 
+/// For sync: an attachment's file, to upload.
+pub(crate) fn read_file(app: &AppHandle, state: &State<DataStore>, id: &str) -> Result<Option<Vec<u8>>, String> {
+    with_store(app, state, |store| store.read_blob(id))
+}
+
+/// For sync: keep a file fetched from the relay.
+pub(crate) fn write_file(app: &AppHandle, state: &State<DataStore>, id: &str, data: &[u8]) -> Result<(), String> {
+    with_store(app, state, |store| store.write_blob(id, data))
+}
+
 /// For sync: read a document and maybe replace it, with no page save in
 /// between (the page's calls wait on the same lock). `change` returns the
 /// new text, or None to leave it. Returns whether it wrote.
@@ -136,6 +146,7 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::sync_commands::sync_devices,
         crate::sync_commands::sync_remove_device,
         crate::sync_commands::sync_off,
+        crate::sync_commands::sync_fetch_attachment,
     ]
 }
 

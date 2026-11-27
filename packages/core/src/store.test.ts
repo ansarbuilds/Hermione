@@ -55,6 +55,7 @@ test("the Tauri store forwards calls to the Rust commands", async () => {
     storeReadBlob: fake("readBlob", [7, 8]),
     storeWriteBlob: fake("writeBlob"),
     storeRemoveBlob: fake("removeBlob"),
+    syncFetchAttachment: fake("fetch", null),
   });
   await store.write("workspace", "{}");
   assert.equal(await store.read("workspace"), "{}");
@@ -67,6 +68,25 @@ test("the Tauri store forwards calls to the Rust commands", async () => {
     ["writeBlob", "a", [1]],
   ]);
   await assert.rejects(store.write("../x", ""), /valid document name/);
+});
+
+test("the Tauri store fetches a synced attachment it doesn't have", async () => {
+  let fetched = 0;
+  const base = {
+    storeRead: async () => null,
+    storeWrite: async () => null,
+    storeRemove: async () => null,
+    storeList: async () => [],
+    storeSize: async () => null,
+    storeReadBlob: async () => null,
+    storeWriteBlob: async () => null,
+    storeRemoveBlob: async () => null,
+  } as never as ConstructorParameters<typeof TauriStore>[0] & object;
+  const synced = new TauriStore({ ...base, syncFetchAttachment: async () => (fetched++, [1, 2, 3]) as never });
+  assert.deepEqual([...(await synced.readBlob("b"))!], [1, 2, 3]);
+  assert.equal(fetched, 1);
+  const offline = new TauriStore({ ...base, syncFetchAttachment: async () => Promise.reject(new Error("Sync isn't on.")) });
+  assert.equal(await offline.readBlob("b"), null);
 });
 
 test("the library runs on any store: sample, commit, undo", async () => {
