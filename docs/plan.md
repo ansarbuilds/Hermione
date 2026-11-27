@@ -162,7 +162,7 @@ items.
 | C27 | Automation rules: "when moved to Done, close sub-issues", "when created with label bug, set priority High" | Removes chores | L |
 | C28 | Goals: link epics to quarterly goals with progress | Why the work matters | M |
 | C29 | Portfolio home across all projects | People run several projects | M |
-| C30 | Project icons, colours, archive and restore | Tidy sidebar | S |
+| C30 ✅ | Project icons, colours, archive and restore | Tidy sidebar | S |
 
 ### Pages
 

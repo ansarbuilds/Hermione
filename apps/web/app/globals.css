@@ -1898,6 +1898,30 @@ button.side-project:hover { box-shadow: 0 0 0 1px var(--line-strong), var(--shad
 .switcher-menu a[aria-current="true"] { font-weight: 650; }
 .switcher-menu a > svg:last-child:not(:first-child) { margin-left: auto; color: var(--accent-text); }
 .switcher-menu hr { border: 0; height: 1px; margin: 4px 0; background: var(--line); }
+.project-badge[data-color="indigo"] { --badge: #4f46e5; }
+.project-badge[data-color="violet"] { --badge: #7c3aed; }
+.project-badge[data-color="teal"] { --badge: #0f766e; }
+.project-badge[data-color="green"] { --badge: #15803d; }
+.project-badge[data-color="orange"] { --badge: #c2410c; }
+.project-badge[data-color="rose"] { --badge: #be123c; }
+.project-badge[data-color="amber"] { --badge: #a16207; }
+.project-badge[data-color="slate"] { --badge: #475569; }
+.project-badge[data-color] { background: var(--badge); color: #fff; }
+.project-badge[data-emoji] { font-size: 17px; }
+.project-badge.small[data-emoji] { font-size: 13px; }
+.project-badge[data-emoji]:not([data-color]) { background: var(--accent-soft); }
+.switcher-more { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; color: var(--ink-soft); }
+.switcher-archived { opacity: 0.75; }
+.project-look { display: grid; gap: 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.project-look .field-label { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.project-look .muted { margin: 0 0 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch-emoji, .swatch-color { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 17px; cursor: pointer; }
+.swatch-emoji .mono { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+.swatch-color { border-radius: 999px; background: var(--badge, var(--accent)); }
+.swatch-color[data-color="indigo"] { --badge: #4f46e5; } .swatch-color[data-color="violet"] { --badge: #7c3aed; } .swatch-color[data-color="teal"] { --badge: #0f766e; } .swatch-color[data-color="green"] { --badge: #15803d; }
+.swatch-color[data-color="orange"] { --badge: #c2410c; } .swatch-color[data-color="rose"] { --badge: #be123c; } .swatch-color[data-color="amber"] { --badge: #a16207; } .swatch-color[data-color="slate"] { --badge: #475569; }
+.swatch-emoji[aria-checked="true"], .swatch-color[aria-checked="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
 .project-badge.small { width: 22px; height: 22px; border-radius: 7px; font-size: 9.5px; }
 html[data-sidebar="collapsed"] .switcher-caret { display: none; }
 html[data-sidebar="collapsed"] .switcher-menu { right: auto; width: 240px; }

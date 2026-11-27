@@ -46,6 +46,12 @@ export interface Project {
   type: ProjectType;
   /** Issues captured quickly (⌘K, the menu bar) land in Triage first (C1). */
   triage?: boolean;
+  /** An emoji for the sidebar and switcher (C30). */
+  icon?: string | null;
+  /** One of the project colours (C30). */
+  color?: string | null;
+  /** Archived projects leave the switcher's main list; nothing is deleted. */
+  archived?: boolean;
 }
 
 export interface Status {

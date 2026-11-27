@@ -90,7 +90,7 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
           {section === "you" ? <YouSettings profile={data.profile ?? null} /> : null}
           {section === "plan" ? data.plan ? <PlanSettings status={data.plan} /> : <NotHereYet /> : null}
           {section === "assistant" ? data.assistant && data.plan ? <AssistantSettings initial={data.assistant.config} features={data.plan.features} models={data.assistant.models} /> : <NotHereYet /> : null}
-          {section === "project" ? <ProjectSettings slug={workspace.slug} name={workspace.project.name} description={workspace.project.description} projectKey={workspace.project.key} /> : null}
+          {section === "project" ? <ProjectSettings slug={workspace.slug} name={workspace.project.name} description={workspace.project.description} projectKey={workspace.project.key} icon={workspace.project.icon} color={workspace.project.color} archived={workspace.project.archived} /> : null}
           {section === "workflow" ? (
             <WorkflowSettings
               slug={workspace.slug}

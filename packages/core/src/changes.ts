@@ -67,6 +67,8 @@ export type Change =
   | { type: "page.archive"; pageId: string; archived: boolean }
   | { type: "page.delete"; pageId: string }
   | { type: "project.update"; name: string; description: string }
+  | { type: "project.look"; icon?: string | null; color?: string | null }
+  | { type: "project.archive"; archived: boolean }
   | { type: "status.save"; id?: string; name: string; category: StatusCategory }
   | { type: "status.move"; statusId: string; direction: -1 | 1 }
   | { type: "status.delete"; statusId: string; targetId: string }
@@ -206,6 +208,8 @@ export function permissionFor(change: Change): Action {
     case "page.create":
       return "page.create";
     case "project.update":
+    case "project.look":
+    case "project.archive":
     case "project.triage":
     case "status.save":
     case "status.move":
@@ -406,6 +410,12 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "page.delete":
       trash.trashPage(draft, c.pageId, ctx);
+      break;
+    case "project.look":
+      project.setProjectLook(draft, c);
+      break;
+    case "project.archive":
+      project.setProjectArchived(draft, c.archived);
       break;
     case "project.update":
       project.updateProject(draft, c);

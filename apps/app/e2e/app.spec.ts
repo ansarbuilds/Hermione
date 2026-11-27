@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`, `${W}/my-day`, `${W}/settings?section=trash`, `${W}/settings?section=project`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -207,6 +207,23 @@ test("the undo history lists recent changes and jumps back past several", async 
   await expect(page.getByRole("button", { name: "Vote for this issue, 0 votes" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Priority: / })).not.toHaveText(/Lowest/);
   await expect(dialog.locator("li[data-undone]")).toHaveCount(2);
+});
+
+test("a project gets an icon and colour, and can be archived and restored", async ({ page }) => {
+  await page.goto(`${W}/settings?section=project`);
+  await settle(page);
+  await page.getByRole("radio", { name: "🚀" }).click();
+  const badge = page.locator(".side-project .project-badge");
+  await expect(badge).toHaveText("🚀");
+  await page.getByRole("radio", { name: "Rose" }).click();
+  await expect(badge).toHaveAttribute("data-color", "rose");
+  await page.getByRole("button", { name: "Archive project" }).click();
+  await expect(page.locator(".side-project")).toContainText("Archived");
+  await page.getByRole("button", { name: "Restore project" }).click();
+  await expect(page.locator(".side-project")).toContainText("Software project");
+  await page.getByRole("radio", { name: /^The key/ }).click();
+  await page.getByRole("radio", { name: "The accent colour" }).click();
+  await expect(badge).toHaveText("HE");
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {

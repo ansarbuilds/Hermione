@@ -14,6 +14,26 @@ export function updateProject(workspace: Workspace, input: { name: string; descr
   workspace.name = name;
 }
 
+export const projectColors = ["indigo", "violet", "teal", "green", "orange", "rose", "amber", "slate"] as const;
+
+/** Icon and colour (C30). An empty icon goes back to the project key. */
+export function setProjectLook(workspace: Workspace, input: { icon?: string | null; color?: string | null }) {
+  if (input.icon !== undefined) {
+    const icon = (input.icon ?? "").trim();
+    if ([...icon].length > 2) invalid("Pick one emoji for the icon.");
+    workspace.project.icon = icon || null;
+  }
+  if (input.color !== undefined) {
+    if (input.color && !(projectColors as readonly string[]).includes(input.color)) invalid("Pick one of the project colours.");
+    workspace.project.color = input.color || null;
+  }
+}
+
+export function setProjectArchived(workspace: Workspace, archived: boolean) {
+  if (archived) workspace.project.archived = true;
+  else delete workspace.project.archived;
+}
+
 // ---------------------------------------------------------------- workflow
 
 export function saveStatus(workspace: Workspace, input: { id?: string; name: string; category: StatusCategory }, ctx: Ctx) {

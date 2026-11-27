@@ -238,7 +238,7 @@ export function createLibrary(store: Store) {
     return (await readStore()).revision;
   }
 
-  async function listWorkspaces(): Promise<{ slug: string; name: string; key: string }[]> {
+  async function listWorkspaces(): Promise<{ slug: string; name: string; key: string; icon?: string | null; color?: string | null; archived?: boolean }[]> {
     const store = await readStore();
     const slugs = [...store.order];
     if (!store.removed.includes(demoWorkspace.slug) && !slugs.includes(demoWorkspace.slug)) slugs.unshift(demoWorkspace.slug);
@@ -246,7 +246,7 @@ export function createLibrary(store: Store) {
     return slugs
       .map((slug) => workspaceIn(store, slug))
       .filter((workspace): workspace is Workspace => Boolean(workspace))
-      .map((workspace) => ({ slug: workspace.slug, name: workspace.project.name, key: workspace.project.key }));
+      .map((workspace) => ({ slug: workspace.slug, name: workspace.project.name, key: workspace.project.key, icon: workspace.project.icon ?? null, color: workspace.project.color ?? null, archived: Boolean(workspace.project.archived) }));
   }
 
   async function lastOpenedWorkspace(): Promise<string | null> {

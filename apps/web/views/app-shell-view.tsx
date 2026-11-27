@@ -25,7 +25,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 
 export type ShellData = {
   workspace: Workspace;
-  workspaces: { slug: string; name: string; key: string }[];
+  workspaces: { slug: string; name: string; key: string; icon?: string | null; color?: string | null; archived?: boolean }[];
   /** The saved file's revision, so the window notices changes made elsewhere. */
   revision: number;
   role: string;
@@ -82,7 +82,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
         </div>
 
         <WorkspaceSwitcher
-          current={{ slug: workspace.slug, name: workspace.project.name, key: workspace.project.key }}
+          current={{ slug: workspace.slug, name: workspace.project.name, key: workspace.project.key, icon: workspace.project.icon, color: workspace.project.color, archived: workspace.project.archived }}
           workspaces={workspaces}
         />
 

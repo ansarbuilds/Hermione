@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { ProjectBadge } from "./project-badge";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
-export function WorkspaceSwitcher({ current, workspaces }: { current: { slug: string; name: string; key: string }; workspaces: { slug: string; name: string; key: string }[] }) {
+type ProjectItem = { slug: string; name: string; key: string; icon?: string | null; color?: string | null; archived?: boolean };
+
+export function WorkspaceSwitcher({ current, workspaces }: { current: ProjectItem; workspaces: ProjectItem[] }) {
   const [open, setOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const active = workspaces.filter((item) => !item.archived || item.slug === current.slug);
+  const archived = workspaces.filter((item) => item.archived && item.slug !== current.slug);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -24,11 +30,11 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: { slug: st
   return (
     <div className="switcher" ref={root}>
       <button type="button" className="side-project" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)} title={current.name}>
-        <span className="project-badge" aria-hidden="true">{current.key.slice(0, 2)}</span>
+        <ProjectBadge project={current} />
         <span className="project-text">
           <strong>{current.name}</strong>
           <span>
-            <span className="mono">{current.key}</span> · Software project
+            <span className="mono">{current.key}</span> · {current.archived ? "Archived" : "Software project"}
           </span>
         </span>
         <Icon name="chevron-down" size={14} className="switcher-caret" />
@@ -36,13 +42,29 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: { slug: st
       {open ? (
         <div className="switcher-menu" role="menu" aria-label="Projects">
           <p className="switcher-label">Projects</p>
-          {workspaces.map((item) => (
+          {active.map((item) => (
             <Link key={item.slug} role="menuitem" href={`/w/${item.slug}`} aria-current={item.slug === current.slug ? "true" : undefined} onClick={() => setOpen(false)}>
-              <span className="project-badge small" aria-hidden="true">{item.key.slice(0, 2)}</span>
+              <ProjectBadge project={item} small />
               <span>{item.name}</span>
               {item.slug === current.slug ? <Icon name="check" size={14} /> : null}
             </Link>
           ))}
+          {archived.length ? (
+            <>
+              <button type="button" role="menuitem" className="switcher-more" aria-expanded={showArchived} onClick={() => setShowArchived((value) => !value)}>
+                <Icon name="folder" size={15} /> Archived ({archived.length})
+                <Icon name="chevron-down" size={13} style={{ transform: showArchived ? "rotate(180deg)" : undefined }} />
+              </button>
+              {showArchived
+                ? archived.map((item) => (
+                    <Link key={item.slug} role="menuitem" href={`/w/${item.slug}`} className="switcher-archived" onClick={() => setOpen(false)}>
+                      <ProjectBadge project={item} small />
+                      <span>{item.name}</span>
+                    </Link>
+                  ))
+                : null}
+            </>
+          ) : null}
           <hr />
           <Link role="menuitem" href="/new" onClick={() => setOpen(false)}>
             <Icon name="plus" size={15} /> New project

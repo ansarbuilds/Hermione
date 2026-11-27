@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { CustomField, CustomFieldType, Recurring, StatusCategory } from "@hermione/domain";
-import { localDay } from "@hermione/core";
+import { localDay, projectColors } from "@hermione/core";
 import { formatTimestamp } from "@/lib/format";
 import { purgeTrash, restoreFromTrash } from "@/app/w/[workspace]/settings/trash-actions";
 import { deleteRecurring, saveRecurring } from "@/app/w/[workspace]/settings/recurring-actions";
@@ -20,6 +20,8 @@ import {
   savePerson,
   saveStatus,
   updateProject,
+  setProjectArchived,
+  setProjectLook,
 } from "@/app/w/[workspace]/settings/actions";
 import { ExportLink } from "./file-links";
 import { importEverything, moveDataFolder, restoreBackup, useDefaultDataFolder } from "@/app/desktop-actions";
@@ -75,7 +77,10 @@ export function YouSettings({ profile }: { profile: { name: string; handle: stri
   );
 }
 
-export function ProjectSettings({ slug, name, description, projectKey }: { slug: string; name: string; description: string; projectKey: string }) {
+const projectEmoji = ["🚀", "📦", "🛠️", "🎯", "📱", "🌐", "🧪", "📚", "🎨", "💡", "🔒", "⚡"];
+const colorNames: Record<string, string> = { indigo: "Indigo", violet: "Violet", teal: "Teal", green: "Green", orange: "Orange", rose: "Rose", amber: "Amber", slate: "Graphite" };
+
+export function ProjectSettings({ slug, name, description, projectKey, icon = null, color = null, archived = false }: { slug: string; name: string; description: string; projectKey: string; icon?: string | null; color?: string | null; archived?: boolean }) {
   const { run } = useAction();
   const [value, setValue] = useState({ name, description });
   return (
@@ -97,6 +102,37 @@ export function ProjectSettings({ slug, name, description, projectKey }: { slug:
           <button type="submit" className="button button-sm">Save</button>
         </div>
       </form>
+      <div className="project-look">
+        <div>
+          <p className="field-label" id="project-icon-label">Icon</p>
+          <div className="swatches" role="radiogroup" aria-labelledby="project-icon-label">
+            <button type="button" role="radio" aria-checked={!icon} className="swatch-emoji" aria-label={`The key, ${projectKey.slice(0, 2)}`} onClick={() => run(() => setProjectLook(slug, { icon: null }), "Icon cleared.")}>
+              <span className="mono">{projectKey.slice(0, 2)}</span>
+            </button>
+            {projectEmoji.map((emoji) => (
+              <button key={emoji} type="button" role="radio" aria-checked={icon === emoji} className="swatch-emoji" aria-label={emoji} onClick={() => run(() => setProjectLook(slug, { icon: emoji }), "Icon set.")}>
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="field-label" id="project-color-label">Colour</p>
+          <div className="swatches" role="radiogroup" aria-labelledby="project-color-label">
+            <button type="button" role="radio" aria-checked={!color} className="swatch-color" data-color="" aria-label="The accent colour" onClick={() => run(() => setProjectLook(slug, { color: null }), "Colour cleared.")} />
+            {projectColors.map((name) => (
+              <button key={name} type="button" role="radio" aria-checked={color === name} className="swatch-color" data-color={name} aria-label={colorNames[name] ?? name} onClick={() => run(() => setProjectLook(slug, { color: name }), `${colorNames[name] ?? name} it is.`)} />
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="field-label">{archived ? "This project is archived" : "Archive"}</p>
+          <p className="muted">{archived ? "It's out of the switcher's main list. Everything in it is kept." : "Done with it for now? Archiving moves it out of the switcher's main list. Nothing is deleted."}</p>
+          <button type="button" className="button button-sm button-ghost" onClick={() => run(() => setProjectArchived(slug, !archived), archived ? "Project restored." : "Project archived.")}>
+            <Icon name={archived ? "history" : "folder"} size={14} /> {archived ? "Restore project" : "Archive project"}
+          </button>
+        </div>
+      </div>
     </Section>
   );
 }
