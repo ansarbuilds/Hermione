@@ -18,7 +18,7 @@ import { Markdown } from "@/components/markdown";
 import { formatTimestamp } from "@/lib/format";
 import { issueFormOptions } from "@/lib/issue-form-options";
 import { markdownContext } from "@/lib/refs";
-import { currentMember } from "@hermione/core";
+import { aiSetFields, currentMember } from "@hermione/core";
 import type { Workspace } from "@hermione/domain";
 
 /** Shared by the Next.js page and the Vite app. */
@@ -205,6 +205,7 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
           editable={editable}
           watching={Boolean(me && (issue.watcherIds ?? []).includes(me.user.id))}
           watcherCount={(issue.watcherIds ?? []).length}
+          aiFields={Object.fromEntries([...aiSetFields(issue)].map(([field, mark]) => [field, mark.via]))}
           customFields={(workspace.customFields ?? []).map((field) => ({ ...field, value: issue.customFields?.[field.id] ?? null }))}
           statuses={options.statuses}
           users={options.users}

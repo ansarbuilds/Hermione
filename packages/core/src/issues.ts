@@ -203,13 +203,13 @@ export function createIssue(workspace: Workspace, input: CreateIssue, ctx: Ctx):
 }
 
 /** Change fields on several issues, recording activity. Assignees start watching. */
-export function updateIssues(workspace: Workspace, issueIds: string[], fields: Partial<IssueFields>, ctx: Ctx): Issue[] {
+export function updateIssues(workspace: Workspace, issueIds: string[], fields: Partial<IssueFields>, ctx: Ctx, via?: string): Issue[] {
   return issueIds.map((issueId) => {
     const [index, issue] = findIssue(workspace, issueId);
     const valid = validateFields(workspace, fields, issueId);
     const next: Issue = { ...issue, ...(valid as Partial<Issue>) };
     if (valid.assigneeId && !(next.watcherIds ?? []).includes(valid.assigneeId)) next.watcherIds = [...(next.watcherIds ?? []), valid.assigneeId];
-    workspace.issues[index] = withChanges(workspace, issue, next, ctx);
+    workspace.issues[index] = withChanges(workspace, issue, next, ctx, via);
     return workspace.issues[index]!;
   });
 }

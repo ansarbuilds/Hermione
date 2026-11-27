@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { setAssistantConfig, testAssistant } from "@/app/assistant-actions";
-import type { AssistantConfig, WebConfig } from "@/lib/local-store";
+import { useEffect, useState } from "react";
+import { assistantLog, clearAssistantActions, exportTrainingData, setAssistantConfig, testAssistant } from "@/app/assistant-actions";
+import type { AssistantConfig, AssistantLogEntry, WebConfig } from "@/lib/local-store";
+import { TextFileButton } from "./file-links";
 import type { ModelsView } from "@/lib/models";
 import type { Feature } from "@/lib/plans";
 import { Icon } from "./icons";
@@ -154,6 +155,14 @@ export function AssistantSettings({ initial, features, models }: { initial: Assi
           </div>
         ) : null}
 
+        <label className="toggle-row">
+          <input type="checkbox" checked={Boolean(config.learn)} onChange={(event) => setConfig({ ...config, learn: event.target.checked })} />
+          <span>
+            <strong>Keep examples to improve the model</strong>
+            <span className="muted">With each action below, also keep what the assistant saw, so you can export it as training data. It stays on this Mac.</span>
+          </span>
+        </label>
+
         <div className="form-actions">
           <button
             type="button"
@@ -163,7 +172,68 @@ export function AssistantSettings({ initial, features, models }: { initial: Assi
             Save
           </button>
         </div>
+
+        <RecentActions learn={Boolean(initial.learn)} />
       </div>
     </section>
+  );
+}
+
+/** What the assistant did lately (D17), and the export for training (D14). */
+function RecentActions({ learn }: { learn: boolean }) {
+  const [entries, setEntries] = useState<AssistantLogEntry[] | null>(null);
+  useEffect(() => {
+    void assistantLog().then((result) => setEntries(result.ok ? result.value : []));
+  }, []);
+  if (!entries) return null;
+  const usable = entries.filter((entry) => entry.context && !entry.undone && entry.results.every((result) => result.ok)).length;
+  return (
+    <div className="recent-actions">
+      <h3>Recent actions</h3>
+      {entries.length === 0 ? (
+        <p className="muted">Nothing yet. Each request the assistant acts on shows here, newest first.</p>
+      ) : (
+        <ol className="recent-actions-list">
+          {entries.slice(0, 20).map((entry) => (
+            <li key={entry.id} data-undone={entry.undone ? "true" : undefined}>
+              <span className="recent-request">“{entry.request}”</span>
+              <span className="muted">
+                {new Date(entry.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {entry.slug} · {entry.source === "model" ? "model" : "built-in"} ·{" "}
+                {entry.undone ? "undone" : `${entry.changes} change${entry.changes === 1 ? "" : "s"}`}
+                {entry.results.some((result) => !result.ok) ? " · a step failed" : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="form-actions">
+        <TextFileButton
+          className="button button-sm button-ghost"
+          name="hermione-training.jsonl"
+          type="application/x-ndjson"
+          make={async () => {
+            const result = await exportTrainingData();
+            if (!result.ok) throw new Error(result.error);
+            if (!result.value) throw new Error(learn ? "No usable examples yet." : "Turn on “Keep examples” first, then use the assistant for a while.");
+            return result.value;
+          }}
+        >
+          <Icon name="download" size={13} /> Export training data{usable ? ` (${usable})` : ""}
+        </TextFileButton>
+        {entries.length ? (
+          <button
+            type="button"
+            className="button button-sm button-ghost"
+            onClick={() =>
+              void clearAssistantActions().then((result) => {
+                if (result.ok) setEntries([]);
+              })
+            }
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }

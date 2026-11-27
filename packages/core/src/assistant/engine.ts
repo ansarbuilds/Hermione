@@ -192,6 +192,22 @@ function one(text: string, ctx: EngineContext): ToolCall | ToolCall[] | null {
   if (/\b(start|begin|kick off|launch)\b.*\bsprint\b/.test(t)) return { tool: "start_sprint", args: { sprint: "next" } };
   if (/\b(complete|finish|close|end|wrap up)\b.*\bsprint\b/.test(t)) return { tool: "complete_sprint", args: { unfinished: /\bnext\b/.test(t) ? "next" : "backlog" } };
 
+  // Drafts from real data (D9) and catching up (D10).
+  if (/\b(write|draft|make|create|prepare|put together|generate)\b.*\bretro(spective)?\b|^retro(spective)?\b/.test(t)) {
+    const sprint = /\bfor\s+["“]?([^"”]+?)["”]?$/i.exec(text)?.[1];
+    return { tool: "draft", args: { kind: "retro", ...(sprint && !/\b(last|this|the) sprint\b/i.test(sprint) ? { sprint } : {}) } };
+  }
+  if (/\brelease notes?\b|\bchangelog\b/.test(t)) {
+    const release = /\bfor\s+["“]?([^"”]+?)["”]?$/i.exec(text)?.[1];
+    return { tool: "draft", args: { kind: "release_notes", ...(release && !/\b(next|this|the) release\b/i.test(release) ? { release } : {}) } };
+  }
+  if (/\b(write|draft|make|create|prepare|put together)\b.*\b(status update|weekly update|update for (the )?(team|stakeholders))\b/.test(t)) return { tool: "draft", args: { kind: "status_update" } };
+  if (/\bcatch (me )?up\b|\bwhat (happened|changed|did i miss)\b|\bwhat'?s new\b|\bany(thing)? new\b/.test(t)) {
+    const days = /\b(today|since yesterday|yesterday)\b/.test(t) ? 1 : /\b(\d{1,2})\s*days?\b/.exec(t)?.[1] ? Number(/\b(\d{1,2})\s*days?\b/.exec(t)![1]) : /\bmonth\b/.test(t) ? 30 : 7;
+    const key = keys[0] ?? (/\b(this|it)\b/.test(t) && ctx.currentKey ? ctx.currentKey : undefined);
+    return { tool: "catch_up", args: { ...(key ? { key } : {}), days } };
+  }
+
   // Reading.
   if (/\b(summar(y|ize|ise)|status update|standup|stand-up|how('s| is| are)\b.*\b(going|doing)|progress report|what('s| is) left)\b/.test(t)) {
     return { tool: "summarize", args: { scope: /\b(my|mine|i)\b|\bfor me\b|\bi'm\b/.test(t) ? "mine" : /\b(project|everything|overall)\b/.test(t) ? "project" : "sprint" } };

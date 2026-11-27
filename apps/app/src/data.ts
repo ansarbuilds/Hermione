@@ -47,12 +47,16 @@ export const {
   restoreBackupFile,
   readAssistantConfig,
   saveAssistantConfig,
+  readAssistantLog,
+  appendAssistantLog,
+  markAssistantLogUndone,
+  clearAssistantLog,
   readLicense,
   saveLicense,
 } = library;
 
 export { defaultAssistant };
-export type { AssistantConfig, PageVersion, Profile, StoreV3, WebConfig } from "@hermione/core";
+export type { AssistantConfig, AssistantLogEntry, PageVersion, Profile, StoreV3, WebConfig } from "@hermione/core";
 
 /** No folder to show: the data lives in the browser or with the Rust side. */
 export const dataDir = "";

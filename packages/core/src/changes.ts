@@ -15,7 +15,7 @@ import type { ReleaseInput, SprintInput } from "./sprints";
  */
 export type Change =
   | ({ type: "issue.create" } & CreateIssue)
-  | { type: "issue.update"; issueIds: string[]; fields: Partial<IssueFields> }
+  | { type: "issue.update"; issueIds: string[]; fields: Partial<IssueFields>; via?: string }
   /** One field as typed (inline edit, bulk edit). */
   | { type: "issue.set"; issueIds: string[]; field: EditableField; value: string }
   | { type: "issue.move"; issueId: string; statusId: string; beforeId?: string | null }
@@ -242,7 +242,7 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     }
     case "issue.update":
-      issues.updateIssues(draft, c.issueIds, c.fields, ctx);
+      issues.updateIssues(draft, c.issueIds, c.fields, ctx, c.via);
       break;
     case "issue.set":
       issues.updateIssues(draft, c.issueIds, issues.parseField(c.field, c.value), ctx);

@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ask, confirmSteps, type AssistantAnswer } from "@/app/assistant-actions";
+import { ask, confirmSteps, markUndone, type AssistantAnswer } from "@/app/assistant-actions";
 import { undoLast } from "@/app/w/[workspace]/settings/actions";
-import type { ToolCall } from "@hermione/core/assistant";
+import { describe, type PlanStep, type ToolCall } from "@hermione/core/assistant";
 import { updateAppearance } from "./appearance";
 import { Icon } from "./icons";
 import { Markdown } from "./markdown";
@@ -12,7 +12,21 @@ import { toast } from "./toaster";
 
 type Message =
   | { role: "user"; text: string }
-  | { role: "assistant"; text: string; changes: number; undone?: boolean; confirm?: ToolCall[]; source?: string; sources?: { title: string; url: string }[]; searches?: string[] };
+  | {
+      role: "assistant";
+      text: string;
+      changes: number;
+      undone?: boolean;
+      confirm?: ToolCall[];
+      /** A plan waiting for Apply: each step with whether it's ticked. */
+      plan?: (PlanStep & { on: boolean })[];
+      /** The request this answers, for the action log when a plan or confirm runs. */
+      request?: string;
+      logId?: string;
+      source?: string;
+      sources?: { title: string; url: string }[];
+      searches?: string[];
+    };
 
 const suggestionsFor = (role: string): string[] => {
   const r = role.toLowerCase();
@@ -103,11 +117,50 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
       .join(" ");
   }
 
-  function absorb(answer: AssistantAnswer) {
+  function absorb(answer: AssistantAnswer, request?: string) {
     runUi(answer.ui);
     const reply = [answer.reply, uiSummary(answer.ui)].filter(Boolean).join("\n\n") || "Done.";
-    setMessages((current) => [...current, { role: "assistant", text: reply, changes: answer.changes, confirm: answer.needsConfirm.length ? answer.needsConfirm : undefined, source: answer.source, sources: answer.sources, searches: answer.searches }]);
+    setMessages((current) => [
+      ...current,
+      {
+        role: "assistant",
+        text: reply,
+        changes: answer.changes,
+        confirm: answer.needsConfirm.length ? answer.needsConfirm : undefined,
+        plan: answer.plan?.map((step) => ({ ...step, on: true })),
+        request,
+        logId: answer.logId,
+        source: answer.source,
+        sources: answer.sources,
+        searches: answer.searches,
+      },
+    ]);
     if (answer.changes) router.refresh();
+  }
+
+  // The turns before the request an answer replies to (that request is messages[index - 1]).
+  const historyBefore = (index: number) =>
+    messages
+      .slice(0, Math.max(0, index - 1))
+      .slice(-8)
+      .map((message) => ({ role: message.role, content: message.text }));
+
+  function setPlanStep(index: number, step: number, on: boolean) {
+    setMessages((current) => current.map((message, i) => (i === index && message.role === "assistant" && message.plan ? { ...message, plan: message.plan.map((item, n) => (n === step ? { ...item, on } : item)) } : message)));
+  }
+
+  async function apply(index: number) {
+    const message = messages[index];
+    if (!message || message.role !== "assistant" || !message.plan) return;
+    const calls = message.plan.filter((step) => step.on).map((step) => step.call);
+    const left = message.plan.length - calls.length;
+    setMessages((current) => current.map((m, i) => (i === index && m.role === "assistant" ? { ...m, plan: undefined, text: `${m.text}\n\n${calls.length ? `Applying ${calls.length} step${calls.length === 1 ? "" : "s"}${left ? `, leaving out ${left}` : ""}.` : "Nothing ticked, so nothing changed."}` } : m)));
+    if (!calls.length) return;
+    setPending(true);
+    const result = await confirmSteps(slug, calls, message.request, historyBefore(index), currentKey, message.source === "model" ? "model" : "builtin");
+    setPending(false);
+    if (result.ok) absorb(result.value);
+    else toast({ message: result.error, tone: "error" });
   }
 
   async function send(value = text) {
@@ -123,13 +176,16 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
       setMessages((current) => [...current, { role: "assistant", text: `⚠️ ${result.error}`, changes: 0 }]);
       return;
     }
-    absorb(result.value);
+    absorb(result.value, request);
   }
 
   async function confirm(index: number, calls: ToolCall[]) {
+    const message = messages[index];
+    const request = message?.role === "assistant" ? message.request : undefined;
+    const source = message?.role === "assistant" && message.source === "model" ? "model" : "builtin";
     setMessages((current) => current.map((message, i) => (i === index && message.role === "assistant" ? { ...message, confirm: undefined } : message)));
     setPending(true);
-    const result = await confirmSteps(slug, calls);
+    const result = await confirmSteps(slug, calls, request, historyBefore(index), currentKey, source);
     setPending(false);
     if (result.ok) absorb(result.value);
     else toast({ message: result.error, tone: "error" });
@@ -140,6 +196,8 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
       const result = await undoLast(slug, "undo");
       if (!result.ok) break;
     }
+    const message = messages[index];
+    if (message?.role === "assistant" && message.logId) void markUndone(message.logId);
     setMessages((current) => current.map((message, i) => (i === index && message.role === "assistant" ? { ...message, undone: true } : message)));
     router.refresh();
     toast("Undone.");
@@ -189,13 +247,35 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
                   <Markdown source={message.text} />
                   {message.confirm ? (
                     <div className="bubble-actions">
-                      <span>{message.confirm.map((call) => (call.tool === "complete_sprint" ? "Complete the active sprint" : `Archive ${(call.args.keys as string[] | undefined)?.join(", ")}`)).join(", ")}?</span>
+                      <span>{message.confirm.map((call) => describe(call)).join(", ")}?</span>
                       <button type="button" className="button button-sm" onClick={() => void confirm(index, message.confirm!)}>
                         Yes, do it
                       </button>
                       <button type="button" className="button button-sm button-ghost" onClick={() => setMessages((current) => current.map((m, i) => (i === index && m.role === "assistant" ? { ...m, confirm: undefined, text: `${m.text}\n\nCancelled.` } : m)))}>
                         Cancel
                       </button>
+                    </div>
+                  ) : null}
+                  {message.plan ? (
+                    <div className="assistant-plan">
+                      <ol>
+                        {message.plan.map((step, n) => (
+                          <li key={n}>
+                            <label>
+                              <input type="checkbox" checked={step.on} onChange={(event) => setPlanStep(index, n, event.target.checked)} />
+                              <span>{step.text}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="bubble-actions">
+                        <button type="button" className="button button-sm" onClick={() => void apply(index)}>
+                          Apply {message.plan.filter((step) => step.on).length} of {message.plan.length}
+                        </button>
+                        <button type="button" className="button button-sm button-ghost" onClick={() => setMessages((current) => current.map((m, i) => (i === index && m.role === "assistant" ? { ...m, plan: undefined, text: `${m.text}\n\nCancelled. Nothing changed.` } : m)))}>
+                          Cancel
+                        </button>
+                      </div>
                     </div>
                   ) : null}
                   {message.changes > 0 ? (

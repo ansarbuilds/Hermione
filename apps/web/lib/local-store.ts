@@ -6,7 +6,7 @@ import { FileStore } from "./file-store";
 
 // The library (packages/core/src/library.ts) on a folder on this machine.
 
-export { defaultAssistant, type AssistantConfig, type PageVersion, type Profile, type StoreV3, type WebConfig } from "@hermione/core";
+export { defaultAssistant, type AssistantConfig, type AssistantLogEntry, type PageVersion, type Profile, type StoreV3, type WebConfig } from "@hermione/core";
 
 // The desktop app sets HERMIONE_HOME to its own data folder. `pnpm dev` keeps using the repo.
 export const dataDir = process.env.HERMIONE_HOME
@@ -44,6 +44,10 @@ export const {
   restoreBackupFile,
   readAssistantConfig,
   saveAssistantConfig,
+  readAssistantLog,
+  appendAssistantLog,
+  markAssistantLogUndone,
+  clearAssistantLog,
   readLicense,
   saveLicense,
 } = library;

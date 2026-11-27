@@ -205,18 +205,18 @@ paying for.
 | D3 ✅ | Evaluation with a pass mark and a comparison (`ml/eval.py --min-exact --compare`); CI checks the data and the scorer with no model (`ml/test_ml.py`) and that `tools.json` matches the app. Scoring a real model runs on the pod, in `ml/runpod.sh` | No silent regressions | M |
 | D4 ✅ | RunPod one-command script (`ml/runpod.sh`): create data, score the base, train 2B and 4B, export, score against the pass mark, upload, write the model list for you to sign | Your training day is one command | M |
 | D5 | Ship model 1: Hermione AI 2B (you train; app downloads via A3) | The headline Pro feature | S |
-| D6 | Assistant shows its plan for multi-step work: Apply / Edit / Cancel | Trust (research) | M |
-| D7 | Fields set by AI get a sparkle; hover shows why | Transparency | S |
+| D6 ✅ | Assistant shows its plan for multi-step work: each step in words, untick to leave one out, Apply / Cancel (a model's answer with 2+ changes, or any with 6+) | Trust (research) | M |
+| D7 ✅ | Fields set by AI get a sparkle; hover shows the request that set them; a change by hand clears it | Transparency | S |
 | D8 | Streamed replies | Feels faster | S |
-| D9 | Drafting: retro, release notes, status update from real data | Saves hours a sprint | M |
-| D10 | "Catch me up": summary of a long issue thread or the week | Daily use | S |
+| D9 ✅ | Drafting: retro, release notes, status update from real data (`draft` tool, written as a page) | Saves hours a sprint | M |
+| D10 ✅ | "Catch me up": summary of a long issue thread or the week (`catch_up` tool) | Daily use | S |
 | D11 | Semantic search with a small on-device embedding model | Find things without exact words | M |
 | D12 | Auto-triage suggestions (labels, assignee, priority) on new issues | Works with C1 | M |
 | D13 | Voice input with whisper.cpp: hold ⌥ and talk | Hands-free capture | M |
-| D14 | Opt-in local learning log (kept vs undone) to improve the next model | Gets better with use, privately | S |
+| D14 ✅ | Opt-in local learning log (kept vs undone) to improve the next model: Settings → Assistant → Export training data, in `ml/train.py`'s format | Gets better with use, privately | S |
 | D15 | Apple's on-device model as a free fallback on macOS 26+ | Free users get a taste of AI | M |
 | D16 | Model manager: several models, pick by memory, delete | Flexibility | S |
-| D17 | AI action log and limits (max changes per request, confirm above N) | Safety | S |
+| D17 ✅ | AI action log and limits: at most 25 changes per request, a plan above 5; Settings → Assistant shows recent actions | Safety | S |
 | D18 | Optional hosted search relay (no setup for AI + Web) | Convenience worth paying for | M |
 
 ## Phase E — Sync between devices (v0.7)

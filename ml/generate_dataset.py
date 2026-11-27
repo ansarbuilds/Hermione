@@ -272,6 +272,39 @@ def g_summarize(rng, ws, cur):
     return rng.choice(phrases), [call("summarize", scope=scope)], None
 
 
+def g_draft(rng, ws, cur):
+    kind = rng.choice(["retro", "release_notes", "status_update"])
+    if kind == "retro":
+        closed = [sp["name"] for sp in ws["sprints"] if sp["state"] == "closed"]
+        if closed and rng.random() < 0.35:
+            name = rng.choice(closed)
+            text = rng.choice(["write the retro for {n}", "draft a retrospective for {n}", "put together the {n} retro"]).format(n=name)
+            return text, [call("draft", kind="retro", sprint=name)], f"Wrote the {name} retro."
+        text = rng.choice(["write the retro", "draft the sprint retro", "can you write up a retrospective for the last sprint", "make a retro page", "prepare the retro doc"])
+        return text, [call("draft", kind="retro")], "Wrote the retro."
+    if kind == "release_notes":
+        version = f"{rng.randint(0, 3)}.{rng.randint(0, 12)}"
+        if rng.random() < 0.4:
+            return rng.choice(["write release notes for {v}", "draft the changelog for {v}", "release notes for v{v} please"]).format(v=version), [call("draft", kind="release_notes", release=version)], f"Drafted the {version} release notes."
+        return rng.choice(["write the release notes", "draft release notes for the next release", "put together a changelog", "release notes please"]), [call("draft", kind="release_notes")], "Drafted the release notes."
+    return rng.choice(["write a status update", "draft a weekly update for stakeholders", "put together a status update for the team", "prepare this week's update"]), [call("draft", kind="status_update")], "Wrote the status update."
+
+
+def g_catch_up(rng, ws, cur):
+    days = rng.choice([1, 7, 7, 7, 3, 14, 30])
+    span = {1: rng.choice(["since yesterday", "today"]), 7: rng.choice(["this week", "", "lately"]), 3: "in the last 3 days", 14: "in the last 14 days", 30: "this month"}[days]
+    if rng.random() < 0.55:
+        use_cur = cur and rng.random() < 0.4
+        key = cur if use_cur else rng.choice(ws["issues"])["key"]
+        ref = rng.choice(["this", "this issue"]) if use_cur else key
+        text = rng.choice(["catch me up on {r}", "what happened on {r} {s}", "what changed on {r} {s}", "anything new on {r}?", "what did I miss on {r}"]).format(r=ref, s=span).strip()
+        days = 7 if text.startswith(("catch", "anything", "what did")) else days
+        return text, [call("catch_up", key=key, days=days)], None
+    text = rng.choice(["catch me up", "what happened {s}", "what did I miss {s}", "what's new {s}", "what changed {s}"]).format(s=span).strip()
+    days = 7 if text == "catch me up" else days
+    return text, [call("catch_up", days=days)], None
+
+
 def g_sprint(rng, ws, cur):
     kind = rng.randrange(4)
     if kind == 0:
@@ -512,7 +545,7 @@ GENERATORS = [
     (g_move, 12), (g_assign, 9), (g_create, 16), (g_priority, 6), (g_due, 6), (g_points, 4), (g_sprint_move, 5),
     (g_comment, 5), (g_search, 9), (g_summarize, 5), (g_sprint, 6), (g_page, 4), (g_archive, 2),
     (g_theme, 3), (g_text, 3), (g_accent, 2), (g_density, 1), (g_navigate, 5), (g_compound, 6), (g_chat, 6), (g_clarify, 3),
-    (g_vague, 7), (g_follow_up, 6), (g_correction, 4),
+    (g_vague, 7), (g_follow_up, 6), (g_correction, 4), (g_draft, 4), (g_catch_up, 4),
 ]
 WEB = False
 

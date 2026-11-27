@@ -2,14 +2,48 @@
 
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/attempt";
-import { askModel, contextFor, defaultWeb, execute, interpret, pingModel, type ChatTurn, type Execution, type ToolCall } from "@hermione/core/assistant";
+import { askModel, contextFor, defaultWeb, execute, interpret, pingModel, review, systemPrompt, trainingRows, type ChatTurn, type Execution, type PlanStep, type ToolCall } from "@hermione/core/assistant";
 import { assistantIO, assistantNet } from "@/lib/assistant";
-import { readAssistantConfig, readWorkspace, saveAssistantConfig, type AssistantConfig } from "@/lib/local-store";
+import { appendAssistantLog, clearAssistantLog, markAssistantLogUndone, readAssistantConfig, readAssistantLog, readWorkspace, saveAssistantConfig, type AssistantConfig } from "@/lib/local-store";
 import { cancelDownload, catalog, ensureServer, modelsView, pauseDownload, removeModel, startDownload, stopServer } from "@/lib/models";
 import { currentMember } from "@/lib/workspace";
 import { planStatus } from "./plan-actions";
 
-export type AssistantAnswer = Execution & { reply: string; source: "builtin" | "model" | "none"; sources?: { title: string; url: string }[]; searches?: string[] };
+export type AssistantAnswer = Execution & {
+  reply: string;
+  source: "builtin" | "model" | "none";
+  sources?: { title: string; url: string }[];
+  searches?: string[];
+  /** Several changes, shown in words before anything runs (D6). */
+  plan?: PlanStep[];
+  /** The action log entry for this answer, so Undo can mark it (D17). */
+  logId?: string;
+};
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/** Note what the assistant did (D17); with "learn" on, also what it saw (D14). */
+async function log(slug: string, request: string, source: "builtin" | "model", calls: ToolCall[], result: Execution, learn?: { history: ChatTurn[]; context: string }) {
+  if (!calls.length) return undefined;
+  const id = newId();
+  try {
+    await appendAssistantLog({
+      id,
+      at: new Date().toISOString(),
+      slug,
+      request: request.slice(0, 2000),
+      source,
+      calls,
+      results: result.steps.map((step) => ({ ok: step.ok, text: step.text })),
+      changes: result.changes,
+      ...(learn ? { history: learn.history.slice(-8), context: learn.context } : {}),
+    });
+  } catch (error) {
+    // The log is a convenience: a failure to write it never fails the request.
+    console.error("Couldn't write the assistant log", error);
+  }
+  return id;
+}
 
 /** The config as it may be used right now: Pro choices fall back to free ones when the plan doesn't include them. */
 async function effectiveConfig(): Promise<AssistantConfig> {
@@ -70,20 +104,55 @@ export async function ask(slug: string, text: string, history: ChatTurn[], curre
     if (!calls || calls.length === 0) {
       return { steps: [], ui: [], changes: 0, needsConfirm: [], source, sources, searches, reply: modelReply || (/^(hi|hello|hey|help|\?)/i.test(text.trim()) ? help : `I didn't catch that.\n\n${help}`) };
     }
-    const result = await execute(assistantIO, slug, calls);
+    const checked = review(calls, source === "model" ? "model" : "builtin");
+    if (checked.refuse) return { steps: [], ui: [], changes: 0, needsConfirm: [], source, sources, searches, reply: checked.refuse };
+    if (checked.plan) {
+      return { steps: [], ui: [], changes: 0, needsConfirm: [], plan: checked.plan, source, sources, searches, reply: [modelReply, "Here's the plan. Untick anything you don't want, then Apply."].filter(Boolean).join("\n\n") };
+    }
+    const result = await execute(assistantIO, slug, calls, false, text);
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
+    const logId = await log(slug, text, source === "model" ? "model" : "builtin", calls, result, config.learn ? learning(workspace, history, currentKey, Boolean(config.web)) : undefined);
     const lines = result.steps.map((item) => (item.ok ? item.text : `⚠️ ${item.text}`));
-    return { ...result, source, sources, searches, reply: [modelReply, ...lines].filter(Boolean).join("\n\n") };
+    return { ...result, source, sources, searches, logId, reply: [modelReply, ...lines].filter(Boolean).join("\n\n") };
   });
 }
 
-/** Run steps the person confirmed (completing a sprint, archiving). */
-export async function confirmSteps(slug: string, calls: ToolCall[]) {
+function learning(workspace: NonNullable<Awaited<ReturnType<typeof readWorkspace>>>, history: ChatTurn[], currentKey: string | null, web: boolean) {
+  const me = currentMember(workspace);
+  return { history, context: systemPrompt(contextFor(workspace, me?.user.id ?? null, currentKey), web) };
+}
+
+/** Run steps the person confirmed: a plan's ticked steps, completing a sprint, archiving. */
+export async function confirmSteps(slug: string, calls: ToolCall[], request?: string, history: ChatTurn[] = [], currentKey: string | null = null, source: "builtin" | "model" = "model") {
   return attempt(async (): Promise<AssistantAnswer> => {
-    const result = await execute(assistantIO, slug, calls, true);
+    const result = await execute(assistantIO, slug, calls, true, request);
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
-    return { ...result, source: "builtin", reply: result.steps.map((item) => (item.ok ? item.text : `⚠️ ${item.text}`)).join("\n\n") };
+    let logId: string | undefined;
+    if (request) {
+      const config = await readAssistantConfig();
+      const workspace = config.learn ? await readWorkspace(slug) : null;
+      logId = await log(slug, request, source, calls, result, workspace ? learning(workspace, history, currentKey, Boolean(config.web?.enabled)) : undefined);
+    }
+    return { ...result, source: "builtin", logId, reply: result.steps.map((item) => (item.ok ? item.text : `⚠️ ${item.text}`)).join("\n\n") };
   });
+}
+
+/** The person undid an answer: keep that out of training data. */
+export async function markUndone(logId: string) {
+  return attempt(async () => markAssistantLogUndone(logId));
+}
+
+export async function assistantLog() {
+  return attempt(async () => (await readAssistantLog()).slice(-50).reverse());
+}
+
+export async function clearAssistantActions() {
+  return attempt(async () => clearAssistantLog());
+}
+
+/** The log's usable entries as JSONL for ml/train.py. */
+export async function exportTrainingData() {
+  return attempt(async () => trainingRows(await readAssistantLog()));
 }
 
 export async function getAssistantConfig() {
@@ -102,7 +171,7 @@ export async function setAssistantConfig(config: AssistantConfig) {
     if (web.enabled && web.engine === "brave" && !web.braveKey.trim()) throw new Error("Add your Brave Search API key.");
     const provider = config.provider === "local" || config.provider === "hermione" ? config.provider : "builtin";
     if (provider !== "hermione") stopServer();
-    await saveAssistantConfig({ provider, baseUrl, model: config.model.trim() || "hermione", hermioneModel: config.hermioneModel, web: { ...web, searxngUrl: web.searxngUrl.trim(), braveKey: web.braveKey.trim() } });
+    await saveAssistantConfig({ provider, baseUrl, model: config.model.trim() || "hermione", hermioneModel: config.hermioneModel, learn: Boolean(config.learn), web: { ...web, searxngUrl: web.searxngUrl.trim(), braveKey: web.braveKey.trim() } });
   });
 }
 

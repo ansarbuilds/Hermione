@@ -22,6 +22,14 @@ async function give(name: string, make: () => Promise<string | Uint8Array>, type
   }
 }
 
+export function TextFileButton({ name, type, make, className, children }: { name: string; type: string; make: () => Promise<string>; className?: string; children: ReactNode }) {
+  return (
+    <button type="button" className={className} onClick={() => void give(name, make, type)}>
+      {children}
+    </button>
+  );
+}
+
 export function ExportLink({ slug, format, className, children }: { slug: string; format: "json" | "csv"; className?: string; children: ReactNode }) {
   const run = () =>
     format === "csv"

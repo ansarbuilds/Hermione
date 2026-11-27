@@ -21,6 +21,8 @@ export type ToolName =
   | "start_sprint"
   | "complete_sprint"
   | "create_page"
+  | "draft"
+  | "catch_up"
   | "archive_issues";
 
 export type ToolCall = { tool: ToolName; args: Record<string, unknown> };
@@ -115,6 +117,26 @@ export const tools: ToolSpec[] = [
     description: "Write a new handbook page.",
     kind: "write",
     parameters: { type: "object", properties: { title: { type: "string" }, body: { type: "string", description: "Markdown" }, parent: { type: "string", description: "Parent page title" } }, required: ["title"] },
+  },
+  {
+    name: "draft",
+    description: "Write a page from the project's real data: a sprint retro, release notes, or a status update.",
+    kind: "write",
+    parameters: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["retro", "release_notes", "status_update"] },
+        sprint: { type: "string", description: "For a retro: a sprint name, or leave out for the one that just ended" },
+        release: { type: "string", description: "For release notes: a release name, or leave out for the next one" },
+      },
+      required: ["kind"],
+    },
+  },
+  {
+    name: "catch_up",
+    description: "Summarise what happened lately: on one issue (its changes and comments), or in the whole project.",
+    kind: "read",
+    parameters: { type: "object", properties: { key: { type: "string", description: "An issue key, or leave out for the project" }, days: { type: "integer", minimum: 1, maximum: 60 } } },
   },
   { name: "archive_issues", description: "Archive issues (hidden, can be restored).", kind: "write", confirm: true, parameters: { type: "object", properties: { keys: { type: "array", items: { type: "string" } } }, required: ["keys"] } },
 ];

@@ -104,6 +104,7 @@ export function IssueFields({
   watching,
   watcherCount,
   customFields = [],
+  aiFields = {},
 }: {
   slug: string;
   issue: {
@@ -129,6 +130,8 @@ export function IssueFields({
   watching: boolean;
   watcherCount: number;
   customFields?: { id: string; name: string; type: "text" | "number" | "select" | "date"; options?: string[]; value: string | number | null }[];
+  /** Fields the assistant set last, with the request that did it (D7). */
+  aiFields?: Record<string, string>;
 }) {
   const { run } = useAction();
   const save = (field: EditableField) => (value: string) => run(() => updateIssueField(slug, issue.id, field, value));
@@ -136,9 +139,17 @@ export function IssueFields({
   const priorities: Priority[] = ["highest", "high", "medium", "low", "lowest"];
   const userName = (id: string | null) => users.find((user) => user.id === id)?.label ?? null;
 
+  const fieldOf: Record<string, string> = { Status: "statusId", Type: "type", Priority: "priority", Assignee: "assigneeId", Sprint: "sprintId", Release: "releaseId", Parent: "parentId", Points: "storyPoints", Due: "dueOn", Labels: "labels" };
   const row = (label: string, control: React.ReactNode) => (
     <div>
-      <dt>{label}</dt>
+      <dt>
+        {label}
+        {aiFields[fieldOf[label] ?? ""] ? (
+          <span className="ai-mark" title={`Set by ${aiFields[fieldOf[label]!]}`} aria-label={`Set by ${aiFields[fieldOf[label]!]}`}>
+            <Icon name="sparkles" size={11} />
+          </span>
+        ) : null}
+      </dt>
       <dd>{control}</dd>
     </div>
   );

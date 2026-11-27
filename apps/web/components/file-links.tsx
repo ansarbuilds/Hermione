@@ -15,6 +15,26 @@ export function ExportLink({ slug, format, className, children }: { slug: string
   );
 }
 
+/** Save text the page already has (the assistant's training data) as a file. */
+export function TextFileButton({ name, type, make, className, children }: { name: string; type: string; make: () => Promise<string>; className?: string; children: ReactNode }) {
+  async function save() {
+    try {
+      const url = URL.createObjectURL(new Blob([await make()], { type }));
+      const link = Object.assign(document.createElement("a"), { href: url, download: name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (error) {
+      const { toast } = await import("./toaster");
+      toast({ message: error instanceof Error ? error.message : "Couldn't save the file.", tone: "error" });
+    }
+  }
+  return (
+    <button type="button" className={className} onClick={() => void save()}>
+      {children}
+    </button>
+  );
+}
+
 const href = (slug: string, file: Attachment) => `/w/${slug}/attachments/${file.id}`;
 export const isImage = (file: Attachment) => /^image\/(png|jpeg|gif|webp|avif)$/.test(file.contentType);
 

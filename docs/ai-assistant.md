@@ -11,9 +11,11 @@ Press **⌘J** (or the sparkle button) anywhere in a project.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Tool catalog | `packages/core/src/assistant/tools.ts` | 17 actions the assistant may take, as JSON-schema tools: issues, comments, sprints, pages, archive, search, summaries, navigation, theme, colour, density, text size, sidebar |
+| Tool catalog | `packages/core/src/assistant/tools.ts` | 19 actions the assistant may take, as JSON-schema tools: issues, comments, sprints, pages, drafts (retro, release notes, status update), catch-up, archive, search, summaries, navigation, theme, colour, density, text size, sidebar |
 | Built-in engine | `packages/core/src/assistant/engine.ts` | Understands everyday requests offline with no model: dates, people, priorities, points, labels, several requests in one sentence. Answers instantly |
-| Executor | `packages/core/src/assistant/execute.ts` | Runs tool calls with the same permission checks and history as clicking. Every answer has Undo; completing a sprint and archiving ask first |
+| Executor | `packages/core/src/assistant/execute.ts` | Runs tool calls with the same permission checks and history as clicking. Every answer has Undo; completing a sprint and archiving ask first. Fields it sets get a sparkle on the issue page, with the request as the tooltip |
+| Plans and limits | `packages/core/src/assistant/plan.ts` | A model's answer with two or more changes, or any answer with more than five, is shown as a plan first: tick or untick steps, then Apply. More than 25 changes in one request are refused |
+| Action log | Settings → Assistant | The last 200 requests the assistant acted on, kept on this Mac apart from the projects (they don't sync). Turn on *Keep examples* to also keep what the model saw, then *Export training data* gives JSONL for `ml/train.py`; undone answers and failed steps are left out |
 | Model slot | `packages/core/src/assistant/model.ts` | Anything the engine can't place goes to **your model** through any OpenAI-compatible server on this machine (llama.cpp, Ollama, LM Studio, vLLM). Set it in **Settings → Assistant** |
 | Training kit | `ml/` | Generates training data from the tool catalog, fine-tunes on RunPod, evaluates, exports a GGUF the app can run |
 
@@ -182,5 +184,8 @@ fine-tunes of 7B+ models or training a model to write long documents.
 - Every action goes through the same permission checks as the interface, is
   recorded in issue history, and can be undone with one click or ⌘Z.
 - Completing a sprint and archiving issues always ask first.
+- More than five changes, or more than one from a model, are shown as a plan to
+  approve first; more than 25 in one request are refused.
 - The training data is synthetic; your real requests are used only if you
-  opt in, and only on your machine.
+  opt in (*Keep examples* in Settings → Assistant), and only on your machine:
+  the export is a file you choose what to do with.

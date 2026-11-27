@@ -126,6 +126,8 @@ export interface Activity {
   field: string;
   from?: string | null;
   to?: string | null;
+  /** How the change was made, when not by hand: "the assistant: “make it urgent”" (D7). */
+  via?: string | null;
 }
 
 export interface Release {

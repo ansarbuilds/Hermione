@@ -5,6 +5,7 @@ import { formatDay, priorityLabel, typeLabel } from "../format";
 import { currentMember } from "../member";
 import { sprintStats } from "../sprint-stats";
 import { toolByName, type ToolCall } from "./tools";
+import { catchUp, releaseNotes, retro, statusUpdate } from "./drafts";
 
 /**
  * Where the executor reads and saves. apps/web passes its server-side library
@@ -89,8 +90,12 @@ function issueLine(workspace: Workspace, issue: Issue): string {
   return `- **${issue.key}** ${issue.summary} · ${statusName} · ${priorityLabel[issue.priority]} · ${who}${issue.dueOn ? ` · due ${formatDay(issue.dueOn)}` : ""}`;
 }
 
-/** Run tool calls against a workspace. UI calls are handed back for the window to apply. */
-export async function execute(io: AssistantIO, slug: string, calls: ToolCall[], confirmed = false): Promise<Execution> {
+/**
+ * Run tool calls against a workspace. UI calls are handed back for the window
+ * to apply. `request` is what the person asked, kept with each field the
+ * assistant sets so the issue page can say why (D7).
+ */
+export async function execute(io: AssistantIO, slug: string, calls: ToolCall[], confirmed = false, request?: string): Promise<Execution> {
   const result: Execution = { steps: [], ui: [], changes: 0, needsConfirm: [] };
   for (const call of calls) {
     const spec = toolByName.get(call.tool);
@@ -107,7 +112,7 @@ export async function execute(io: AssistantIO, slug: string, calls: ToolCall[], 
       continue;
     }
     try {
-      const text = await step(io, slug, call);
+      const text = await step(io, slug, call, request);
       result.steps.push({ tool: call.tool, ok: true, text });
       if (spec.kind === "write") result.changes += 1;
     } catch (error) {
@@ -117,7 +122,7 @@ export async function execute(io: AssistantIO, slug: string, calls: ToolCall[], 
   return result;
 }
 
-async function step(io: AssistantIO, slug: string, call: ToolCall): Promise<string> {
+async function step(io: AssistantIO, slug: string, call: ToolCall, request?: string): Promise<string> {
   const workspace = await io.read(slug);
   if (!workspace) throw new Error("This project no longer exists.");
   const me = currentMember(workspace);
@@ -216,7 +221,7 @@ async function step(io: AssistantIO, slug: string, call: ToolCall): Promise<stri
         const add = list(a.add_labels);
         const remove = new Set(list(a.remove_labels).map((label) => label.toLowerCase()));
         if (add.length || remove.size) fields.labels = [...issue.labels.filter((label) => !remove.has(label.toLowerCase())), ...add];
-        return { type: "issue.update", issueIds: [issue.id], fields };
+        return { type: "issue.update", issueIds: [issue.id], fields, via: request ? `the assistant: “${request.slice(0, 200)}”` : "the assistant" };
       });
       await io.commitAll(slug, changes);
       return `Updated ${keys.map((key) => `**${findIssue(workspace, key).key}**`).join(", ")}.`;
@@ -305,6 +310,15 @@ async function step(io: AssistantIO, slug: string, call: ToolCall): Promise<stri
       });
       return `Created the page [${title}](/w/${slug}/pages/${created.slug}).`;
     }
+
+    case "draft": {
+      const draft = a.kind === "release_notes" ? releaseNotes(workspace, a.release) : a.kind === "status_update" ? statusUpdate(workspace) : retro(workspace, a.sprint);
+      const created = await io.commit(slug, { type: "page.create", title: draft.title, body: draft.body, parentId: null, icon: a.kind === "release_notes" ? "🚀" : a.kind === "status_update" ? "📣" : "🔁" });
+      return `Drafted [${draft.title}](/w/${slug}/pages/${created.slug}) from the project's data. Have a read and fill in the blanks.`;
+    }
+
+    case "catch_up":
+      return catchUp(workspace, a.key, Number.isInteger(a.days) ? Math.max(1, Math.min(60, a.days as number)) : 7);
 
     case "archive_issues": {
       const issues = list(a.keys).map((key) => findIssue(workspace, key));

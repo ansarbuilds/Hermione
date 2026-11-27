@@ -497,6 +497,58 @@
     {
       "type": "function",
       "function": {
+        "name": "draft",
+        "description": "Write a page from the project's real data: a sprint retro, release notes, or a status update.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "retro",
+                "release_notes",
+                "status_update"
+              ]
+            },
+            "sprint": {
+              "type": "string",
+              "description": "For a retro: a sprint name, or leave out for the one that just ended"
+            },
+            "release": {
+              "type": "string",
+              "description": "For release notes: a release name, or leave out for the next one"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "catch_up",
+        "description": "Summarise what happened lately: on one issue (its changes and comments), or in the whole project.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "An issue key, or leave out for the project"
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "archive_issues",
         "description": "Archive issues (hidden, can be restored).",
         "parameters": {
@@ -573,6 +625,8 @@
     "start_sprint": "write",
     "complete_sprint": "write",
     "create_page": "write",
+    "draft": "write",
+    "catch_up": "read",
     "archive_issues": "write"
   }
 }

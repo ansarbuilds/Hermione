@@ -120,6 +120,23 @@ test("the assistant creates an issue from a sentence, and Undo removes it", asyn
   await expect(page.locator(".bubble.bot").last()).toContainText("Undone");
 });
 
+test("many changes show as a plan first; unticked steps are left out, and the issue page marks the assistant's change", async ({ page }) => {
+  await page.goto(W);
+  await settle(page);
+  await page.keyboard.press("ControlOrMeta+j");
+  const steps = [1, 2, 3, 4, 5, 6].map((n) => `make HER-${n} low priority`).join("; ");
+  await page.getByLabel("Message the assistant").fill(steps);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".assistant-plan li")).toHaveCount(6);
+  await page.locator(".assistant-plan li", { hasText: "HER-6" }).getByRole("checkbox").uncheck();
+  await page.getByRole("button", { name: "Apply 5 of 6" }).click();
+  await expect(page.locator(".bubble.bot").last()).toContainText("HER-5");
+  await page.goto(`${W}/issues/HER-1`);
+  await expect(page.locator(".meta .ai-mark").first()).toHaveAttribute("title", /Set by the assistant: “make HER-1 low priority/);
+  await page.goto(`${W}/settings?section=assistant`);
+  await expect(page.locator(".recent-actions-list li").first()).toContainText("make HER-1 low priority");
+});
+
 test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Project name").fill("Home stuff");

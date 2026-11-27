@@ -71,6 +71,28 @@ export type AssistantConfig = {
   hermioneModel?: string;
   /** Let the model look things up online (Pro). Only search words leave the machine. */
   web?: WebConfig;
+  /**
+   * Keep what the assistant saw with each logged action, so the log can be
+   * exported as training data (D14). Off by default; nothing leaves the machine.
+   */
+  learn?: boolean;
+};
+
+/** One request the assistant acted on (D17), newest last in the log. */
+export type AssistantLogEntry = {
+  id: string;
+  at: string;
+  slug: string;
+  request: string;
+  source: "builtin" | "model";
+  calls: { tool: string; args: Record<string, unknown> }[];
+  results: { ok: boolean; text: string }[];
+  changes: number;
+  /** Set when the person pressed Undo on this answer. */
+  undone?: boolean;
+  /** Earlier turns and the project context the model saw; only with `learn` on. */
+  history?: { role: "user" | "assistant"; content: string }[];
+  context?: string;
 };
 
 export type WebConfig = {
@@ -540,6 +562,38 @@ export function createLibrary(store: Store) {
     });
   }
 
+  // The assistant's action log lives in its own document, so the workspace
+  // file stays small and the log never syncs to other devices.
+  const logDoc = "assistant-log";
+  const keepLog = 200;
+  let logQueue: Promise<unknown> = Promise.resolve();
+
+  async function readAssistantLog(): Promise<AssistantLogEntry[]> {
+    const data = await readJson(logDoc);
+    return Array.isArray(data) ? (data as AssistantLogEntry[]) : [];
+  }
+
+  function changeLog(edit: (entries: AssistantLogEntry[]) => AssistantLogEntry[]): Promise<void> {
+    const run = logQueue.then(async () => {
+      const entries = edit(await readAssistantLog()).slice(-keepLog);
+      await store.write(logDoc, JSON.stringify(entries));
+    });
+    logQueue = run.catch(() => {});
+    return run;
+  }
+
+  function appendAssistantLog(entry: AssistantLogEntry): Promise<void> {
+    return changeLog((entries) => [...entries, entry]);
+  }
+
+  function markAssistantLogUndone(id: string): Promise<void> {
+    return changeLog((entries) => entries.map((entry) => (entry.id === id ? { ...entry, undone: true } : entry)));
+  }
+
+  function clearAssistantLog(): Promise<void> {
+    return changeLog(() => []);
+  }
+
   async function readLicense(): Promise<string | null> {
     return (await readStore()).license ?? null;
   }
@@ -606,6 +660,10 @@ export function createLibrary(store: Store) {
     restoreBackupFile,
     readAssistantConfig,
     saveAssistantConfig,
+    readAssistantLog,
+    appendAssistantLog,
+    markAssistantLogUndone,
+    clearAssistantLog,
     readLicense,
     saveLicense,
   };

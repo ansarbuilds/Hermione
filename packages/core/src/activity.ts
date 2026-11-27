@@ -32,11 +32,27 @@ export function fieldNamer(workspace: Workspace) {
 }
 
 /** `after` in place of `before`, with activity for what changed. */
-export function withChanges(workspace: Workspace, before: Issue, after: Issue, ctx: Ctx): Issue {
-  const entries = issueChanges(before, after, ctx.actorId, ctx.now, fieldNamer(workspace), ctx.id);
+export function withChanges(workspace: Workspace, before: Issue, after: Issue, ctx: Ctx, via?: string): Issue {
+  const entries = issueChanges(before, after, ctx.actorId, ctx.now, fieldNamer(workspace), ctx.id).map((entry) => (via ? { ...entry, via } : entry));
   return { ...after, updatedAt: ctx.now, activity: [...(before.activity ?? []), ...entries] };
 }
 
 export function event(ctx: Ctx, field: string, to: string | null = null): Activity {
   return { id: ctx.id(), actorId: ctx.actorId, at: ctx.now, field, to };
+}
+
+/**
+ * Fields whose latest change came from the assistant, and the request that
+ * made it (D7): the issue page marks them with a sparkle. A later change by
+ * hand clears the mark.
+ */
+export function aiSetFields(issue: Issue): Map<string, { at: string; via: string }> {
+  const latest = new Map<string, Activity>();
+  for (const entry of issue.activity ?? []) {
+    const seen = latest.get(entry.field);
+    if (!seen || seen.at <= entry.at) latest.set(entry.field, entry);
+  }
+  const out = new Map<string, { at: string; via: string }>();
+  for (const [field, entry] of latest) if (entry.via) out.set(field, { at: entry.at, via: entry.via });
+  return out;
 }
