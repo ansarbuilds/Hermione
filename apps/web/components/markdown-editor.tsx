@@ -1,5 +1,6 @@
 "use client";
 
+import { keyCaps, keyText, useApple } from "@/lib/platform";
 import { useRef, useState } from "react";
 import { Avatar } from "./avatar";
 import { Icon, type IconName } from "./icons";
@@ -60,6 +61,7 @@ export function MarkdownEditor({
   onFiles?: (files: File[]) => Promise<{ id: string; name: string; contentType: string }[]>;
 }) {
   const [inner, setInner] = useState(defaultValue);
+  const apple = useApple();
   const [uploading, setUploading] = useState(0);
   const text = value ?? inner;
   const [mode, setMode] = useState<"write" | "preview" | "split">("write");
@@ -144,15 +146,15 @@ export function MarkdownEditor({
   }
 
   const tools: { label: string; icon: IconName | null; text?: string; run: () => void }[] = [
-    { label: "Bold (⌘B)", icon: null, text: "B", run: () => wrap("**") },
-    { label: "Italic (⌘I)", icon: null, text: "I", run: () => wrap("*") },
+    { label: keyText("Bold (⌘B)", apple), icon: null, text: "B", run: () => wrap("**") },
+    { label: keyText("Italic (⌘I)", apple), icon: null, text: "I", run: () => wrap("*") },
     { label: "Strikethrough", icon: null, text: "S", run: () => wrap("~~") },
     { label: "Heading", icon: "type", run: () => prefix("## ") },
     { label: "Bulleted list", icon: "backlog", run: () => prefix("- ") },
     { label: "To-do list", icon: "check", run: () => prefix("- [ ] ") },
     { label: "Quote", icon: "message", run: () => prefix("> ") },
     { label: "Code", icon: "command", run: () => wrap("`", "`", "code") },
-    { label: "Link (⌘K)", icon: "link", run: () => wrap("[", "](https://)", "link text") },
+    { label: keyText("Link (⌘K)", apple), icon: "link", run: () => wrap("[", "](https://)", "link text") },
   ];
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { keyCaps, keyText, useApple } from "@/lib/platform";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -80,6 +81,7 @@ export function toggleSidebar() {
 export function Shortcuts({ slug }: { slug: string }) {
   const router = useRouter();
   const t = useT();
+  const apple = useApple();
   const [open, setOpen] = useState(false);
   const pending = useRef<{ key: string; at: number } | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -186,7 +188,7 @@ export function Shortcuts({ slug }: { slug: string }) {
                   <div key={item.label}>
                     <dt>{item.label}</dt>
                     <dd>
-                      {item.combo.map((part, i) => (
+                      {keyCaps(item.combo, apple).map((part, i) => (
                         <kbd key={i}>{part}</kbd>
                       ))}
                     </dd>

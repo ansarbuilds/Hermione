@@ -1,5 +1,6 @@
 "use client";
 
+import { keyCaps, keyText, useApple } from "@/lib/platform";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 
@@ -28,6 +29,7 @@ function write(value: string) {
 /** Three tips, shown once after the welcome wizard. */
 export function Tour() {
   const [step, setStep] = useState<number | null>(null);
+  const apple = useApple();
 
   useEffect(() => {
     if (read() === "pending") setStep(0);
@@ -53,7 +55,7 @@ export function Tour() {
           {tip.title}
           {tip.keys ? (
             <span className="tour-keys">
-              {tip.keys.map((key) => (
+              {keyCaps(tip.keys, apple).map((key) => (
                 <kbd key={key}>{key}</kbd>
               ))}
             </span>

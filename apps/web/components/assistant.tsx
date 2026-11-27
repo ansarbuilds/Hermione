@@ -1,5 +1,6 @@
 "use client";
 
+import { keyCaps, keyText, useApple } from "@/lib/platform";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ask, confirmSteps, markUndone, type AssistantAnswer } from "@/app/assistant-actions";
@@ -41,6 +42,7 @@ const suggestionsFor = (role: string): string[] => {
 export function Assistant({ slug, firstName, role }: { slug: string; firstName: string; role: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  const apple = useApple();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -71,7 +73,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
   }, [open]);
 
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [messages, pending]);
 
   function runUi(calls: ToolCall[]) {
@@ -205,7 +207,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
 
   return (
     <>
-      <button type="button" className="assistant-launch" aria-label="Ask Hermione (⌘J)" title="Ask Hermione (⌘J)" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button type="button" className="assistant-launch" aria-label={keyText("Ask Hermione (⌘J)", apple)} title={keyText("Ask Hermione (⌘J)", apple)} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Icon name="sparkles" size={20} />
       </button>
       {open ? (
@@ -216,7 +218,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
             </span>
             <span>
               <strong>Ask Hermione</strong>
-              <span className="muted">Works inside this project only · ⌘J</span>
+              <span className="muted">Works inside this project only · {keyText("⌘J", apple)}</span>
             </span>
             <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
               <Icon name="plus" size={18} style={{ transform: "rotate(45deg)" }} />

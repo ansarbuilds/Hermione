@@ -986,7 +986,7 @@ html.desktop .topbar { top: 40px; margin-top: 40px; }
 article.page:not(.issue) .page-header h1 { font-size: 34px; }
 .issue .page-header h1 { font-size: 28px; }
 .page-header .lede { margin: 6px 0 0; font-size: 14.5px; max-width: 64ch; }
-.page-header .page-actions { display: flex; gap: 8px; flex: none; }
+.page-header .page-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; max-width: 100%; }
 .page-header > .button, .page-header > .page-actions { align-self: flex-start; }
 .dates { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -1263,7 +1263,7 @@ article.page:not(.issue) .page-header h1 { font-size: 34px; }
 .board-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px var(--accent-soft); }
 .board-search input { width: 170px; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
 .avatar-filter { display: flex; list-style: none; margin: 0; padding: 0 4px; }
-.avatar-filter li + li { margin-left: -5px; }
+.avatar-filter li + li { margin-left: -2px; } /* a slight overlap that keeps each a 24px target (WCAG 2.2) */
 .avatar-filter button { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; transition: transform var(--dur) var(--spring); }
 .avatar-filter button:hover { transform: translateY(-2px); position: relative; z-index: 1; }
 .avatar-filter .avatar { box-shadow: 0 0 0 2px var(--bg); }
@@ -1573,8 +1573,8 @@ html[data-theme="dark"] .card-epic { color: #c4b5fd; background: rgba(139, 92, 2
 /* ------------------------------------------------------------- planning */
 
 .dash-card { margin-top: 18px; padding: 18px 20px; border-radius: var(--r-lg); background: var(--surface-strong); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 0 0 1px var(--line), var(--shadow); min-width: 0; }
-.dash-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.dash-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
+.dash-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
+.dash-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
 .dash-head p { margin: 2px 0 0; font-size: 13px; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
 .dash-grid > .dash-card { margin-top: 18px; }
@@ -1867,7 +1867,9 @@ html[data-sidebar="collapsed"] .you { padding: 0; justify-content: center; }
 .overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .work-list, .mini-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .work-list a, .mini-list a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; margin: 0 -10px; border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 13.5px; }
-.mini-list a { min-height: 36px; font-size: 13px; }
+.mini-list a { min-height: 36px; font-size: 13px; flex-wrap: wrap; column-gap: 10px; row-gap: 0; }
+/* In a narrow card (large text, small window) the time drops under the title instead of pushing the page sideways. */
+.mini-list .work-title { flex: 1 1 7em; }
 .work-list a:hover, .mini-list a:hover { background: var(--hover); color: var(--ink); }
 .work-list .mono { color: var(--ink-faint); flex: none; }
 .work-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

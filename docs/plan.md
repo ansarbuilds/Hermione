@@ -259,7 +259,7 @@ paying for.
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
 | G1 | Windows code signing and installer | No SmartScreen warning | M |
-| G2 | Windows polish: Ctrl shortcuts, title bar, file paths, model runtime | Feels native | M |
+| G2 | Windows polish: Ctrl shortcuts, title bar, file paths, model runtime (Ctrl shortcut labels done: every ⌘ shown is Ctrl off a Mac; the rest needs a Windows machine) | Feels native | M |
 | G3 | Android build on the shared core | The rest of the phones | L |
 | G4 | Google Play billing and widgets | Selling on Android | M |
 | G5 | Linux AppImage or Flatpak (community-supported) | Open-source audience | S |
@@ -275,23 +275,23 @@ Parked until you say go; listed so nothing is forgotten.
 | H3 | Webhook that signs and emails licence keys after payment | No manual work per sale | M |
 | H4 | Key refresh and a simple account page (cancel, receipts) | Self-service | M |
 | H5 | Founder pricing for the first subscribers; 40% education discount | Early momentum | S |
-| H6 | Privacy policy and terms | Required to sell | S |
+| H6 | Privacy policy and terms (privacy policy drafted from what the code does, docs/privacy.md; needs the owner's details and a lawyer's review; terms wait on the store) | Required to sell | S |
 | H7 | Trademark for name and logo (CIPO) | Protects "Hermione Pro" from forks | S |
 | H8 | In-app "Send feedback" (email with diagnostics attached, user approves) | Support channel | S |
-| H9 | Public roadmap and changelog | Shows momentum | S |
+| H9 ✅ | Public roadmap and changelog (CHANGELOG.md from `node scripts/changelog.mjs`; plan.md is the roadmap) | Shows momentum | S |
 | H10 | Launch: Product Hunt, Hacker News, Reddit, a demo video | Getting users | M |
 
 ## Quality, all the time
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| Q1 | Accessibility check every release: axe scans plus a VoiceOver walk-through | WCAG 2.2, and it's right | S each |
-| Q2 | Screenshot comparison tests for key screens | Catch visual breakage | M |
+| Q1 ✅ | Accessibility check every release: axe scans plus a VoiceOver walk-through (axe now checks WCAG 2.2 AA on every screen; the walk-through is in docs/release-checklist.md) | WCAG 2.2, and it's right | S each |
+| Q2 ✅ | Screenshot comparison tests for key screens (`pnpm --filter @hermione/app visual`, 7 screens × 2 themes, made and compared on a Mac) | Catch visual breakage | M |
 | Q3 | Core test coverage above 90% | The core is the product | ongoing |
 | Q4 ✅ | Security review: content security policy, Tauri command allowlist, file paths, web fetches (docs/security-review.md; fixed DNS rebinding in page reads and in-window navigation to other schemes; tests guard the CSP and permissions) | Local apps still get attacked | M |
 | Q5 ✅ | Backup restore drill in CI (core/restore-drill.test.ts: backup, export and Markdown zip, with today's record types) | Backups that don't restore are useless | S |
-| Q6 | Performance budgets in CI (start time, board drag, 5k-issue list) | Speed is a feature | M |
-| Q7 | Reduced motion, reduced transparency and larger text respected everywhere | Accessibility settings | S |
+| Q6 ✅ | Performance budgets in CI (start time, board drag, 5k-issue list): core/perf-budget.test.ts and an e2e open-and-move budget | Speed is a feature | M |
+| Q7 ✅ | Reduced motion, reduced transparency and larger text respected everywhere (e2e checks nothing moves with reduced motion and nothing scrolls sideways at the largest text; fixed the page toolbar and the assistant's smooth scroll) | Accessibility settings | S |
 | Q8 ✅ | Dependency updates and licence checks monthly (scripts/licences.mjs in CI and on a monthly schedule; Dependabot monthly) | Safe supply chain | S |
 
 ## The first stretch of work

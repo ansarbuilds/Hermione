@@ -1,5 +1,7 @@
 # Roadmap
 
+> The live plan, with what is done and what is next, is [plan.md](plan.md); what shipped is in [CHANGELOG.md](../CHANGELOG.md). The phases below are the original outline.
+
 ## Phase 0 — this repository
 
 Domain model, permission policy, Postgres schema, seed, and a sample workspace you can click through. Board moves are local.

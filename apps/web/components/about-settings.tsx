@@ -81,6 +81,7 @@ const flows: { what: string; when: string; goes: string; data: string }[] = [
   { what: "The assistant (⌘J)", when: "Never, with the built-in engine or Hermione AI", goes: "Runs on this Mac", data: "None" },
   { what: "Web answers (Pro, if you turn them on)", when: "When you ask something that needs the web", goes: "Your SearXNG server or Brave Search, then the pages it reads", data: "The search words and page addresses. Never project data" },
   { what: "Model download (Pro)", when: "When you click Download, and a daily check for new models", goes: "GitHub and Hugging Face", data: "A normal file download" },
+  { what: "Sync between your devices", when: "Only if you turn it on", goes: "Your other devices over Wi-Fi, and the relay you chose", data: "Your changes and attachments, end-to-end encrypted: the relay can't read them, only their size and timing" },
   { what: "Update check", when: "When you choose Check for Updates", goes: "GitHub", data: "The app version" },
   { what: "Diagnostics", when: "Only when you copy them and paste them somewhere", goes: "Wherever you paste them", data: "Version, system, counts and the error log. No project text" },
   { what: "Your own model server", when: "If you set one up", goes: "The address you chose, usually this Mac", data: "Your request and project context" },

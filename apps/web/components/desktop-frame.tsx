@@ -1,5 +1,6 @@
 "use client";
 
+import { keyCaps, keyText, useApple } from "@/lib/platform";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { exportToDownloads } from "@/app/desktop-actions";
@@ -22,6 +23,7 @@ export function DesktopFrame() {
   const [desktop, setDesktop] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const apple = useApple();
 
   useEffect(() => {
     if (navigator.userAgent.includes("Tauri")) {
@@ -98,10 +100,10 @@ export function DesktopFrame() {
     <div className="desktop-drag" data-tauri-drag-region>
       {desktop ? (
         <span className="desktop-nav">
-          <button type="button" aria-label="Back" title="Back (⌘[)" onClick={() => history.back()}>
+          <button type="button" aria-label="Back" title={keyText("Back (⌘[)", apple)} onClick={() => history.back()}>
             <Icon name="chevron-right" size={16} style={{ transform: "rotate(180deg)" }} />
           </button>
-          <button type="button" aria-label="Forward" title="Forward (⌘])" onClick={() => history.forward()}>
+          <button type="button" aria-label="Forward" title={keyText("Forward (⌘])", apple)} onClick={() => history.forward()}>
             <Icon name="chevron-right" size={16} />
           </button>
         </span>

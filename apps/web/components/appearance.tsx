@@ -204,7 +204,7 @@ export function AppearanceControl() {
         <span id="appearance-text">{t("Text size")}</span>
         <div className="appearance-choices" role="group" aria-labelledby="appearance-text">
           {(["small", "normal", "large", "larger"] as const).map((size) => (
-            <button key={size} type="button" aria-pressed={appearance.text === size} onClick={() => update({ text: size })} title={size}>
+            <button key={size} type="button" aria-pressed={appearance.text === size} onClick={() => update({ text: size })} aria-label={t({ small: "Small", normal: "Normal", large: "Large", larger: "Larger" }[size])} title={t({ small: "Small", normal: "Normal", large: "Large", larger: "Larger" }[size])}>
               <span style={{ fontSize: { small: 11, normal: 13, large: 15, larger: 17 }[size] }}>A</span>
             </button>
           ))}

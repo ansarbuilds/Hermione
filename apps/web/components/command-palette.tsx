@@ -1,5 +1,6 @@
 "use client";
 
+import { keyCaps, keyText, useApple } from "@/lib/platform";
 import { locales } from "@/lib/i18n";
 import type { IssueType } from "@hermione/domain";
 import { usePathname, useRouter } from "next/navigation";
@@ -80,6 +81,7 @@ function readRecent(): Recent[] {
 export function CommandPalette({ items: navItems, revision, statuses, slug }: { items: PaletteItem[]; revision: number; statuses: { id: string; name: string; key: string }[]; slug: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  const apple = useApple();
   const [open, setOpen] = useState(false);
   // Issues and pages load when the palette opens (and again after a change), so pages stay light.
   const [loaded, setLoaded] = useState<{ slug: string; revision: number; items: PaletteItem[] } | null>(null);
@@ -375,7 +377,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
         <footer className="palette-foot">
           <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
           <span><kbd>↵</kbd> to open</span>
-          <span><kbd>⌘</kbd><kbd>K</kbd> to toggle</span>
+          <span>{keyCaps(["⌘", "K"], apple).map((cap) => <kbd key={cap}>{cap}</kbd>)} to toggle</span>
           <span><kbd>?</kbd> all shortcuts</span>
         </footer>
       </div>
@@ -384,11 +386,12 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
 }
 
 export function PaletteTrigger() {
+  const apple = useApple();
   return (
     <button type="button" className="search-trigger" onClick={() => window.dispatchEvent(new Event("hermione:palette"))}>
       <Icon name="search" size={15} />
       <span>Search or jump to…</span>
-      <kbd>⌘K</kbd>
+      <kbd>{keyText("⌘K", apple)}</kbd>
     </button>
   );
 }
