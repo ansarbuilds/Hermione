@@ -46,6 +46,7 @@ def main():
     from trl import SFTConfig, SFTTrainer
 
     model, tokenizer = FastLanguageModel.from_pretrained(args.model, max_seq_length=args.max_len, load_in_4bit=not args.full_precision)
+    text_tokenizer = getattr(tokenizer, "tokenizer", tokenizer)
     model = FastLanguageModel.get_peft_model(
         model,
         r=args.rank,
@@ -57,7 +58,7 @@ def main():
     )
 
     def render(row):
-        return {"text": tokenizer.apply_chat_template(row["messages"], tools=row["tools"], tokenize=False)}
+        return {"text": text_tokenizer.apply_chat_template(row["messages"], tools=row["tools"], tokenize=False)}
 
     data = Path(args.data)
     train = Dataset.from_list(load(data / "train.jsonl")).map(render, remove_columns=["messages", "tools"])
@@ -65,13 +66,13 @@ def main():
 
     trainer = SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
+        tokenizer=text_tokenizer,
         train_dataset=train,
         eval_dataset=val,
         args=SFTConfig(
             output_dir=args.out,
             dataset_text_field="text",
-            max_seq_length=args.max_len,
+            max_length=args.max_len,
             per_device_train_batch_size=args.batch,
             gradient_accumulation_steps=args.accum,
             num_train_epochs=args.epochs,
