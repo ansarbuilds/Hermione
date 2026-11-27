@@ -380,6 +380,33 @@ export function editComment(workspace: Workspace, target: CommentTarget, id: str
   comment.editedAt = ctx.now;
 }
 
+/** The reactions anyone can add to a comment (C23). */
+export const reactionEmoji = ["👍", "👎", "❤️", "🎉", "😄", "👀", "🚀"] as const;
+
+export function toggleReaction(workspace: Workspace, target: CommentTarget, id: string, commentId: string, emoji: string, ctx: Ctx) {
+  if (!(reactionEmoji as readonly string[]).includes(emoji)) invalid("That reaction isn't available.");
+  const comment = commentsOf(workspace, target, id).find((item) => item.id === commentId);
+  if (!comment) throw new CoreError("That comment no longer exists.", "not_found");
+  const reactions = { ...(comment.reactions ?? {}) };
+  const people = new Set(reactions[emoji] ?? []);
+  if (people.has(ctx.actorId)) people.delete(ctx.actorId);
+  else people.add(ctx.actorId);
+  if (people.size) reactions[emoji] = [...people];
+  else delete reactions[emoji];
+  comment.reactions = Object.keys(reactions).length ? reactions : undefined;
+  if (!comment.reactions) delete comment.reactions;
+}
+
+/** Vote for an issue, or take the vote back (C23). */
+export function toggleVote(workspace: Workspace, issueId: string, ctx: Ctx) {
+  const [, issue] = findIssue(workspace, issueId);
+  const votes = new Set(issue.votes ?? []);
+  if (votes.has(ctx.actorId)) votes.delete(ctx.actorId);
+  else votes.add(ctx.actorId);
+  if (votes.size) issue.votes = [...votes];
+  else delete issue.votes;
+}
+
 export function deleteComment(workspace: Workspace, target: CommentTarget, id: string, commentId: string, ctx: Ctx) {
   const list = commentsOf(workspace, target, id);
   const comment = list.find((item) => item.id === commentId);

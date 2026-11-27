@@ -150,7 +150,7 @@ items.
 | C20 | Board multi-select (shift/⌘-click) with bulk move and edit | Fewer repeated drags | M |
 | C21 ✅ | Reorder sub-issues; turn a checklist line into an issue | Breaking work down | S |
 | C22 ✅ | Start/stop timer for time tracking | Freelancers bill by it | S |
-| C23 | Reactions and votes on issues and comments | Light feedback | S |
+| C23 ✅ | Reactions and votes on issues and comments | Light feedback | S |
 | C24 | Trash: deleted issues and pages kept 30 days | Mistakes are recoverable | M |
 | C25 | Undo history panel: the last 30 changes, jump back to any | Confidence to experiment | M |
 

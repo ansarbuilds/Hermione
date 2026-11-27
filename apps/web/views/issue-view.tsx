@@ -208,6 +208,8 @@ export function IssueView({ workspace, issueKey: key }: { workspace: Workspace; 
           editable={editable}
           watching={Boolean(me && (issue.watcherIds ?? []).includes(me.user.id))}
           watcherCount={(issue.watcherIds ?? []).length}
+          voted={Boolean(me && (issue.votes ?? []).includes(me.user.id))}
+          voteCount={(issue.votes ?? []).length}
           triage={(() => {
             // Suggestions for issues made in the last two weeks and not done yet (D12).
             const category = workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category;

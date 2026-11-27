@@ -21,6 +21,8 @@ import {
   taskToIssue,
   toggleChildDone,
   toggleWatch,
+  reactTo,
+  voteFor,
   updateIssueField,
   type EditableField,
 } from "@/app/w/[workspace]/issues/work-actions";
@@ -108,11 +110,16 @@ export function IssueFields({
   editable,
   watching,
   watcherCount,
+  voted = false,
+  voteCount = 0,
   customFields = [],
   aiFields = {},
   triage,
 }: {
   slug: string;
+  /** Votes (C23). */
+  voted?: boolean;
+  voteCount?: number;
   issue: {
     id: string;
     type: IssueType;
@@ -175,6 +182,11 @@ export function IssueFields({
           <Icon name={watching ? "check" : "user"} size={13} />
           {watching ? "Watching" : "Watch"}
           <span className="count">{watcherCount}</span>
+        </button>
+        <button type="button" className="watch-button" aria-pressed={voted} aria-label={`${voted ? "Take back your vote" : "Vote for this issue"}, ${voteCount} vote${voteCount === 1 ? "" : "s"}`} onClick={() => run(() => voteFor(slug, issue.id))}>
+          <span aria-hidden="true">👍</span>
+          {voted ? "Voted" : "Vote"}
+          <span className="count">{voteCount}</span>
         </button>
       </div>
       <dl>
@@ -361,6 +373,56 @@ function InlineValue({
 
 // ----------------------------------------------------------- comments
 
+const reactionChoices = ["👍", "👎", "❤️", "🎉", "😄", "👀", "🚀"];
+
+/** Emoji reactions under a comment (C23). */
+function Reactions({ comment, meId, names, canReact, onToggle }: { comment: Comment; meId: string | null; names: (id: string) => string; canReact: boolean; onToggle: (emoji: string) => void }) {
+  const [picking, setPicking] = useState(false);
+  const given = Object.entries(comment.reactions ?? {}).filter(([, people]) => people.length);
+  if (!given.length && !canReact) return null;
+  return (
+    <div className="reactions">
+      {given.map(([emoji, people]) => {
+        const mine = Boolean(meId && people.includes(meId));
+        const who = people.map(names).join(", ");
+        return (
+          <button key={emoji} type="button" className="reaction" aria-pressed={mine} disabled={!canReact} title={who} aria-label={`${emoji} ${people.length}: ${who}${canReact ? (mine ? ". Remove yours" : ". Add yours") : ""}`} onClick={() => onToggle(emoji)}>
+            <span aria-hidden="true">{emoji}</span>
+            <span className="count">{people.length}</span>
+          </button>
+        );
+      })}
+      {canReact ? (
+        picking ? (
+          <span className="reaction-picker" role="group" aria-label="Pick a reaction">
+            {reactionChoices.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                aria-label={`React with ${emoji}`}
+                onClick={() => {
+                  setPicking(false);
+                  onToggle(emoji);
+                }}
+              >
+                {emoji}
+              </button>
+            ))}
+            <button type="button" aria-label="Close" onClick={() => setPicking(false)}>
+              <Icon name="plus" size={12} style={{ transform: "rotate(45deg)" }} />
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="reaction reaction-add" aria-label="Add a reaction" onClick={() => setPicking(true)}>
+            <Icon name="plus" size={12} />
+            <span aria-hidden="true">🙂</span>
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 export function CommentThread({
   slug,
   target,
@@ -449,6 +511,7 @@ export function CommentThread({
             ) : (
               <Markdown source={comment.body} users={users} issues={issues} slug={slug} files={files} />
             )}
+            <Reactions comment={comment} meId={meId} names={name} canReact={canComment} onToggle={(emoji) => run(() => reactTo(slug, target, targetId, comment.id, emoji))} />
           </li>
         ))}
       </ol>

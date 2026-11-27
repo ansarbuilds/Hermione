@@ -33,6 +33,8 @@ export type Change =
   | { type: "comment.add"; target: CommentTarget; targetId: string; body: string; anchor?: string | null }
   | { type: "comment.edit"; target: CommentTarget; targetId: string; commentId: string; body: string }
   | { type: "comment.delete"; target: CommentTarget; targetId: string; commentId: string }
+  | { type: "comment.react"; target: CommentTarget; targetId: string; commentId: string; emoji: string }
+  | { type: "issue.vote"; issueId: string }
   | { type: "worklog.add"; issueId: string; spent: string; note: string }
   | { type: "worklog.delete"; issueId: string; worklogId: string }
   | { type: "attachment.add"; issueId: string; files: Pick<Attachment, "id" | "name" | "size" | "contentType">[] }
@@ -173,11 +175,13 @@ export function permissionFor(change: Change): Action {
     case "issue.triage":
       return "issue.edit";
     case "issue.watch":
+    case "issue.vote":
     case "inbox.read":
       return "issue.comment";
     case "comment.add":
     case "comment.edit":
     case "comment.delete":
+    case "comment.react":
       return change.target === "issue" ? "issue.comment" : "page.comment";
     case "view.save":
     case "view.delete":
@@ -283,6 +287,12 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "issue.watch":
       issues.toggleWatch(draft, c.issueId, ctx);
+      break;
+    case "issue.vote":
+      issues.toggleVote(draft, c.issueId, ctx);
+      break;
+    case "comment.react":
+      issues.toggleReaction(draft, c.target, c.targetId, c.commentId, c.emoji, ctx);
       break;
     case "link.add":
       issues.addLink(draft, c.issueId, c.linkType, c.otherId, ctx);

@@ -172,6 +172,12 @@ export async function addChild(...args: Parameters<typeof addChildImpl>) {
 export async function taskToIssue(...args: Parameters<typeof taskToIssueImpl>) {
   return attempt(() => taskToIssueImpl(...args));
 }
+export async function reactTo(slug: string, target: "issue" | "page", targetId: string, commentId: string, emoji: string) {
+  return attempt(() => commit(slug, { type: "comment.react", target, targetId, commentId, emoji }));
+}
+export async function voteFor(slug: string, issueId: string) {
+  return attempt(() => commit(slug, { type: "issue.vote", issueId }));
+}
 export async function logWork(...args: Parameters<typeof logWorkImpl>) {
   return attempt(() => logWorkImpl(...args));
 }

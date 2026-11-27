@@ -151,6 +151,24 @@ test("a to-do line in a description becomes a child issue, and child issues reor
   await expect(children.nth(1).locator("a.mono")).toHaveText(firstKey);
 });
 
+test("a comment gets a reaction and the issue a vote, each taken back with a second click", async ({ page }) => {
+  await page.goto(`${W}/issues/HER-3`);
+  await settle(page);
+  const vote = page.getByRole("button", { name: /^Vote for this issue, 0 votes$/ });
+  await vote.click();
+  await expect(page.getByRole("button", { name: /^Take back your vote, 1 vote$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Take back your vote/ }).click();
+  await expect(page.getByRole("button", { name: /^Vote for this issue, 0 votes$/ })).toBeVisible();
+  await page.getByRole("textbox", { name: "Add a comment" }).fill("Nice work on this");
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  const comment = page.locator(".comments li", { hasText: "Nice work on this" });
+  await comment.getByRole("button", { name: "Add a reaction" }).click();
+  await comment.getByRole("button", { name: "React with 🎉" }).click();
+  await expect(comment.locator(".reaction[aria-pressed=true]")).toContainText("1");
+  await comment.locator(".reaction[aria-pressed=true]").click();
+  await expect(comment.locator(".reaction[aria-pressed=true]")).toHaveCount(0);
+});
+
 test("quick add puts a new issue on the board", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);

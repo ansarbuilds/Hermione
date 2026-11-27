@@ -214,3 +214,21 @@ test("a change record carries the values before and after, field by field", () =
   Object.assign(back.issues.find((item) => item.id === issue.id)!, before);
   assert.deepEqual(back.issues, w.issues);
 });
+
+test("reactions and votes toggle per person, and viewers can give them", () => {
+  let w = ws();
+  const issue = w.issues[0]!;
+  w = apply(w, { type: "comment.add", target: "issue", targetId: issue.id, body: "Ship it" }, ctx()).workspace;
+  const commentId = w.issues[0]!.comments.at(-1)!.id;
+  w = apply(w, { type: "comment.react", target: "issue", targetId: issue.id, commentId, emoji: "🎉" }, ctx()).workspace;
+  w = apply(w, { type: "comment.react", target: "issue", targetId: issue.id, commentId, emoji: "🎉" }, ctx(viewer)).workspace;
+  assert.deepEqual(w.issues[0]!.comments.at(-1)!.reactions, { "🎉": [owner, viewer] });
+  w = apply(w, { type: "comment.react", target: "issue", targetId: issue.id, commentId, emoji: "🎉" }, ctx()).workspace;
+  w = apply(w, { type: "comment.react", target: "issue", targetId: issue.id, commentId, emoji: "🎉" }, ctx(viewer)).workspace;
+  assert.equal(w.issues[0]!.comments.at(-1)!.reactions, undefined);
+  assert.throws(() => apply(w, { type: "comment.react", target: "issue", targetId: issue.id, commentId, emoji: "💩" }, ctx()), CoreError);
+  w = apply(w, { type: "issue.vote", issueId: issue.id }, ctx(viewer)).workspace;
+  assert.deepEqual(w.issues[0]!.votes, [viewer]);
+  w = apply(w, { type: "issue.vote", issueId: issue.id }, ctx(viewer)).workspace;
+  assert.equal(w.issues[0]!.votes, undefined);
+});

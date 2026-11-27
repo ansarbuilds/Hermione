@@ -92,6 +92,8 @@ export interface Comment {
   editedAt?: string | null;
   /** For a comment on selected page text: the quoted text. */
   anchor?: string | null;
+  /** Emoji reactions (C23): emoji → who reacted. */
+  reactions?: Record<string, string[]>;
 }
 
 export type LinkType = "blocks" | "is_blocked_by" | "relates" | "duplicates" | "is_duplicated_by";
@@ -213,6 +215,8 @@ export interface Issue {
   triage?: boolean;
   /** Snoozed in Triage until this day. */
   snoozedUntil?: string | null;
+  /** People who voted for this issue (C23). */
+  votes?: string[];
   /** The recurring rule and day that made this issue, so a day is never made twice. */
   recurring?: { id: string; on: string } | null;
 }
