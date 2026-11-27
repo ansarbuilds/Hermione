@@ -199,6 +199,24 @@ test("a screenshot pasted into a comment is attached and shown inline", async ({
   await expect(page.locator(".pasted-image img").last()).toHaveJSProperty("naturalWidth", 1);
 });
 
+test("the filter language narrows the list, and a minus leaves things out", async ({ page }) => {
+  await page.goto(`${W}/issues`);
+  await settle(page);
+  const rows = page.locator("tbody tr");
+  const all = await rows.count();
+  const box = page.getByLabel("Filter by text or key");
+  await box.click();
+  await page.locator(".filter-chips").getByRole("button", { name: "type:bug" }).click();
+  await expect(box).toHaveValue(/type:bug/);
+  await box.fill("type:epic");
+  await expect.poll(() => rows.count()).toBeLessThan(all);
+  const epics = await rows.count();
+  await box.fill("-type:epic");
+  await expect.poll(() => rows.count()).toBe(all - epics);
+  await box.fill("colour:red");
+  await expect(page.locator(".filter-problem")).toContainText("isn't a filter");
+});
+
 test("a new project starts from the personal template, and an empty list offers examples", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Project name").fill("Home stuff");

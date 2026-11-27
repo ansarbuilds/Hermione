@@ -240,3 +240,22 @@ test("today lists your late, due and in-progress work first", async () => {
   const ws = { ...workspace, issues: [issue(1, {}), issue(2, { statusId: doing }), issue(3, { dueOn: "2026-11-27" }), issue(4, { dueOn: "2026-11-01" }), issue(5, { assigneeId: null })] };
   assert.deepEqual(todayFor(ws, me, "2026-11-27").map(({ issue, why }) => `${issue.key}:${why}`), ["D-4:late", "D-3:today", "D-2:doing", "D-1:"]);
 });
+
+test("the filter language", async () => {
+  const { parseFilter, matchesFilter } = await import("./filter");
+  const row = (extra: object) => ({ key: "H-1", summary: "Login page fails", type: "bug", statusName: "In review", priority: "high", assigneeId: "u1", assigneeName: "Sam Lee", labels: ["web"], dueOn: "2026-11-30", points: 3, done: false, sprintName: "Sprint 4", updatedAt: "2026-11-25T10:00:00Z", ...extra });
+  const ctx = { meId: "u1", today: "2026-11-27", currentSprint: "Sprint 4", handles: { u1: "sam" } };
+  const yes = (q: string, extra = {}) => matchesFilter(row(extra), parseFilter(q), ctx);
+  assert.ok(yes("status:open assignee:me due<7d label:web"));
+  assert.ok(yes("status:review @sam #web p2 type:bug sprint:current"));
+  assert.ok(yes('"login page" points>2 updated<7d'));
+  assert.ok(!yes("-label:web"));
+  assert.ok(!yes("due<2d"));
+  assert.ok(yes("is:late", { dueOn: "2026-11-20" }));
+  assert.ok(!yes("is:late", { dueOn: "2026-11-20", done: true }));
+  assert.ok(yes("assignee:none", { assigneeId: null, assigneeName: null }));
+  assert.ok(yes("due:none sprint:none", { dueOn: null, sprintName: null }));
+  assert.ok(!yes("logout"));
+  assert.ok(yes("-logout"));
+  assert.deepEqual(parseFilter("colour:red").problems.length, 1);
+});

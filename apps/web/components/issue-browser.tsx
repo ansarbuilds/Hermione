@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import { compareRank, type IssueType, type Priority } from "@hermione/domain";
+import { matchesFilter, parseFilter, type FilterContext } from "@hermione/core";
 import { bulkUpdate, deleteIssues, deleteView, rankIssue, saveView, setArchived, type EditableField } from "@/app/w/[workspace]/issues/work-actions";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
@@ -81,6 +82,7 @@ export function IssueBrowser({
   rankable = false,
   editable,
   labelColors = {},
+  filterContext,
 }: {
   slug: string;
   rows: IssueRow[];
@@ -93,6 +95,8 @@ export function IssueBrowser({
   rankable?: boolean;
   editable: boolean;
   labelColors?: Record<string, string>;
+  /** Who "me" is, today, and the running sprint, for the filter language (C8). */
+  filterContext?: FilterContext;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -112,6 +116,10 @@ export function IssueBrowser({
   const sort = (sorts.includes(get("sort") as Sort) ? get("sort") : defaultSort) as Sort;
   const dir = get("dir") === "desc" ? -1 : 1;
   const filters = { q: get("q"), type: get("type"), status: get("status"), priority: get("priority"), assignee: get("assignee"), label: get("label"), archived: get("archived") };
+  const query = useMemo(() => parseFilter(filters.q), [filters.q]);
+  const context: FilterContext = filterContext ?? { meId: null, today: new Date().toISOString().slice(0, 10), currentSprint: null };
+  const [typed, setTyped] = useState(filters.q);
+  const [helping, setHelping] = useState(false);
   const filtered = Object.entries(filters).some(([name, value]) => value && name !== "archived");
   const allLabels = useMemo(() => [...new Set(rows.flatMap((row) => row.labels))].sort((a, b) => a.localeCompare(b)), [rows]);
 
@@ -132,10 +140,7 @@ export function IssueBrowser({
     .filter((row) => !filters.priority || row.priority === filters.priority)
     .filter((row) => !filters.assignee || (row.assigneeId ?? "none") === filters.assignee)
     .filter((row) => !filters.label || row.labels.includes(filters.label))
-    .filter((row) => {
-      const q = filters.q.trim().toLowerCase();
-      return !q || row.summary.toLowerCase().includes(q) || row.key.toLowerCase().includes(q) || row.labels.some((l) => l.toLowerCase().includes(q));
-    })
+    .filter((row) => !query.terms.length && !query.text.length ? true : matchesFilter(row, query, context))
     .sort((a, b) => compare(a, b, sort) * dir);
 
   const canRank = rankable && editable && sort === "rank" && dir === 1 && !filtered;
@@ -219,7 +224,18 @@ export function IssueBrowser({
       <div className="filter-bar" role="search">
         <label className="board-search">
           <Icon name="search" size={14} />
-          <input type="search" defaultValue={filters.q} placeholder="Filter by text or key" aria-label="Filter by text or key" onChange={(event) => set({ q: event.target.value })} />
+          <input
+            type="search"
+            value={typed}
+            placeholder="Filter: text, or status:open assignee:me due<7d #web"
+            aria-label="Filter by text or key"
+            onFocus={() => setHelping(true)}
+            onBlur={() => window.setTimeout(() => setHelping(false), 200)}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              set({ q: event.target.value });
+            }}
+          />
         </label>
         <Select
           className="toolbar-select"
@@ -275,6 +291,33 @@ export function IssueBrowser({
           {visible.length} {visible.length === 1 ? "issue" : "issues"}
         </span>
       </div>
+      {helping || query.problems.length ? (
+        <div className="filter-builder" aria-label="Filter building blocks">
+          {query.problems.map((problem) => (
+            <p key={problem} className="filter-problem" role="status">
+              {problem}
+            </p>
+          ))}
+          <div className="filter-chips">
+            {["is:open", "assignee:me", "is:late", "due<7d", "is:unassigned", "sprint:current", "type:bug", "p1", "updated<7d", ...allLabels.slice(0, 4).map((label) => `#${label}`)].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                className="chip-button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  const next = `${typed.trim()} ${chip}`.trim() + " ";
+                  setTyped(next);
+                  set({ q: next.trim() });
+                }}
+              >
+                {chip}
+              </button>
+            ))}
+            <span className="muted filter-hint">Put - in front to leave out, e.g. -type:epic</span>
+          </div>
+        </div>
+      ) : null}
 
       {editable && ids.length > 0 ? (
         <div className="bulk-bar" role="toolbar" aria-label={`${ids.length} selected`}>

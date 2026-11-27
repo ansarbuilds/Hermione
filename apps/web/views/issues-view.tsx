@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import { IssueBrowser } from "@/components/issue-browser";
 import { issueFormOptions } from "@/lib/issue-form-options";
 import { issueRows } from "@/lib/issue-rows";
-import { currentMember } from "@hermione/core";
+import { localDay, currentMember } from "@hermione/core";
 import type { Workspace } from "@hermione/domain";
 
 /** Shared by the Next.js page and the Vite app. */
@@ -43,6 +43,12 @@ export function IssuesView({ workspace }: { workspace: Workspace }) {
         defaultSort="key"
         labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}
         editable={editable}
+        filterContext={{
+          meId: me?.user.id ?? null,
+          today: localDay(),
+          currentSprint: workspace.sprint?.name ?? null,
+          handles: Object.fromEntries(workspace.users.map((user) => [user.id, user.handle])),
+        }}
       />
     </section>
   );

@@ -130,7 +130,7 @@ items.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| C8 | Filter language: `status:open assignee:me due<7d label:web` with a visual builder | Power users, and the assistant can write it | L |
+| C8 ✅ | Filter language: `status:open assignee:me due<7d label:web` (and @name, #label, p1, is:late, -negation, "phrases") in the issue list and backlog, with clickable building blocks | Power users, and the assistant can write it | L |
 | C9 | Saved views on board and backlog, not just the list | Everyone has their own board | M |
 | C10 | Group by assignee, status, epic or label in the list | Scan work faster | M |
 | C11 | Calendar view by due date | Deadlines at a glance | M |
