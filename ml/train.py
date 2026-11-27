@@ -57,12 +57,17 @@ def main():
         random_state=7,
     )
 
-    def render(row):
-        return {"text": text_tokenizer.apply_chat_template(row["messages"], tools=row["tools"], tokenize=False)}
+    def render_all(path):
+        # Render chat templates in Python before Dataset.from_list so PyArrow
+        # doesn't union nested tool/message dicts and pad them with null keys.
+        return Dataset.from_list([
+            {"text": text_tokenizer.apply_chat_template(row["messages"], tools=row["tools"], tokenize=False)}
+            for row in load(path)
+        ])
 
     data = Path(args.data)
-    train = Dataset.from_list(load(data / "train.jsonl")).map(render, remove_columns=["messages", "tools"])
-    val = Dataset.from_list(load(data / "val.jsonl")).map(render, remove_columns=["messages", "tools"])
+    train = render_all(data / "train.jsonl")
+    val = render_all(data / "val.jsonl")
 
     trainer = SFTTrainer(
         model=model,
