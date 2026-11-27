@@ -3252,3 +3252,7 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
 .context-menu button[data-danger] { color: var(--danger); }
 .context-menu-gap { width: 14px; }
 .context-menu-back { color: var(--ink-soft) !important; }
+
+/* Board multi-select (C20) */
+.card[data-selected] { box-shadow: 0 0 0 2px var(--accent), var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.06)); }
+.board-bulk { margin: 0 0 10px; }

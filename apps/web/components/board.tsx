@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { moveIssue, quickCreateIssue, setWipLimit } from "@/app/w/[workspace]/board/actions";
-import { deleteView, saveView } from "@/app/w/[workspace]/issues/work-actions";
+import { bulkUpdate, deleteIssues, deleteView, saveView } from "@/app/w/[workspace]/issues/work-actions";
 import { compareRank, rankBetween, type IssueType, type Priority, type SavedView, type Status } from "@hermione/domain";
 import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
@@ -113,6 +113,8 @@ export function Board({
   const [adding, setAdding] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [editingWip, setEditingWip] = useState<string | null>(null);
+  // Cards picked with Shift-click, ⌘-click or X, for moving and editing together (C20).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const timers = useRef<number[]>([]);
   const [, startTransition] = useTransition();
 
@@ -131,6 +133,11 @@ export function Board({
     .join("|");
   useEffect(() => {
     setCards(columns.flatMap((column) => column.issues));
+    setSelected((current) => {
+      const ids = new Set(columns.flatMap((column) => column.issues.map((issue) => issue.id)));
+      const kept = [...current].filter((id) => ids.has(id));
+      return kept.length === current.size ? current : new Set(kept);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remoteSignature]);
 
@@ -199,6 +206,53 @@ export function Board({
     });
   }
 
+  function toggleSelected(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      const key = cards.find((card) => card.id === id)?.key;
+      setAnnouncement(`${key} ${next.has(id) ? "selected" : "unselected"}. ${next.size} selected.`);
+      return next;
+    });
+  }
+
+  /** Save one change for every selected card, showing it straight away and putting it back if it fails. */
+  async function bulkSet(field: "statusId" | "assigneeId" | "priority", value: string, message: string, ids = [...selected]) {
+    if (!ids.length || !canSave) return;
+    const snapshot = cards;
+    const pick = new Set(ids);
+    setCards((list) =>
+      list.map((card) => {
+        if (!pick.has(card.id)) return card;
+        if (field === "statusId") return { ...card, statusId: value, rank: card.statusId === value ? card.rank : rankFor(list, card.id, value, null) };
+        if (field === "assigneeId") return { ...card, assigneeId: value || null, assigneeName: users.find((user) => user.id === value)?.name ?? null };
+        return { ...card, priority: value as Priority };
+      }),
+    );
+    setAnnouncement(message);
+    const result = await bulkUpdate(workspaceSlug, ids, field, value).catch(() => null);
+    if (!result?.ok) {
+      setCards(snapshot);
+      toast({ message: result && !result.ok && result.error ? result.error : "Couldn't save that. It has been put back.", tone: "error" });
+      return;
+    }
+    toast({ message, tone: "success" });
+    router.refresh();
+  }
+
+  async function bulkTrash() {
+    const ids = [...selected];
+    const result = await deleteIssues(workspaceSlug, ids).catch(() => null);
+    if (!result?.ok) {
+      toast({ message: "Couldn't move them to the Trash.", tone: "error" });
+      return;
+    }
+    setSelected(new Set());
+    toast({ message: `Moved ${ids.length} to the Trash.`, tone: "success" });
+    router.refresh();
+  }
+
   function originOf(id: string) {
     const card = cards.find((item) => item.id === id)!;
     const column = ordered(card.statusId);
@@ -228,6 +282,17 @@ export function Board({
   function onCardKey(event: React.KeyboardEvent, card: BoardCard) {
     if ((event.target as HTMLElement) !== event.currentTarget) return;
     if (!grab) {
+      if (canSave && (event.key === "x" || event.key === "X") && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        toggleSelected(card.id);
+        return;
+      }
+      if (event.key === "Escape" && selected.size) {
+        event.preventDefault();
+        setSelected(new Set());
+        setAnnouncement("Selection cleared.");
+        return;
+      }
       if (event.key === " ") {
         event.preventDefault();
         setGrab({ id: card.id, statusId: card.statusId, rank: card.rank, beforeId: originOf(card.id).beforeId });
@@ -355,11 +420,24 @@ export function Board({
         data-grabbed={grab?.id === card.id ? "true" : undefined}
         data-dim={needle && !matches(card) ? "true" : undefined}
         data-drop-before={showDrop ? "true" : undefined}
+        data-selected={selected.has(card.id) || undefined}
         tabIndex={0}
-        aria-label={`${card.key} ${card.summary}`}
+        aria-label={`${card.key} ${card.summary}${selected.has(card.id) ? ", selected" : ""}`}
         aria-describedby="board-keyboard-help"
         draggable={canSave}
         onKeyDown={(event) => onCardKey(event, card)}
+        onClickCapture={(event) => {
+          if (!canSave) return;
+          const target = event.target as HTMLElement;
+          if (target.closest(".select")) return;
+          // Shift-click anywhere, or ⌘/Ctrl-click off the title (which opens the issue), picks the card.
+          const onTitle = Boolean(target.closest(".card-title"));
+          if (event.shiftKey || ((event.metaKey || event.ctrlKey) && !onTitle)) {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleSelected(card.id);
+          }
+        }}
         onDragStart={(event) => {
           if ((event.target as HTMLElement).closest(".select")) {
             event.preventDefault();
@@ -485,6 +563,14 @@ export function Board({
           const origin = originOf(id);
           if (origin.statusId === target.statusId && origin.beforeId === target.beforeId) return;
           if (target.beforeId === id) return;
+          // Dragging one of several selected cards takes the others along.
+          if (selected.has(id) && selected.size > 1) {
+            const others = [...selected].filter((other) => other !== id);
+            commit(id, target.statusId, target.beforeId, origin, true);
+            const name = statuses.find((status) => status.id === target.statusId)?.name ?? "another column";
+            void bulkSet("statusId", target.statusId, `${selected.size} issues moved to ${name}.`, others);
+            return;
+          }
           commit(id, target.statusId, target.beforeId, origin);
         }}
       >
@@ -721,8 +807,37 @@ export function Board({
         {announcement}
       </p>
       <p className="sr-only" id="board-keyboard-help">
-        Press Space to pick up the card, arrow keys to move it, Space to drop. Enter opens it.
+        Press Space to pick up the card, arrow keys to move it, Space to drop. Enter opens it. X selects it for moving with others.
       </p>
+      {canSave && selected.size > 0 ? (
+        <div className="bulk-bar board-bulk" role="toolbar" aria-label={`${selected.size} selected`}>
+          <strong>{selected.size} selected</strong>
+          <Select
+            label="Move selected to"
+            value=""
+            onChange={(value) => value && void bulkSet("statusId", value, `${selected.size} issues moved to ${statuses.find((status) => status.id === value)?.name}.`)}
+            options={[{ value: "", label: "Move to…" }, ...statuses.map((status) => ({ value: status.id, label: status.name, icon: <span className="dot" data-status={status.key} /> }))]}
+          />
+          <Select
+            label="Assign selected"
+            value="_"
+            onChange={(value) => value !== "_" && void bulkSet("assigneeId", value, `Assignee set on ${selected.size}.`)}
+            options={[{ value: "_", label: "Assignee…" }, { value: "", label: "Unassigned" }, ...users.map((user) => ({ value: user.id, label: user.name, icon: <Avatar name={user.name} size={20} label="" /> }))]}
+          />
+          <Select
+            label="Set priority on selected"
+            value=""
+            onChange={(value) => value && void bulkSet("priority", value, `Priority set on ${selected.size}.`)}
+            options={[{ value: "", label: "Priority…" }, ...(["highest", "high", "medium", "low", "lowest"] as Priority[]).map((priority) => ({ value: priority, label: priorityLabel[priority], icon: <PriorityIcon priority={priority} /> }))]}
+          />
+          <button type="button" className="button button-sm button-ghost danger-text" onClick={() => void bulkTrash()}>
+            Move to Trash
+          </button>
+          <button type="button" className="text-button" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      ) : null}
       {error ? (
         <p className="board-error" role="alert">
           {error}

@@ -343,6 +343,42 @@ test("a card's right-click menu moves it, and the keyboard opens the same menu",
   await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
+test("several cards picked with Shift-click and X move together", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  // Two cards from whichever column has at least two, so this doesn't lean on the sample data's layout.
+  const columns = page.locator("section.column");
+  let home = "";
+  for (let i = 0; i < (await columns.count()); i++) {
+    if ((await columns.nth(i).locator("[data-card-id]").count()) >= 2) {
+      home = (await columns.nth(i).getAttribute("aria-label"))!;
+      break;
+    }
+  }
+  const todo = page.getByRole("region", { name: home, exact: true });
+  const cards = todo.locator("[data-card-id]");
+  const first = (await cards.nth(0).locator(".card-top .mono").innerText()).trim();
+  const second = (await cards.nth(1).locator(".card-top .mono").innerText()).trim();
+  const away = home === "In progress" ? "To do" : "In progress";
+  await cards.nth(0).locator(".card-top").click({ modifiers: ["Shift"] });
+  await page.locator("[data-card-id]").filter({ hasText: second }).focus();
+  await page.keyboard.press("x");
+  const bar = page.getByRole("toolbar", { name: "2 selected" });
+  await expect(bar).toBeVisible();
+  await bar.getByRole("button", { name: /^Move selected to/ }).click();
+  await page.getByRole("option", { name: away, exact: true }).click();
+  const doing = page.getByRole("region", { name: away, exact: true });
+  await expect(doing.locator("[data-card-id]").filter({ hasText: first })).toBeVisible();
+  await expect(doing.locator("[data-card-id]").filter({ hasText: second })).toBeVisible();
+  // Still selected, so they go back together.
+  await bar.getByRole("button", { name: /^Move selected to/ }).click();
+  await page.getByRole("option", { name: home, exact: true }).click();
+  await expect(todo.locator("[data-card-id]").filter({ hasText: first })).toBeVisible();
+  await expect(todo.locator("[data-card-id]").filter({ hasText: second })).toBeVisible();
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(page.getByRole("toolbar", { name: /selected$/ })).toHaveCount(0);
+});
+
 test("an issue's priority changes in place and a comment is added", async ({ page }) => {
   await page.goto(`${W}/issues/HER-3`);
   await settle(page);
