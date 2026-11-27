@@ -281,6 +281,11 @@ someone on the network sees device and document ids and sizes, never content.
 A device uploads only its own envelopes to the relay, never ones it got
 over Wi-Fi, and remembers the last of its own the relay took per document, so
 what it sealed for a nearby device while offline goes up once it's back.
+When a snapshot holds a document (one this device left or one it opened), the
+log lets go of that document's envelopes, keeping only this device's own the
+relay hasn't taken yet; a floor per sender and document stops a nearby device
+from handing them back. A device further behind than a snapshot catches up
+from the relay.
 Iroh (encrypted transport, hole punching) stays an option later. It's a
 second way to deliver envelopes, not a second format, and it works without
 internet. iCloud (CloudKit) could be a third, Apple-only route later; live

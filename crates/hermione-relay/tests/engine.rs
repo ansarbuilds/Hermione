@@ -395,3 +395,82 @@ fn wifi_sync_with_no_relay_then_the_relay_catches_up() {
     assert_eq!(summary(&phone_file), json!("Over Wi-Fi from the iPad"));
     assert_eq!(phone_file["workspaces"], mac_file["workspaces"]);
 }
+
+#[test]
+fn snapshots_trim_the_wifi_log_and_wifi_keeps_working() {
+    let net = Local {
+        relay: Relay::open(None, Config::default()).unwrap(),
+        runtime: tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    };
+    let mut mac_file = fixture();
+    let (mut mac, _) =
+        Engine::create(&net, "https://relay.test", "Test Mac", &mac_file, None).unwrap();
+    let synced = mac.sync(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    let (link, _, _) = mac.invite(&net).unwrap();
+    let joining = Joining::start(&net, &link, "Test iPad").unwrap();
+    mac.invite_answer(&net).unwrap().unwrap();
+    let synced = mac.invite_confirm(&net, &mac_file).unwrap();
+    apply(&mut mac_file, synced, &mut mac);
+    let Ok(mut ipad) = joining.finish(&net).unwrap() else {
+        panic!("welcomed")
+    };
+    let mut ipad_file = fixture();
+    let synced = ipad.sync(&net, &ipad_file).unwrap();
+    apply(&mut ipad_file, synced, &mut ipad);
+    mac.compact_after = 5;
+    ipad.compact_after = 5;
+
+    // Many edits through the relay: the log grows, then snapshots let it go.
+    let mut most = (0, 0);
+    for round in 0..12 {
+        mac_file = edit(&mac_file, &format!("Mac edit {round}"));
+        let synced = mac.sync(&net, &mac_file).unwrap();
+        apply(&mut mac_file, synced, &mut mac);
+        let synced = ipad.sync(&net, &ipad_file).unwrap();
+        apply(&mut ipad_file, synced, &mut ipad);
+        most = (most.0.max(mac.log_len()), most.1.max(ipad.log_len()));
+    }
+    assert_eq!(summary(&ipad_file), json!("Mac edit 11"));
+    assert!(
+        mac.log_len() < most.0,
+        "the Mac let go: {} of {}",
+        mac.log_len(),
+        most.0
+    );
+    assert!(
+        ipad.log_len() < most.1,
+        "the iPad let go: {} of {}",
+        ipad.log_len(),
+        most.1
+    );
+
+    // Over Wi-Fi nothing comes back that was let go.
+    let (mac_len, ipad_len) = (mac.log_len(), ipad.log_len());
+    assert_eq!(
+        wifi(&mut ipad, &mut ipad_file, &mut mac, &mut mac_file),
+        (0, 0)
+    );
+    assert_eq!((mac.log_len(), ipad.log_len()), (mac_len, ipad_len));
+
+    // After a restart too.
+    let (documents, log) = mac.documents();
+    let secrets = Secrets::from_bytes(&mac.secrets().to_bytes()).unwrap();
+    let mut mac = Engine::load(&mac.state(), &documents, &log, secrets).unwrap();
+    assert_eq!(
+        wifi(&mut ipad, &mut ipad_file, &mut mac, &mut mac_file),
+        (0, 0)
+    );
+    assert_eq!(mac.log_len(), mac_len);
+
+    // And a new edit still travels, offline.
+    mac_file = edit(&mac_file, "After the snapshot, over Wi-Fi");
+    assert_eq!(
+        wifi(&mut ipad, &mut ipad_file, &mut mac, &mut mac_file),
+        (1, 0)
+    );
+    assert_eq!(summary(&ipad_file), json!("After the snapshot, over Wi-Fi"));
+}

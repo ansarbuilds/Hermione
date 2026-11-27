@@ -80,12 +80,20 @@ impl From<std::io::Error> for NearbyError {
 pub type Result<T> = std::result::Result<T, NearbyError>;
 
 /// Every envelope this device holds, by sender, document and number.
+///
+/// Once a snapshot holds a document (E11), its envelopes are let go
+/// ([`EnvelopeLog::trim_doc`]): a floor per sender and document remembers how
+/// far, so they aren't taken back from a device that still holds them. A
+/// device that's further behind than that catches up from the relay's snapshot.
 #[derive(Default, Clone, Debug)]
 pub struct EnvelopeLog {
     envelopes: BTreeMap<(DeviceId, String), BTreeMap<u64, Vec<u8>>>,
+    floors: BTreeMap<(DeviceId, String), u64>,
 }
 
-/// For each sender and document, the highest number held with none missing below it.
+/// For each sender and document, the highest number held with none missing
+/// below it, counting from the floor (or from the first held, when the ones
+/// before it came in a snapshot).
 pub type Summary = BTreeMap<(DeviceId, String), u64>;
 
 impl EnvelopeLog {
@@ -95,10 +103,11 @@ impl EnvelopeLog {
         let Ok(header) = envelope::header(&bytes) else {
             return false;
         };
-        let held = self
-            .envelopes
-            .entry((header.device, header.doc))
-            .or_default();
+        let key = (header.device, header.doc);
+        if header.seq <= self.floors.get(&key).copied().unwrap_or(0) {
+            return false;
+        }
+        let held = self.envelopes.entry(key).or_default();
         if held.contains_key(&header.seq) {
             return false;
         }
@@ -115,16 +124,18 @@ impl EnvelopeLog {
     }
 
     pub fn summary(&self) -> Summary {
-        self.envelopes
-            .iter()
-            .map(|(key, held)| {
-                let mut top = 0;
-                while held.contains_key(&(top + 1)) {
-                    top += 1;
-                }
-                (key.clone(), top)
-            })
-            .collect()
+        let mut out: Summary = self.floors.clone();
+        for (key, held) in &self.envelopes {
+            let mut top = self.floors.get(key).copied().unwrap_or(0);
+            if let Some(first) = held.keys().next() {
+                top = top.max(first - 1);
+            }
+            while held.contains_key(&(top + 1)) {
+                top += 1;
+            }
+            out.insert(key.clone(), top);
+        }
+        out
     }
 
     /// What a device with `theirs` lacks, in order.
@@ -164,8 +175,64 @@ impl EnvelopeLog {
     /// Drop a sender's envelopes up to `seq` for a document: once a snapshot
     /// holds them (E11), no device needs them one by one.
     pub fn forget_through(&mut self, device: &DeviceId, doc: &str, seq: u64) {
-        if let Some(held) = self.envelopes.get_mut(&(*device, doc.to_string())) {
+        let key = (*device, doc.to_string());
+        if let Some(held) = self.envelopes.get_mut(&key) {
             held.retain(|number, _| *number > seq);
+            if held.is_empty() {
+                self.envelopes.remove(&key);
+            }
+        }
+        let floor = self.floors.entry(key).or_insert(0);
+        *floor = (*floor).max(seq);
+    }
+
+    /// A snapshot now holds `doc`: let go of every other device's envelopes
+    /// for it (they all merged here, so the snapshot has them), and of this
+    /// device's own up to `own_through`, the last the relay took. Its later
+    /// ones stay until they're uploaded. Returns how many were let go.
+    pub fn trim_doc(&mut self, doc: &str, me: &DeviceId, own_through: u64) -> usize {
+        let before = self.len();
+        let senders: Vec<(DeviceId, u64)> = self
+            .envelopes
+            .iter()
+            .filter(|((_, held_doc), _)| held_doc == doc)
+            .map(|((device, _), held)| (*device, held.keys().next_back().copied().unwrap_or(0)))
+            .collect();
+        for (device, last) in senders {
+            let through = if device == *me { own_through } else { last };
+            self.forget_through(&device, doc, through);
+        }
+        before - self.len()
+    }
+
+    /// The floors as JSON, to keep next to the log: `[[device hex, doc, seq], ...]`.
+    pub fn floors_json(&self) -> serde_json::Value {
+        serde_json::Value::Array(
+            self.floors
+                .iter()
+                .map(|((device, doc), seq)| {
+                    let hex: String = device.iter().map(|byte| format!("{byte:02x}")).collect();
+                    serde_json::json!([hex, doc, seq])
+                })
+                .collect(),
+        )
+    }
+
+    /// Put back floors kept with [`EnvelopeLog::floors_json`].
+    pub fn load_floors(&mut self, value: &serde_json::Value) {
+        for item in value.as_array().into_iter().flatten() {
+            let (Some(hex), Some(doc), Some(seq)) =
+                (item[0].as_str(), item[1].as_str(), item[2].as_u64())
+            else {
+                continue;
+            };
+            let bytes: Option<Vec<u8>> = (0..hex.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
+                .collect();
+            if let Some(device) = bytes.and_then(|bytes| DeviceId::try_from(bytes).ok()) {
+                self.forget_through(&device, doc, seq);
+            }
         }
     }
 

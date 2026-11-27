@@ -471,7 +471,16 @@ impl Engine {
             &[200, 409],
         )?;
         self.since_snapshot.remove(doc);
+        self.trim_log(doc);
         Ok(())
+    }
+
+    /// A snapshot holds `doc` now: its envelopes needn't be kept for nearby
+    /// devices, apart from this device's own the relay hasn't taken yet.
+    fn trim_log(&mut self, doc: &str) {
+        let own = self.uploaded.get(doc).copied().unwrap_or(0);
+        let me = self.device_id();
+        self.log.trim_doc(doc, &me, own);
     }
 
     /// A signed-in token, signing in again when the last is near its hour.
@@ -673,6 +682,7 @@ impl Engine {
                     )?;
                     after = after.max(through);
                     out.received += 1;
+                    self.trim_log(doc);
                 }
             }
             loop {
@@ -942,6 +952,7 @@ impl Engine {
             "name": self.name,
             "outbox": self.outbox.to_json(),
             "uploaded": self.uploaded,
+            "logFloors": self.log.floors_json(),
             "seen": self.seen.to_json(),
             "cursor": self.cursor,
             "sinceSnapshot": self.since_snapshot,
@@ -952,6 +963,11 @@ impl Engine {
             "written": self.written.map(|(revision, print)| json!([revision, hex(&print)])),
             "pendingDevice": self.pending_device.as_ref().map(|key| json!([hex(&key.device), hex(&key.box_key), hex(&key.signature)])),
         })
+    }
+
+    /// How many envelopes this device keeps for nearby devices.
+    pub fn log_len(&self) -> usize {
+        self.log.len()
     }
 
     /// The documents, and the envelope log for nearby devices.
@@ -988,6 +1004,7 @@ impl Engine {
             serde_json::from_value(state["sinceSnapshot"].clone()).unwrap_or_default();
         engine.last_synced = state["lastSynced"].as_u64();
         engine.log = EnvelopeLog::from_bytes(log);
+        engine.log.load_floors(&state["logFloors"]);
         engine.fresh = state["fresh"].as_bool().unwrap_or(false);
         engine.base = Some(state["base"].clone()).filter(|value| !value.is_null());
         engine.prev_base = Some(state["prevBase"].clone()).filter(|value| !value.is_null());

@@ -1,6 +1,7 @@
 //! E7: two devices on the same network sync with no relay, and pass on a
 //! third device's changes; strangers and removed devices are turned away.
 
+use std::collections::BTreeMap;
 use std::net::{TcpListener, UdpSocket};
 use std::path::Path;
 use std::thread;
@@ -312,4 +313,43 @@ fn the_log_keeps_what_it_holds_and_reads_back() {
     trimmed.forget_through(&key.0, &key.1, 2);
     assert_eq!(trimmed.len(), 1);
     assert!(!EnvelopeLog::default().add(b"not an envelope".to_vec()));
+}
+
+#[test]
+fn a_trimmed_log_isnt_refilled_and_keeps_what_is_unsent() {
+    let (store, vault, keys, devices, mut list) = setup(2);
+    let (a_id, b_id) = (list[0].key.id(), list[1].key.id());
+    for word in ["one", "two", "three"] {
+        list[0].edit(&store, word, &vault, &keys);
+    }
+    let (at_b, at_a) = sync(&list[1], &list[0], &vault, &devices);
+    at_a.unwrap();
+    list[1].take(at_b.unwrap().received, &vault, &devices, &keys);
+    assert_eq!(list[1].log.len(), 3);
+    let doc = list[0].log.summary().keys().next().unwrap().1.clone();
+
+    // B took a snapshot of the document: A's three go. A has uploaded only two of its own.
+    assert_eq!(list[1].log.trim_doc(&doc, &b_id, 0), 3);
+    assert_eq!(list[0].log.trim_doc(&doc, &a_id, 2), 2);
+    assert_eq!(list[0].log.len(), 1, "the unsent one stays");
+    assert_eq!(list[1].log.summary()[&(a_id, doc.clone())], 3);
+
+    // Syncing again sends nothing back to B, though A still holds number 3.
+    let (at_b, at_a) = sync(&list[1], &list[0], &vault, &devices);
+    assert!(at_b.unwrap().received.is_empty());
+    assert!(at_a.unwrap().received.is_empty());
+    let replayed = list[0].log.missing_for(&BTreeMap::new());
+    assert!(!list[1].log.add(replayed[0].clone()), "below the floor");
+
+    // New edits still flow, and floors survive a restart.
+    list[0].edit(&store, "four", &vault, &keys);
+    let (at_b, at_a) = sync(&list[1], &list[0], &vault, &devices);
+    at_a.unwrap();
+    let sent = at_b.unwrap().received;
+    assert_eq!(sent.len(), 1);
+    list[1].take(sent, &vault, &devices, &keys);
+    assert_eq!(list[1].summary(&store), json!("four"));
+    let mut back = EnvelopeLog::from_bytes(&list[1].log.to_bytes());
+    back.load_floors(&list[1].log.floors_json());
+    assert_eq!(back.summary(), list[1].log.summary());
 }
