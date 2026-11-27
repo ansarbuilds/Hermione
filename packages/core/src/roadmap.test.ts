@@ -27,3 +27,30 @@ test("epics wait on each other through their children's blocked-by links", () =>
   assert.deepEqual(dependencyWarnings(items, waits).get("a"), ["B"]);
   assert.equal(dependencyWarnings([{ ...items[0]!, startOn: "2026-12-06" }, items[1]!], waits).size, 0);
 });
+
+test("workload adds open points per person per sprint and flags more than usual", async () => {
+  const { workload, overloaded } = await import("./workload");
+  const workspace = {
+    workflow: { statuses: [{ id: "todo", category: "todo" }, { id: "done", category: "done" }] },
+    users: [{ id: "u1", name: "Sam" }],
+    memberships: [{ userId: "u1", projectRole: "contributor" }],
+    sprints: [
+      { id: "old", name: "S1", state: "closed", startsOn: "2026-10-01", report: { completedIssueIds: ["d"], carriedIssueIds: [], committedPoints: 5, completedPoints: 5 } },
+      { id: "now", name: "S2", state: "active", startsOn: "2026-11-01" },
+    ],
+    issues: [
+      { id: "d", type: "story", assigneeId: "u1", sprintId: "old", storyPoints: 5, statusId: "done" },
+      { id: "x", type: "story", assigneeId: "u1", sprintId: "now", storyPoints: 5, statusId: "todo" },
+      { id: "y", type: "story", assigneeId: "u1", sprintId: "now", storyPoints: null, statusId: "todo" },
+      { id: "z", type: "task", assigneeId: null, sprintId: "now", storyPoints: 3, statusId: "todo" },
+    ],
+  } as unknown as Workspace;
+  const { sprints, rows } = workload(workspace);
+  assert.deepEqual(sprints.map((sprint) => sprint.id), ["now"]);
+  const sam = rows.find((row) => row.userId === "u1")!;
+  assert.deepEqual(sam.cells.now, { points: 5, issues: 2, unestimated: 1 });
+  assert.equal(sam.usual, 5);
+  assert.equal(overloaded(sam.cells.now, sam.usual), false);
+  assert.equal(overloaded({ points: 7, issues: 1, unestimated: 0 }, 5), true);
+  assert.equal(rows.at(-1)!.name, "Unassigned");
+});

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons";
 
-type SectionId = "board" | "backlog" | "issues" | "sprints" | "roadmap" | "calendar" | "releases" | "pages";
+type SectionId = "board" | "backlog" | "issues" | "sprints" | "roadmap" | "calendar" | "workload" | "releases" | "pages";
 
 const groups: { label: string; sections: { id: SectionId; label: string }[] }[] = [
   {
@@ -16,6 +16,7 @@ const groups: { label: string; sections: { id: SectionId; label: string }[] }[] 
       { id: "sprints", label: "Sprints" },
       { id: "roadmap", label: "Roadmap" },
       { id: "calendar", label: "Calendar" },
+      { id: "workload", label: "Workload" },
       { id: "releases", label: "Releases" },
     ],
   },
@@ -32,6 +33,7 @@ const iconFor: Record<SectionId, IconName> = {
   sprints: "target",
   roadmap: "calendar",
   calendar: "clock",
+  workload: "users",
   releases: "flag",
   pages: "pages",
 };

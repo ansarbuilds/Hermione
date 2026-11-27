@@ -20,5 +20,6 @@ export * from "./issue-templates";
 export * from "./quick-add";
 export * from "./recurring";
 export * from "./roadmap";
+export * from "./workload";
 export * from "./today";
 export * from "./filter";

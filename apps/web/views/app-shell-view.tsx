@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SyncStatusLine } from "@/components/sync";
 import { ViewTransition } from "react";
 import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
-import { currentMember, localDay, triageQueue } from "@hermione/core";
+import { currentMember, localDay, overloaded, triageQueue, workload } from "@hermione/core";
 import { RecurringRunner } from "@/components/recurring-runner";
 import { sprintStats } from "@/lib/sprint";
 import { AppearanceControl } from "@/components/appearance";
@@ -48,6 +48,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
+    { kind: "nav", id: "nav-workload", label: "Workload", href: `${base}/workload`, icon: "users" },
     { kind: "nav", id: "nav-calendar", label: "Calendar", href: `${base}/calendar`, icon: "calendar" },
     { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
@@ -94,6 +95,10 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
             issues: workspace.issues.filter((issue) => !issue.archived).length,
             sprints: (workspace.sprints ?? []).filter((sprint) => sprint.state !== "closed").length,
             roadmap: workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived).length,
+            workload: (() => {
+              const load = workload(workspace);
+              return load.rows.filter((row) => row.userId && load.sprints.some((sprint) => overloaded(row.cells[sprint.id], row.usual))).length;
+            })(),
             calendar: workspace.issues.filter((issue) => issue.dueOn && !issue.archived && issue.dueOn.slice(0, 7) === localDay().slice(0, 7)).length,
             releases: (workspace.releases ?? []).filter((release) => !release.released).length,
             pages: workspace.pages.length,

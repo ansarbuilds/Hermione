@@ -24,7 +24,7 @@ async function settle(page: Page) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`]) {
+  for (const path of ["/", W, `${W}/board`, `${W}/issues`, `${W}/issues/HER-1`, `${W}/backlog`, `${W}/sprints`, `${W}/pages/getting-started`, `${W}/settings`, `${W}/settings?section=plan`, `${W}/settings?section=assistant`, `${W}/settings?section=privacy`, `${W}/settings?section=about`, `${W}/inbox`, `${W}/triage`, `${W}/settings?section=recurring`, `${W}/issues?group=assignee`, `${W}/calendar`, `${W}/roadmap`, `${W}/workload`]) {
     test(`no serious problems on ${path}`, async ({ page }) => {
       await page.goto(path);
       await settle(page);
@@ -47,6 +47,16 @@ test("the calendar shows a month and moves between months", async ({ page }) => 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(grid).toHaveAttribute("aria-label", first!);
   await expect(page.locator(".calendar-day[data-today]")).toHaveCount(1);
+});
+
+test("the workload shows open points per person and links to their issues", async ({ page }) => {
+  await page.goto(`${W}/workload`);
+  await expect(page.getByRole("heading", { name: "Workload", level: 1 })).toBeVisible();
+  const cell = page.locator(".workload-cell").first();
+  await expect(cell).toContainText("pts");
+  await cell.click();
+  await expect(page).toHaveURL(/\/issues\?assignee=/);
+  await expect(page.locator("tbody tr").first()).toBeVisible();
 });
 
 test("quick add puts a new issue on the board", async ({ page }) => {
