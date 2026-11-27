@@ -608,6 +608,27 @@ test("G then T opens Reports, and a shortcut can be changed and put back", async
   await expect(page.getByRole("button", { name: "Put back the usual keys for Reports" })).toHaveCount(0);
 });
 
+test("high contrast turns on from Appearance or from macOS, and passes the stricter contrast check", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  await page.locator(".appearance summary").click();
+  await page.getByRole("group", { name: "Contrast" }).getByRole("button", { name: "High" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
+    await page.waitForTimeout(400);
+    const results = await new AxeBuilder({ page }).withRules(["color-contrast", "color-contrast-enhanced"]).analyze();
+    expect(results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical").map((violation) => `${theme} ${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).slice(0, 4).join(" | ")}`)).toEqual([]);
+  }
+  await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Auto" }).click();
+  await page.getByRole("group", { name: "Contrast" }).getByRole("button", { name: "Auto" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-contrast", "high");
+  // macOS "Increase contrast" turns it on by itself.
+  await page.emulateMedia({ contrast: "more" });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+});
+
 test("the assistant creates an issue from a sentence, and Undo removes it", async ({ page }) => {
   await page.goto(W);
   await settle(page);

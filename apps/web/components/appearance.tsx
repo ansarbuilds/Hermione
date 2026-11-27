@@ -26,6 +26,11 @@ export const fonts = [
   { id: "mono", label: "Mono" },
 ] as const;
 
+export const contrasts = [
+  { id: "auto", label: "Auto" },
+  { id: "high", label: "High" },
+] as const;
+
 export const densities = [
   { id: "comfortable", label: "Comfortable" },
   { id: "compact", label: "Compact" },
@@ -35,12 +40,13 @@ type Accent = (typeof accents)[number]["id"] | "custom";
 type Theme = "system" | "light" | "dark";
 type Font = (typeof fonts)[number]["id"];
 type Density = (typeof densities)[number]["id"];
+type Contrast = (typeof contrasts)[number]["id"];
 
 type TextSize = "small" | "normal" | "large" | "larger";
-export type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize };
+export type Appearance = { theme: Theme; accent: Accent; font: Font; density: Density; custom: string; text: TextSize; contrast: Contrast };
 
 const storageKey = "hermione-appearance-v2";
-const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff", text: "normal" };
+const fallback: Appearance = { theme: "system", accent: "blue", font: "inter", density: "comfortable", custom: "#4353ff", text: "normal", contrast: "auto" };
 
 function readAppearance(): Appearance {
   try {
@@ -52,6 +58,7 @@ function readAppearance(): Appearance {
       density: saved.density === "compact" ? "compact" : "comfortable",
       custom: /^#[0-9a-f]{6}$/i.test(saved.custom ?? "") ? saved.custom! : fallback.custom,
       text: saved.text === "small" || saved.text === "large" || saved.text === "larger" ? saved.text : "normal",
+      contrast: saved.contrast === "high" ? "high" : "auto",
     };
   } catch {
     return fallback;
@@ -79,6 +86,9 @@ export function applyAppearance(next: Appearance) {
   root.dataset.font = next.font;
   root.dataset.density = next.density;
   root.dataset.text = next.text;
+  // High contrast (C42): chosen here, or asked for by macOS (Increase contrast).
+  if (next.contrast === "high" || window.matchMedia("(prefers-contrast: more)").matches) root.dataset.contrast = "high";
+  else delete root.dataset.contrast;
   if (next.accent === "custom") {
     const c = next.custom;
     root.style.setProperty("--accent", dark ? mix(c, "#ffffff", 0.15) : c);
@@ -119,6 +129,9 @@ export function AppearanceControl() {
       if (current.theme === "system") applyAppearance(current);
     };
     media.addEventListener("change", onChange);
+    const contrastMedia = window.matchMedia("(prefers-contrast: more)");
+    const onContrast = () => applyAppearance(readAppearance());
+    contrastMedia.addEventListener("change", onContrast);
     const onToggle = () => {
       const current = readAppearance();
       const next = { ...current, theme: (document.documentElement.dataset.theme === "dark" ? "light" : "dark") as Theme };
@@ -131,6 +144,7 @@ export function AppearanceControl() {
     return () => {
       window.removeEventListener("hermione:appearance", onExternal);
       media.removeEventListener("change", onChange);
+      contrastMedia.removeEventListener("change", onContrast);
       window.removeEventListener("hermione:toggle-theme", onToggle);
     };
   }, []);
@@ -187,6 +201,16 @@ export function AppearanceControl() {
           {(["small", "normal", "large", "larger"] as const).map((size) => (
             <button key={size} type="button" aria-pressed={appearance.text === size} onClick={() => update({ text: size })} title={size}>
               <span style={{ fontSize: { small: 11, normal: 13, large: 15, larger: 17 }[size] }}>A</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="appearance-group">
+        <span id="appearance-contrast">Contrast</span>
+        <div className="appearance-choices" role="group" aria-labelledby="appearance-contrast">
+          {contrasts.map((contrast) => (
+            <button key={contrast.id} type="button" aria-pressed={appearance.contrast === contrast.id} onClick={() => update({ contrast: contrast.id })} title={contrast.id === "auto" ? "Follow macOS (Increase contrast)" : "Solid surfaces, stronger text and lines"}>
+              {contrast.label}
             </button>
           ))}
         </div>

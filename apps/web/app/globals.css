@@ -9,7 +9,8 @@
   --bg: #f5f5fa;
   --bg-deep: #ecebf4;
   --surface: rgba(255, 255, 255, 0.66);
-  --surface-strong: rgba(255, 255, 255, 0.86);
+  /* Near-solid: glass belongs to the frame, not under text (C42). */
+  --surface-strong: rgba(255, 255, 255, 0.96);
   --card: #ffffff;
   --card-hover: #ffffff;
   --ink: #0e1124;
@@ -3054,7 +3055,7 @@ html[data-theme="dark"] {
   --bg: #08080f;
   --bg-deep: #0e0e18;
   --surface: rgba(20, 20, 34, 0.62);
-  --surface-strong: rgba(24, 24, 40, 0.82);
+  --surface-strong: rgba(24, 24, 40, 0.95);
   --card: #15151f;
   --ink: #ecedf7;
   --ink-soft: #a3a6c0;
@@ -3343,3 +3344,49 @@ html[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-text
 .keymap-input { min-width: 150px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent); font-size: 13px; cursor: text; }
 .keymap-problem { color: var(--danger); font-size: 12.5px; }
 .shortcuts-edit { margin: 0 0 10px; font-size: 13px; }
+
+/* High contrast (C42): solid surfaces, stronger text and lines, no glass or
+   glow behind content, underlined links and heavier focus rings. Chosen in
+   Appearance, or asked for by macOS (Increase contrast). Reduced transparency
+   gets the solid surfaces too (Q7). */
+html[data-contrast="high"] {
+  --bg: #ffffff;
+  --bg-deep: #ffffff;
+  --surface: #ffffff;
+  --surface-strong: #ffffff;
+  --card: #ffffff;
+  --ink: #000000;
+  --ink-soft: #1f2233;
+  --ink-faint: #33374d;
+  --line: rgba(0, 0, 0, 0.32);
+  --line-strong: rgba(0, 0, 0, 0.6);
+  --chip: rgba(0, 0, 0, 0.08);
+  --hover: rgba(0, 0, 0, 0.1);
+  --accent-text: #1f2bd6;
+}
+html[data-contrast="high"][data-theme="dark"] {
+  --bg: #000000;
+  --bg-deep: #000000;
+  --surface: #0b0b10;
+  --surface-strong: #0b0b10;
+  --card: #0b0b10;
+  --ink: #ffffff;
+  --ink-soft: #e2e4f0;
+  --ink-faint: #c9ccdc;
+  --line: rgba(255, 255, 255, 0.36);
+  --line-strong: rgba(255, 255, 255, 0.66);
+  --chip: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.14);
+  --accent-text: #b8c0ff;
+}
+html[data-contrast="high"] .app-backdrop { display: none; }
+html[data-contrast="high"] .workspace-main *, html[data-contrast="high"] .palette, html[data-contrast="high"] .context-menu { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-contrast="high"] .prose a, html[data-contrast="high"] .markdown a, html[data-contrast="high"] .text-button { text-decoration: underline; text-underline-offset: 2px; }
+html[data-contrast="high"] :focus-visible { outline: 3px solid var(--ink) !important; outline-offset: 2px !important; }
+html[data-contrast="high"] .card, html[data-contrast="high"] .button-ghost, html[data-contrast="high"] .chip { box-shadow: 0 0 0 1px var(--line-strong); }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --surface: var(--card); --surface-strong: var(--card); }
+  .app-backdrop { display: none; }
+  .workspace-main *, .sidebar, .palette, .context-menu { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}

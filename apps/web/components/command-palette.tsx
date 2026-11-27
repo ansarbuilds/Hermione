@@ -7,7 +7,7 @@ import { paletteItems } from "@/app/palette-actions";
 import { quickCreateIssue } from "@/app/w/[workspace]/board/actions";
 import { updateIssueField } from "@/app/w/[workspace]/issues/work-actions";
 import { settingsCatalog } from "@/lib/palette-catalog";
-import { accents, densities, fonts, themes, updateAppearance, type Appearance } from "./appearance";
+import { accents, contrasts, densities, fonts, themes, updateAppearance, type Appearance } from "./appearance";
 import { Icon, TypeIcon, type IconName } from "./icons";
 import { toast } from "./toaster";
 
@@ -164,6 +164,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
       ...themes.map((theme): PaletteItem => ({ kind: "action", id: `act-theme-${theme.id}`, label: `Theme: ${theme.label}`, icon: theme.icon, run: "appearance", patch: { theme: theme.id }, words: "appearance mode dark light system auto" })),
       ...accents.map((accent): PaletteItem => ({ kind: "action", id: `act-accent-${accent.id}`, label: `Colour: ${accent.label}`, icon: "palette", run: "appearance", patch: { accent: accent.id }, words: "accent color colour appearance" })),
       ...fonts.map((font): PaletteItem => ({ kind: "action", id: `act-font-${font.id}`, label: `Font: ${font.label}`, icon: "type", run: "appearance", patch: { font: font.id }, words: "typeface font appearance" })),
+      ...contrasts.map((contrast): PaletteItem => ({ kind: "action", id: `act-contrast-${contrast.id}`, label: `Contrast: ${contrast.label}`, icon: "sun", run: "appearance", patch: { contrast: contrast.id }, words: "high contrast accessibility readability solid glass appearance" })),
       ...densities.map((density): PaletteItem => ({ kind: "action", id: `act-density-${density.id}`, label: `Density: ${density.label}`, icon: "layers", run: "appearance", patch: { density: density.id }, words: "spacing density compact appearance" })),
       ...(["small", "normal", "large", "larger"] as const).map((size): PaletteItem => ({ kind: "action", id: `act-text-${size}`, label: `Text size: ${size[0]!.toUpperCase()}${size.slice(1)}`, icon: "type", run: "appearance", patch: { text: size }, words: "font size bigger smaller zoom appearance" })),
       ...settingsCatalog.map((entry): PaletteItem => ({ kind: "action", id: `act-setting-${entry.label}`, label: `Settings: ${entry.label}`, icon: entry.icon, run: "href", href: `/w/${slug}/settings?section=${entry.section}`, words: `settings preferences ${entry.words}` })),
