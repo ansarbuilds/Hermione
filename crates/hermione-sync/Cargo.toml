@@ -10,7 +10,7 @@ rust-version = "1.90"
 [dependencies]
 automerge = "0.12.0"
 bip39 = "2"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 hkdf = "0.12"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
