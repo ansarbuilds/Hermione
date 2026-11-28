@@ -14,7 +14,6 @@ apps/desktop/src-tauri/target
 apps/desktop/.cache
 apps/desktop/src-tauri/resources
 apps/desktop/src-tauri/gen
-apps/desktop/icon-source.png
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.
