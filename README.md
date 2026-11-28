@@ -1,123 +1,184 @@
-# Hermione
+<p align="center">
+  <img src="film/public/icon.png" alt="" width="96" height="96">
+</p>
 
-Hermione is a personal workspace for project tracking and notes: issues, kanban, a backlog, sprints, and a handbook of pages.
-
-The workflows are the familiar ones teams already use. The code is original, written in this repository, and licensed under Apache-2.0. Jira and Confluence are Atlassian trademarks; Hermione is not affiliated with Atlassian. Those names show up here only to point at the category of product behavior we are rebuilding.
-
-The GitHub repository is private while this foundation is in progress: https://github.com/ansarbuilds/Hermione
+<h1 align="center">Hermione</h1>
 
 <p align="center">
-  <img src="docs/screenshots/board-light.jpg" alt="The sprint board in light mode" width="49%">
-  <img src="docs/screenshots/board-dark.jpg" alt="The sprint board in dark mode" width="49%">
+  <b>Your work, on your Mac.</b><br>
+  A project tracker and wiki in one app, kept in a single file you own,<br>
+  with an assistant and a small trained model that run offline.
 </p>
+
+<p align="center">
+  <a href="https://github.com/ansarbuilds/Hermione/releases/latest"><b>Download for Mac</b></a> ·
+  <a href="https://ansarbuilds.dev/p/hermione/">Website</a> ·
+  <a href="https://ansarbuilds.dev/p/hermione/docs/">Docs</a> ·
+  <a href="https://huggingface.co/ansarbuilds/hermione-models">Model on Hugging Face</a>
+</p>
+
+<p align="center">
+  <a href="https://ansarbuilds.dev/p/hermione/#film"><img src="docs/screenshots/film-poster.jpg" alt="Watch the 58-second film: Hermione's board with the assistant open" width="88%"></a><br>
+  <sub>▶ Watch the 58-second film</sub>
+</p>
+
+## What it is
+
+Hermione brings boards, sprints, a roadmap and a wiki together in one Mac app.
+Everything lives in a folder on your Mac: no account, no server, no tracking.
+Press **⌘J** and say what you want ("move HER-2 to done and give HER-5 to
+Priya"); Hermione makes the change, tells you what it did, and offers Undo.
+
+The workflows are the familiar ones teams already use. The code is original,
+written in this repository, and Apache-2.0. Jira and Confluence are Atlassian
+trademarks; Hermione is not affiliated with Atlassian.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/board-dark.webp">
+  <img src="docs/screenshots/full/board-light.webp" alt="The sprint board">
+</picture>
 
 ## Install
 
-- **Mac app:** download the `.dmg` from [Releases](https://github.com/ansarbuilds/Hermione/releases), drag Hermione into Applications, and right-click → **Open** the first time. Full steps: [docs/install.md](docs/install.md).
-- **From source:** `pnpm install && pnpm dev`, then open http://localhost:5173.
+1. Download `Hermione_0.3.0_aarch64.dmg` from
+   [Releases](https://github.com/ansarbuilds/Hermione/releases/latest) (about 20 MB).
+2. Drag Hermione into Applications.
+3. The first time, right-click it → **Open** → **Open**.
 
-New here? Read the [user guide](docs/user-guide.md).
+Needs macOS 11 or later on Apple silicon. Full steps and fixes:
+[Install](docs/guide/install.md).
 
-## What you can use today
+## Features
 
-**Planning.** A sprint board you can drag, reorder and drive from the keyboard, with filters, swimlanes, WIP limits, quick add and a side panel for any card. A ranked backlog. Sprints you plan, start and complete, with a burndown, velocity and a report for each one. A roadmap of epics you can drag on a timeline. Releases.
+| | |
+| --- | --- |
+| **Planning** | A board with workflow rules and WIP limits, a ranked backlog, triage with single keys, sprints with burndown and velocity, a roadmap of epics, releases. [Guide](docs/guide/planning.md) |
+| **Issues** | Every field edits in place; subtasks, links, a work log with a timer, attachments, comments with @mentions, full history, custom fields. Filters like `assignee:me priority:high`. [Guide](docs/guide/issues.md) |
+| **Pages** | A wiki with a Markdown and a Visual editor, mermaid diagrams, live issue lists, templates, backlinks, version history, private pages. [Guide](docs/guide/pages.md) |
+| **Reports and goals** | Cycle and lead time, cumulative flow, created vs resolved, sprint reports, quarterly goals with linked epics, every project on one page. [Guide](docs/guide/reports-and-goals.md) |
+| **Getting around** | ⌘K for everything, quick capture from any app (⇧⌘Space), macOS Spotlight, Inbox, My day, undo history (⇧⌘H). [Guide](docs/guide/getting-around.md) |
+| **Your data** | One folder, 14 daily backups, a 30-day Trash, import from Jira, Linear, Trello or GitHub, export to Markdown, CSV, JSON or PDF. [Guide](docs/guide/your-data.md) |
 
-**Issues.** Every field edits in place. Comments with @mentions, child issues as a checklist, links (blocks, relates, duplicates), attachments, a work log with estimates, full history, watchers, custom fields, archive and delete. Sort, filter, save views and bulk-edit in the list.
+<table>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/issue-dark.webp"><img src="docs/screenshots/full/issue-light.webp" alt="An issue with its Details panel"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/diagrams-dark.webp"><img src="docs/screenshots/full/diagrams-light.webp" alt="A page with a mermaid diagram"></picture></td>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/sprints-dark.webp"><img src="docs/screenshots/full/sprints-light.webp" alt="Sprints with a burndown"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/reports-dark.webp"><img src="docs/screenshots/full/reports-light.webp" alt="Reports"></picture></td>
+  </tr>
+</table>
 
-**Pages.** A handbook with templates, a Markdown editor with a toolbar and a `/` menu, tables and to-do lists, a table of contents, version history you can compare and restore, comments on selected text, icons and covers, and a tree you rearrange by dragging.
+## The assistant
 
-**Getting around.** A Home page with your work, an Inbox, ⌘K to search every issue, page and comment, and keyboard shortcuts for everything (press `?`). Light, dark or follow-the-system, seven colours plus your own, and a compact density.
+Press **⌘J**. A built-in engine answers common requests offline in
+milliseconds. Anything it can't place goes to a model: **Hermione AI** on your
+Mac, or your own llama.cpp, Ollama or LM Studio server. It works through 21
+tools (19 for the workspace, 2 for the web), shows a plan before more than five
+changes, always asks before archiving or closing a sprint, and every answer can
+be undone. [How it works](docs/guide/assistant.md)
 
-**An assistant (⌘J).** Type what you want, like "create a bug for @priya due friday" or "plan the next sprint with 20 points", and Hermione does it, with Undo. It works offline and never touches the web; connect a model you trained to make it smarter ([docs/ai-assistant.md](docs/ai-assistant.md)).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/assistant-plan-dark.webp">
+  <img src="docs/screenshots/full/assistant-plan-light.webp" alt="The assistant showing a plan of six changes">
+</picture>
 
-**Hermione Pro (optional).** The app is free and open source. Pro (CA$10/month) adds Hermione's own AI model, which downloads once and runs on your Mac, web answers where only the search words leave your Mac, and sync (coming). Your data never depends on a plan. [docs/pro.md](docs/pro.md) · [what's next](docs/next-steps.md)
+## Hermione AI
 
-**Your data.** Several projects. Everything is saved in one file on your machine, with a daily backup, undo and redo (⌘Z), CSV import and export, and a full JSON export. Settings for the workflow, people, labels and fields.
+A 2B model trained for one job: turning what you type into Hermione's tool
+calls. Qwen3.5-2B, fine-tuned with QLoRA on 30,000 generated conversations,
+quantised to Q4_K_M (1.3 GB), and run by a bundled `llama-server` on
+`127.0.0.1`. The model list is Ed25519-signed and every file is SHA-256 checked.
 
-<p align="center">
-  <img src="docs/screenshots/home-light.jpg" alt="Home: your work, the sprint, and a project overview" width="49%">
-  <img src="docs/screenshots/issue-dark.jpg" alt="An issue with its details, child issues and history" width="49%">
-  <img src="docs/screenshots/sprints-light.jpg" alt="Sprint planning with a burndown chart" width="49%">
-  <img src="docs/screenshots/page-dark.jpg" alt="A handbook page" width="49%">
-</p>
+| Exact match on 500 held-out requests | |
+| --- | --- |
+| Qwen3.5-2B, as it comes | 47.2% |
+| **Hermione AI 2B** | **92.6%** (97.2% right tools) |
+| **Hermione AI 2B + Web** | **91.2%** |
 
-Reset with **Settings → Your data → Reset the sample**. The desktop app keeps your data in its own folder, or one you choose; the browser version keeps it in that browser.
+Weights, model card and checksums: [Hugging Face](https://huggingface.co/ansarbuilds/hermione-models) ·
+[Models](docs/guide/models.md) · [Train your own](docs/guide/train-your-own.md)
 
-## Run it
+## Free and Pro
+
+Every feature in the app is free, forever, and the code is Apache-2.0.
+**Hermione Pro** (CA$10 a month or CA$100 a year) adds the trained model in one
+click, web answers, and sync (coming). If Pro ends, your data stays and keeps
+working. [Pro](docs/guide/pro.md)
+
+## Docs
+
+The full guide, with screenshots of every view, is at
+**[ansarbuilds.dev/p/hermione/docs](https://ansarbuilds.dev/p/hermione/docs/)**,
+and in this repository under [`docs/guide`](docs/guide):
+
+[Introduction](docs/guide/introduction.md) ·
+[Install](docs/guide/install.md) ·
+[Planning](docs/guide/planning.md) ·
+[Issues](docs/guide/issues.md) ·
+[Pages](docs/guide/pages.md) ·
+[Getting around](docs/guide/getting-around.md) ·
+[Keyboard](docs/guide/keyboard.md) ·
+[Reports and goals](docs/guide/reports-and-goals.md) ·
+[Settings](docs/guide/settings.md) ·
+[Your data](docs/guide/your-data.md) ·
+[The assistant](docs/guide/assistant.md) ·
+[Models](docs/guide/models.md) ·
+[Train your own](docs/guide/train-your-own.md) ·
+[Architecture](docs/guide/architecture.md) ·
+[Privacy and security](docs/guide/privacy-and-security.md) ·
+[Pro](docs/guide/pro.md) ·
+[FAQ](docs/guide/faq.md) ·
+[Changelog](docs/guide/changelog.md)
+
+Deeper reading: [how it was built](docs/how-it-works.md),
+[technical deep dive](docs/technical-deep-dive.md),
+[what it cost](docs/build-cost.md), and the
+[launch audit](docs/audit/2026-11-28-launch-audit.md).
+
+## Build from source
 
 ```bash
 pnpm install
-pnpm dev
+pnpm dev            # the app's interface in a browser tab, http://localhost:5173
+pnpm desktop        # the Mac app in its own window
+pnpm desktop:build  # a packaged .app and .dmg
 ```
 
-Open http://localhost:5173. This is the desktop app's interface in a browser
-tab, with your data kept in that browser (IndexedDB) and changes to the code
-showing as you save. It's for development and demos; use **Settings → Your
-data → Export** to keep a copy, and **Restore from an export** to move it into
-the desktop app.
-
-The Next.js version (`apps/web`, which keeps its data in `apps/web/.hermione`)
-still runs with `pnpm dev:web` on http://localhost:3000, while the move to the
-single-page app finishes. To bring its data over, export **Everything (JSON)**
-there and restore it in the new version.
-
-## Desktop app
-
-Hermione also runs as its own window on macOS and Windows, the same way a local app does: native menus, ⇧⌘Space quick capture from anywhere, reminders for work due today, and it remembers where you left the window. From this repository:
-
-```bash
-pnpm desktop
-```
-
-A packaged app (`.app` and `.dmg` on a Mac, an installer when the same command is run on Windows) is:
-
-```bash
-pnpm desktop:build
-```
-
-The desktop window keeps your changes in the app's own folder (`~/Library/Application Support/com.ansarbuilds.hermione` on a Mac).
-
-## Map
+In a browser tab your data lives in IndexedDB; the Mac app keeps it in
+`~/Library/Application Support/com.ansarbuilds.hermione`. The older Next.js
+version (`apps/web`) still runs with `pnpm dev:web` on http://localhost:3000.
 
 | Path | Role |
 | --- | --- |
-| `apps/web` | Next.js interface |
-| `packages/domain` | Types, permissions, sample workspace |
-| `packages/core` | Every rule for changing a workspace, the library, saving |
-| `crates/hermione-store` | The desktop app's store in Rust |
-| `crates/hermione-sync` | The data as Automerge documents, for sync (not switched on yet) |
-| `crates/hermione-relay` | The sync relay, and its Docker image ([docs/relay.md](docs/relay.md)) |
-| `packages/db` | Schema left in the repo. The app does not use it. |
-| `docs/parity.md` | Capability list and what is still open |
+| `apps/app` | The interface (React, Vite) the Mac app shows |
+| `apps/web` | Components and actions `apps/app` reuses; the older Next.js version |
+| `apps/desktop` | The Tauri 2 shell in Rust: menus, Spotlight, the model runtime |
+| `packages/domain` | Types, permissions, the sample workspace |
+| `packages/core` | Every rule for changing a workspace, the assistant, reports, import, export |
+| `crates/hermione-store` | The data folder in Rust: atomic writes, backups, a lock |
+| `crates/hermione-sync` | The workspace as Automerge documents, for sync (not switched on yet) |
+| `crates/hermione-relay` | The sync relay and its Docker image ([docs/relay.md](docs/relay.md)) |
+| `ml/` | Dataset generator, QLoRA training, evaluation, GGUF export |
+| `film/` | The launch film, made with Remotion from real screen recordings |
+| `docs/guide/` | The user guide; `docs/site/` builds it into the docs website |
 | `DESIGN.md` | Tokens, type, motion and components |
-| `docs/install.md` | Installing, data, updating, troubleshooting |
-| `docs/user-guide.md` | A tour of the app |
-| `docs/how-it-works.md` | Visual story of how Hermione & its AI models were built, with screenshots, diagrams and costs |
-| `docs/technical-deep-dive.md` | Full technical architecture, 21 tools, QLoRA pipeline, GPU benchmarks and bug postmortems |
-| `docs/ai-assistant.md` | The assistant, training your own model, RunPod budget |
-| `docs/training-on-a-mac.md` | Training the model on a MacBook Air with MLX |
-| `ml/POD.md` | Training day on a RunPod pod, step by step |
-| `docs/pro.md` | Hermione Pro: what's free and paid, licence keys, selling it |
-| `docs/plan.md` | The full build checklist: 141 items in phases, with sizes |
-| `docs/next-steps.md` | The plan in plain words: Rust core, sync, iPhone and iPad |
-| `docs/research/` | Sourced research behind the plan (November 2026) |
-| `ml/` | Dataset generator, fine-tuning, evaluation, GGUF export |
-| `docs/roadmap.md` | Build order |
-| `docs/build-cost.md` | Claude Code usage and total running cost to build the app and model |
 
 ## Checks
 
 ```bash
-pnpm test        # domain rules and web helpers
+pnpm test        # TypeScript tests
 pnpm typecheck
-pnpm e2e         # browser tests and an accessibility scan of the desktop app's pages; uses your installed Chrome
-pnpm e2e:web     # the same tests on the Next.js version (stop pnpm dev:web first)
-pnpm smoke       # starts a built desktop app on a copy of old data (see docs/desktop-release.md)
-pnpm screenshots # refreshes the images in docs/screenshots
+pnpm e2e         # browser tests and an accessibility scan, using your installed Chrome
+cargo test --manifest-path crates/hermione-store/Cargo.toml
+pnpm smoke       # starts a built desktop app on a copy of old data
 ```
 
-See `DESIGN.md` for the visual system and `docs/desktop-release.md` for signing, updates and Windows builds.
+See [`docs/desktop-release.md`](docs/desktop-release.md) for signing, updates
+and Windows builds, and [`SECURITY.md`](SECURITY.md) to report a security issue.
 
 ## License
 
-Apache-2.0. Copyright 2026 Mohamed Ansar.
+Apache-2.0. Copyright 2026 Mohamed Ansar. The Hermione name and logo are
+trademarks; forks should use their own.

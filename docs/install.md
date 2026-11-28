@@ -142,7 +142,7 @@ To add your own model for everything else, run a local model server and connect 
 
 ```bash
 brew install llama.cpp
-llama-server -m hermione-3b-Q4_K_M.gguf --jinja --port 8080
+llama-server -m hermione-2b-Q4_K_M.gguf --jinja --port 8080
 ```
 
 Then **Settings → Assistant → Your model**, address `http://127.0.0.1:8080`,
@@ -151,8 +151,8 @@ Training your own model: [ai-assistant.md](ai-assistant.md) (RunPod) or
 [training-on-a-mac.md](training-on-a-mac.md) (your MacBook).
 
 With **Hermione Pro**, choose **Hermione AI** instead and click
-**Download model**; Hermione runs it for you (it needs `brew install llama.cpp`
-for now). See [pro.md](pro.md).
+**Download model**; Hermione runs it for you with the llama.cpp runtime built
+into the app, so there is nothing else to install. See [pro.md](pro.md).
 
 ## Troubleshooting
 

@@ -1,5 +1,5 @@
 {
   "repo": "ggml-org/llama.cpp",
-  "tag": "latest",
-  "note": "Pin a release tag (e.g. b7200) for repeatable builds. 'latest' resolves at build time and the tag is printed."
+  "tag": "b12823",
+  "note": "Pinned for repeatable builds. 'latest' broke in November 2026 when the latest release stopped carrying binaries; bump this tag on purpose and rebuild."
 }

@@ -26,9 +26,9 @@ Captured on `2026-11-28` across three Secure Cloud pods (`EPOCHS=1`, `COUNT=3000
 | **Total Runpod GPU spend** | $17.35 ($2.42 credit remaining, $0/hr active) |
 | **Combined build + training cost** | **$288.66** ($271.31 Claude Code + $17.35 Runpod) |
 | **Pods used** | NVIDIA A40 ($0.59/hr), NVIDIA L40S ($1.09/hr), NVIDIA H100 SXM ($4.39/hr) |
-| **`hermione-2b` (Recommended)** | **92.6% exact** / **97.2% right tools** (+45.4% over base) — live on Hugging Face |
-| **`hermione-2b-web`** | **91.2% exact** / **96.2% right tools** (+46.2% over base) — live on Hugging Face |
-| **`hermione-4b`** | 74.8% exact / 76.8% right tools — held back (< 85% gate, Qwen3-4B template mismatch) |
+| **`hermione-2b` (Recommended)** | **92.6% exact** / **97.2% right tools** (+45.4 points over the base model's 47.2%) — live on Hugging Face |
+| **`hermione-2b-web`** | **91.2% exact** / **96.2% right tools** (+46.2 points over the base model's 45.0%) — live on Hugging Face |
+| **`hermione-4b`** | 74.8% exact / 76.8% right tools — held back (< 85% gate). Most misses are tool calls the server failed to parse from Qwen3-4B's chat template, not wrong answers; see docs/audit/2026-11-28-launch-audit.md |
 
 See [How Hermione Was Built](how-it-works.md) and [Technical Deep Dive](technical-deep-dive.md) for the full breakdown.
 
