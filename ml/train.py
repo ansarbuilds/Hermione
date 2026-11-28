@@ -77,6 +77,7 @@ def main():
         args=SFTConfig(
             output_dir=args.out,
             dataset_text_field="text",
+            dataset_num_proc=1,
             max_length=args.max_len,
             per_device_train_batch_size=args.batch,
             gradient_accumulation_steps=args.accum,
@@ -96,7 +97,7 @@ def main():
     )
     # Learn to write the answer, not to predict the prompt. Markers are Qwen's
     # (ChatML, Qwen2.5/3/3.5); change them for other families such as Gemma.
-    trainer = train_on_responses_only(trainer, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n")
+    trainer = train_on_responses_only(trainer, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n", num_proc=1)
     trainer.train()
 
     model.save_pretrained(f"{args.out}/adapter")
