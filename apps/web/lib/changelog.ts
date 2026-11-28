@@ -4,13 +4,18 @@ export type Release = { version: string; date: string; items: { title: string; b
 export const changelog: Release[] = [
   {
     version: "0.3.0",
-    date: "2026-12",
+    date: "2026-11",
     items: [
       { title: "Hermione AI on your Mac", body: "Pro can download Hermione's own model and run the assistant without the internet. Pause and resume big downloads any time." },
       { title: "Web answers", body: "Hermione AI + Web can look things up for you. Only the search words leave your Mac." },
       { title: "A tidier Settings", body: "Settings now has sections for you, your plan, the assistant, each project, privacy and this Mac." },
       { title: "Examples in one click", body: "Empty lists offer realistic examples to try things out. One Undo removes them." },
       { title: "Copy diagnostics", body: "Settings → About builds a short report for bug reports, without any of your project text." },
+      { title: "Find it from Spotlight", body: "Issues and pages show up in macOS search and open straight in Hermione. Turn it off in Settings → Privacy." },
+      { title: "Visual editing and diagrams", body: "Every page has a Visual tab, and mermaid flowcharts and sequence diagrams are drawn right in the page." },
+      { title: "Reports, goals and all projects", body: "Cycle time, cumulative flow, quarterly goals with linked epics, and one page with every project's progress." },
+      { title: "Move in and move out", body: "Import from Jira, Linear, Trello or GitHub. Export everything as Markdown, or a page as a PDF." },
+      { title: "Rules that do the busywork", body: "Workflow rules decide what an issue needs before it moves; automations set priority, assign or label for you." },
     ],
   },
   {

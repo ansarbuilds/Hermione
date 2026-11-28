@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, realpathSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,13 +31,13 @@ function stageLlama() {
   if (tag === "latest" || !existsSync(releaseFile)) run("curl", ["-fsSL", "-H", "Accept: application/vnd.github+json", "-o", releaseFile, api]);
   const release = JSON.parse(readFileSync(releaseFile, "utf8"));
   const arch = process.arch === "arm64" ? "arm64" : "x64";
-  const asset = release.assets?.find((item) => new RegExp(`bin-macos-${arch}\\.zip$`).test(item.name));
+  const asset = release.assets?.find((item) => new RegExp(`bin-macos-${arch}\\.(zip|tar\\.gz)$`).test(item.name));
   if (!asset) {
     console.error(`No macOS ${arch} build in llama.cpp ${release.tag_name}.`);
     process.exit(1);
   }
   const zip = path.join(cache, asset.name);
-  const unpacked = path.join(cache, asset.name.replace(/\.zip$/, ""));
+  const unpacked = path.join(cache, asset.name.replace(/\.(zip|tar\.gz)$/, ""));
   if (!existsSync(zip)) {
     console.log(`Fetching llama.cpp ${release.tag_name} (${asset.name})…`);
     run("curl", ["-fsSLo", zip, asset.browser_download_url]);
@@ -52,17 +52,30 @@ function stageLlama() {
   }
   if (!expected) console.warn(`No published checksum for ${asset.name}; bundling it unverified.`);
   rmSync(unpacked, { recursive: true, force: true });
-  run("unzip", ["-q", "-o", zip, "-d", unpacked]);
+  mkdirSync(unpacked, { recursive: true });
+  // llama.cpp published .zip archives until late 2026, .tar.gz since.
+  if (zip.endsWith(".zip")) run("unzip", ["-q", "-o", zip, "-d", unpacked]);
+  else run("tar", ["-xzf", zip, "-C", unpacked]);
   const server = findFile(unpacked, "llama-server");
   if (!server) {
     console.error("The llama.cpp release has no llama-server.");
     process.exit(1);
   }
   const bin = path.dirname(server);
-  for (const name of readdirSync(bin)) {
-    // The server and the libraries it loads; skip the other command-line tools.
-    if (name === "llama-server" || name.endsWith(".dylib") || name.endsWith(".metal")) cpSync(path.join(bin, name), path.join(target, name), { dereference: true });
+  // The server and only the libraries it loads (walked with otool), each under
+  // the one name it is linked by; skip the other tools' libraries and the
+  // extra symlinked names, which would otherwise triple the bundle.
+  const wanted = new Set(["llama-server"]);
+  const queue = ["llama-server"];
+  while (queue.length) {
+    const name = queue.pop();
+    const out = spawnSync("otool", ["-L", path.join(bin, name)], { encoding: "utf8" }).stdout ?? "";
+    for (const match of out.matchAll(/@rpath\/(\S+\.dylib)/g)) {
+      if (!wanted.has(match[1])) wanted.add(match[1]), queue.push(match[1]);
+    }
   }
+  for (const name of readdirSync(bin)) if (name.endsWith(".metal")) wanted.add(name);
+  for (const name of wanted) copyFileSync(realpathSync(path.join(bin, name)), path.join(target, name));
   for (const name of readdirSync(target)) {
     const file = path.join(target, name);
     if (name === "llama-server") chmodSync(file, 0o755);

@@ -27,7 +27,7 @@ flowchart TB
     end
 
     subgraph Distribution["Signed Model Distribution"]
-        GH["GitHub Release v0.2.0<br/>Ed25519-signed models.json"]
+        GH["GitHub Release<br/>Ed25519-signed models.json"]
         HF["Hugging Face Hub<br/>ansarbuilds/hermione-models"]
     end
 
@@ -56,7 +56,7 @@ flowchart TB
 | `ml/` | Python, Bash, Unsloth, TRL, `llama.cpp` | Synthetic dataset generator, QLoRA fine-tuning, GGUF quantization, deterministic eval, Runpod automation |
 
 ### Cryptographic Model Manifest & Security Boundary
-- **Zero-trust model downloads:** `scripts/license.mjs sign-manifest` signs `models.src.json` with an offline Ed25519 private key (`~/.hermione-license/private.pem` — never copied to any cloud pod or CI runner) and publishes `models.json` to GitHub Releases.
+- **Signed model downloads:** `scripts/license.mjs sign-manifest` signs `models.src.json` with an offline Ed25519 private key (`~/.hermione-license/private.pem` — never copied to any cloud pod or CI runner) and publishes `models.json` to GitHub Releases.
 - **Verification on client:** Hermione verifies the Ed25519 signature of `models.json` against the embedded public key, downloads the `.gguf` binary from Hugging Face over HTTPS, and checks its exact SHA-256 digest before loading it into `llama.cpp`.
 - **Offline privacy guarantee:** In `hermione-2b` (`ai` mode), zero network calls occur during inference. In `hermione-2b-web` (`ai-web` mode), only sanitized search queries leave the machine; workspace context remains local.
 
@@ -177,7 +177,7 @@ All 6 fixes are committed on `main` (`88483bd`..`ed2fb97`):
 ## 6. Usage, Self-Hosting, and Retraining
 
 ### Direct Install (End Users)
-- **macOS (Apple Silicon):** Download `Hermione_0.2.0_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases), drag to Applications, right-click → **Open**, then download `Hermione AI 2B` or `Hermione AI + Web 2B` in **Settings → Assistant**.
+- **macOS (Apple Silicon):** Download `Hermione_0.3.0_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases), drag to Applications, right-click → **Open**, then download `Hermione AI 2B` or `Hermione AI + Web 2B` in **Settings → Assistant**.
 
 ### Run from Source (Developers)
 ```bash

@@ -78,7 +78,7 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 | --- | --- | --- |
 | Plain-English commands | ⌘J: built-in engine, offline | landed |
 | Your own model | Any OpenAI-compatible local server; training kit in `ml/` | landed |
-| Hermione AI (Pro) | Downloads a GGUF with progress and checksum, runs llama-server on demand; needs `brew install llama.cpp` until it's bundled | partial |
+| Hermione AI (Pro) | Downloads a GGUF with progress and checksum, runs the bundled llama-server on demand (llama.cpp b12823 inside the app) | landed |
 | Web answers (Pro) | SearXNG or Brave; searches and sources shown on every answer | landed |
 | Drafting pages, multi-step plans | | planned |
 
@@ -96,7 +96,7 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 
 | Capability | Hermione | Status |
 | --- | --- | --- |
-| Runs offline as a Mac app | A 16 MB app with no server inside; data in the app's folder or one you pick | landed |
+| Runs offline as a Mac app | A 53 MB app (20 MB download) with no server inside, carrying only the model runtime; data in the app's folder or one you pick | landed |
 | Native menus and shortcuts | File, Edit, View, Window, Help | landed |
 | Quick capture | Shift-Cmd-Space from anywhere | landed |
 | Reminders | macOS notifications for work due today or late | landed |

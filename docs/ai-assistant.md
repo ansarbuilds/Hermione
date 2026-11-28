@@ -89,8 +89,9 @@ data folder with a progress bar, checks its SHA-256 when one is set, starts
 Qwen3.5 2B base as a preview. Build the app with
 `HERMIONE_MODEL_URL=<release asset> HERMIONE_MODEL_SHA256=<hash>` to ship yours.
 
-Left: bundle `llama-server` inside the app (today it uses Homebrew's
-`brew install llama.cpp`, or `HERMIONE_LLAMA_SERVER`), so nobody needs Terminal.
+Done in 0.3.0: `llama-server` ships inside the app (llama.cpp `b12823`, pinned in
+`apps/desktop/scripts/llama.json`), so nobody needs Terminal. Homebrew's
+`llama-server` or `HERMIONE_LLAMA_SERVER` are still used if the bundled one is missing.
 
 ### Phase 5 — Think bigger
 

@@ -26,7 +26,7 @@ The person runs the desktop app (or `pnpm dev`, the same interface in a browser 
 
 Working today: sample workspace at `/w/hermione` with a board, backlog, issue list, issue pages, and a page tree. Create and edit issues and pages. Move cards. Page version history. Local save only.
 
-Still out of scope until a later phase: search, permission enforcement on writes, sprint planning as its own screen, and the unused database package.
+Still out of scope: permission enforcement on writes (one person per workspace today), sync between devices (built in `crates/hermione-sync`, not switched on), and the unused database package.
 
 Terminology stays the product's: issue, board, backlog, sprint, page, handbook. Do not rename these to Atlassian trademarks in the interface.
 

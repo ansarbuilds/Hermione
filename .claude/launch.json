@@ -16,6 +16,18 @@
         "dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4321",
+        "--directory",
+        "docs/site/out"
+      ],
+      "port": 4321
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "@hermione/desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Hermione as a Mac and Windows app.",
   "scripts": {
