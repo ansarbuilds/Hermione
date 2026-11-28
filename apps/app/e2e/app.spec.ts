@@ -857,6 +857,8 @@ test("many changes show as a plan first; unticked steps are left out, and the is
 });
 
 test("quick capture from ⌘K lands in Triage with its shorthand, and A accepts it", async ({ page }) => {
+  // Capture, open, triage and search the backlog: several page loads, so more than the default minute.
+  test.setTimeout(120_000);
   await page.goto(`${W}/triage`);
   await settle(page);
   await page.getByLabel(/Capture into Triage/).check();
