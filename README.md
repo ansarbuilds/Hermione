@@ -92,6 +92,8 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `DESIGN.md` | Tokens, type, motion and components |
 | `docs/install.md` | Installing, data, updating, troubleshooting |
 | `docs/user-guide.md` | A tour of the app |
+| `docs/how-it-works.md` | Visual story of how Hermione & its AI models were built, with screenshots, diagrams and costs |
+| `docs/technical-deep-dive.md` | Full technical architecture, 21 tools, QLoRA pipeline, GPU benchmarks and bug postmortems |
 | `docs/ai-assistant.md` | The assistant, training your own model, RunPod budget |
 | `docs/training-on-a-mac.md` | Training the model on a MacBook Air with MLX |
 | `ml/POD.md` | Training day on a RunPod pod, step by step |
@@ -101,6 +103,7 @@ The desktop window keeps your changes in the app's own folder (`~/Library/Applic
 | `docs/research/` | Sourced research behind the plan (November 2026) |
 | `ml/` | Dataset generator, fine-tuning, evaluation, GGUF export |
 | `docs/roadmap.md` | Build order |
+| `docs/build-cost.md` | Claude Code usage and total running cost to build the app and model |
 
 ## Checks
 
