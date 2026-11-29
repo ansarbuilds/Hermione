@@ -350,6 +350,7 @@ export function queryFrom(text: string, ctx: EngineContext): string {
     const who =
       /@([a-z0-9_-]{2,32})/i.exec(text)?.[1] ??
       /\b(?:assigned to|owned by|for|belonging to)\s+([A-Z][a-z]+)\b/.exec(text)?.[1] ??
+      /\b(?:assigned to|owned by|belonging to)\s+([a-z][a-z0-9_-]{1,31})\b/i.exec(text)?.[1] ??
       /\b([A-Z][a-z]+)'s\b/.exec(text)?.[1] ??
       /\bwhat(?:'s| is) ([A-Za-z]+) (?:working on|doing|up to)\b/i.exec(text)?.[1];
     if (who && !/^(everyone|everybody|the|team|people|anyone|this|that|it)$/i.test(who)) terms.push(`assignee:${who.toLowerCase()}`);
@@ -397,6 +398,11 @@ function clearRequest(text: string, t: string, keys: string[], ctx: EngineContex
   if (isQuestion(t) && !/^(can|could) you\b/.test(t)) return null;
   // "Delete everything that's done" names which issues: that's a delete by filter.
   if (queryFrom(text, ctx)) return null;
+  // "Remove everything from the sprint", "delete everything assigned to sam", "delete the page called Notes":
+  // the words narrow it down, so it isn't the whole project.
+  if (/\b(everything|all( of)?( the)?( \w+)?)\s+(that|which|who|assigned|owned|belonging|labell?ed|tagged|due|from|on|with|by|called|named|titled|older|created|marked|under|out of)\b/.test(t) && !/\b(everything|all)\s+(in|from|on|out of) (the |this |my )?(project|workspace)\b/.test(t)) return null;
+  if (/\b(from|out of|in|off) (the |this |current |next |active )*(sprint|backlog|release|board)\b/.test(t) && !/\bsprints\b/.test(t)) return null;
+  if (/\b(pages?|docs?|documents?|notes?|sprint|release|label)\s+(called|named|titled)\b|["“][^"”]+["”]/.test(t)) return null;
   const fresh = /\b(start(ing)?( it all| it| this| the project| everything)? (over|fresh|afresh|anew|from scratch|again from scratch)|fresh start|clean slate|from scratch|reset (the |this )?(whole )?project|blank slate)\b/.test(t) && !/\bsprint\b/.test(t);
   const verb = /\b(clear|delete|remove|wipe|erase|reset|empty|nuke|purge|trash|get rid of|clean (out|up)|blow away|destroy|scrap)\b/.test(t);
   const scope = /\b(everything|every ?thing|all of (it|this|them)|all (the )?(data|stuff|content|things)|whole|entire|all in (this|the) project|(the|this|my) project|it all|all)\b/.test(t);
@@ -420,9 +426,16 @@ function bulkRequest(text: string, t: string, keys: string[], ctx: EngineContext
   if (isQuestion(t)) return null;
   const named = queryFrom(text.replace(/^\s*\w+\s+/, ""), ctx);
   if (!issueNouns.test(t) && !/\beverything (that'?s|that is|which is|in|labell?ed|tagged|assigned|due|from)\b/.test(t) && !named) return null;
-  if (/\barchive\b/.test(t)) return { tool: "archive_issues", args: { query: named || "all" } };
-  if (/\b(delete|remove|trash|get rid of|wipe|erase|clear( out)?|purge)\b/.test(t) && !/\b(from|out of) (the )?sprint\b|\blabels?\b|\btags?\b/.test(t)) {
-    return { tool: "delete_issues", args: { query: named || "all" } };
+  // Notes, pages and docs aren't issues.
+  if (/\b(pages?|notes|docs?|documents?|wiki)\b/.test(t) && !issueNouns.test(t.replace(/\b(items?|work)\b/g, ""))) return null;
+  // Only "all issues" means all: "everything assigned to sam" with no filter read is a question, not a delete of everything.
+  const plainAll = /^\s*\w+(\s+out)?\s+(all|every|each|everything)(\s+(of\s+)?(the|my|our))?(\s+(issues?|tickets?|tasks?|bugs?|stor(y|ies)|epics?|items?|cards?|work|things|stuff))?(\s+(in|from|on)\s+(the|this)\s+(project|board|workspace))?\s*$/.test(t);
+  const scope = named || (plainAll ? "all" : "");
+  const fieldWords = /\b(due dates?|deadlines?|dates?|descriptions?|assignees?|owners?|points|estimates?|labels?|tags?|priorit(y|ies)|comments?|start dates?|parents?|links?|watchers?|votes?)\b/;
+  if (/\barchive\b/.test(t)) return scope ? { tool: "archive_issues", args: { query: scope } } : null;
+  const fromSprint = /\b(from|out of|off) (the )?(current |active |this |next )?sprint\b/.test(t);
+  if (/\b(delete|remove|trash|get rid of|wipe|erase|clear( out)?|purge)\b/.test(t) && !fromSprint && !fieldWords.test(t)) {
+    return scope ? { tool: "delete_issues", args: { query: scope } } : null;
   }
   // A change: what comes after the last " to "/" as " is the new value; before it, which issues.
   const cut = /^(.*)\s(to|as|into)\s+(.+)$/i.exec(text);
@@ -435,6 +448,8 @@ function bulkRequest(text: string, t: string, keys: string[], ctx: EngineContext
   else if (/\breopen\b/.test(verb) && !cut) args.status = statusIn("to do", ctx.statuses);
   else if (/\b(assign|give|hand)\b/.test(verb) && target) args.assignee = personIn(`to ${target}`) ?? target.replace(/^@/, "");
   else if (/\bunassign\b/.test(verb)) args.assignee = "nobody";
+  else if (fromSprint && /\b(remove|take|move|pull|kick|drop|get)\b/.test(verb)) args.sprint = "backlog";
+  else if (/\b(clear|remove|delete|wipe|drop|unset)\b/.test(verb) && /\b(due dates?|deadlines?)\b/.test(t)) args.due = "";
   else if (/\b(remove|take off|strip|clear)\b.*\b(labels?|tags?)\b/.test(t)) args.remove_labels = labelsIn(t.replace(/\b(remove|take off|strip|clear)\b/, "label")) ?? ["*"];
   else if (target && sprintIn(`to ${target}`)) args.sprint = sprintIn(`to ${target}`);
   else if (target && /\bpriority\b|^(highest|high|medium|low|lowest|urgent|critical)$/.test(tt)) args.priority = priorityIn(tt);
@@ -453,7 +468,12 @@ function bulkRequest(text: string, t: string, keys: string[], ctx: EngineContext
   }
   const real = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
   if (!Object.keys(real).length) return null;
-  const query = queryFrom(which.replace(/^\s*\w+\s+/, "").replace(/\b(due dates?|deadlines?) by .*$/i, ""), ctx) || "all";
+  let query = queryFrom(which.replace(/^\s*\w+\s+/, "").replace(/\b(due dates?|deadlines?) by .*$/i, ""), ctx) || "all";
+  // "Remove everything from the sprint" is about what's in the sprint, not every issue.
+  if (real.sprint === "backlog" && fromSprint && !/\bsprint:/.test(query)) {
+    if (/\bnext sprint\b/.test(t)) return null;
+    query = query === "all" ? "sprint:current" : `${query} sprint:current`;
+  }
   return { tool: "update_issues", args: { query, ...real } };
 }
 
@@ -472,7 +492,11 @@ function linkRequest(t: string, keys: string[]): ToolCall | null {
 /** "Take something off an issue": a label, a person, a date, the description, a comment. Never the issue itself. */
 function removeFromIssue(text: string, t: string, keys: string[]): ToolCall | null {
   if (!keys.length || !/\b(remove|delete|clear|drop|take (off|away|out)|strip|get rid of|erase|unset|wipe|take me off)\b/.test(t)) return null;
-  if (/\b(my )?(last |latest )?comments?\b/.test(t) && /\b(delete|remove)\b/.test(t)) return { tool: "delete_comment", args: { key: keys[0] } };
+  if (/\b(my )?(last |latest )?comments?\b/.test(t) && /\b(delete|remove)\b/.test(t)) {
+    // One comment at a time, and only your own: "all comments" is answered, not half-done.
+    if (/\b(all|every|each)\b.*\bcomments\b|\bcomments\b.*\b(all|every)\b/.test(t)) return { tool: "delete_comment", args: { key: keys[0], all: true } };
+    return { tool: "delete_comment", args: { key: keys[0] } };
+  }
   if (/\b(labels?|tags?)\b/.test(t)) {
     const cleaned = t.replace(KEY, " ").replace(/\b(from|on|off|of|it|this)\b/g, " ").replace(/\s+/g, " ");
     const after = /\b(?:labels?|tags?)\s+["“#]?((?!all\b|the\b|from\b)[\w-]+(?:\s*(?:,|and)\s*[\w-]+)*)/.exec(cleaned)?.[1];
@@ -523,19 +547,34 @@ function followUp(text: string, ctx: EngineContext): { calls: ToolCall[]; correc
   // Corrections: "oops, I meant in progress", "no, HER-6", "actually make it high", "not HER-5, HER-6".
   const correcting = /^(no|nope|oops|whoops|sorry|actually|wait|i meant|i mean|not that|wrong one|my bad)\b[,!.\s]*/i.exec(t);
   if (!correcting) return null;
+  // "Actually, what's blocked?" is a new question, not a correction.
+  if (isQuestion(t)) return null;
   const rest = text.slice(correcting[0].length).replace(/^(i\s+)?(meant|mean)\s+/i, "").replace(/^(it should be|should be|make it|change it to|to)\s+/i, "").trim();
-  if (!rest) return null;
+  if (!rest || isQuestion(rest.toLowerCase())) return null;
   const last = previous[previous.length - 1]!;
   const a = { ...last.args };
   if (keys.length) {
-    // "not HER-5, HER-6": the last key named is the right one.
+    // "not HER-5, HER-6": the last key named is the right one. Only keys and filler, nothing else.
+    const leftover = rest.replace(new RegExp(KEY.source, "gi"), " ").replace(/\b(not|no|and|i|meant|mean|it'?s|it|is|was|the|one|instead|issue|ticket)\b|[,.!]/gi, " ").trim();
+    if (leftover) return null;
     return { calls: withKeys([last], [keys[keys.length - 1]!]), correction: true };
   }
-  const status = statusIn(rest, ctx.statuses);
-  const priority = /\bpriority\b|^(highest|high|medium|low|lowest|urgent|critical)$/i.test(rest) ? priorityIn(rest) : undefined;
-  const who = personIn(`assign to ${rest}`) ?? (/^@\w+$/.test(rest) ? rest.slice(1) : undefined);
-  const due = dateIn(rest);
-  const type = typeIn(rest);
+  // Only a bare value is a correction: "in progress", "high priority", "@sam", "friday", "a bug".
+  // Anything more ("I'm done for today", "show me what's in progress") is a new request.
+  const value = rest.replace(/[.!]+$/, "").replace(/^(it'?s|it is|it was|was|is|be|status|set to|move(d)? to|mark(ed)? as|as|into)\s+/i, "").trim();
+  const lower = value.toLowerCase();
+  const statusWords = /^(to ?do|open|backlog|reopen(ed)?|in progress|doing|started|wip|in review|review|reviewing|qa|testing|done|complete[d]?|finished|closed|resolved|shipped|fixed|blocked)$/;
+  const isStatus = ctx.statuses.some((name) => name.toLowerCase() === lower) || statusWords.test(lower);
+  const isPriority = /^(highest|high|medium|low|lowest|urgent|critical)( priority)?$|^priority (highest|high|medium|low|lowest)$|^p[0-4]$/.test(lower);
+  const isPerson = /^(?:(?:assign(?:ed)?(?: it)? to|for|to)\s+)?(@[a-z0-9_-]{2,32}|me|myself|nobody|no one|[A-Z][a-z]+(?: [A-Z][a-z]+)?)$/.test(value) && !/^(a|an|the|it|this|that|thanks?)$/i.test(value);
+  const isDate = Boolean(dateIn(lower)) && /^(?:(?:due|by|on|for)\s+)?(?:(?:next|this|the|end of|in|of)\s+)*(?:today|tonight|tomorrow|day after tomorrow|eod|end of (the )?(day|week|month)|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2}|[a-z]{3,9}\.? \d{1,2}(st|nd|rd|th)?|\d{1,2}(st|nd|rd|th)? (of )?[a-z]{3,9}|(\d{1,2}|a|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) (days?|weeks?))$/.test(lower);
+  const isType = /^(a |an )?(bug|task|story|epic|sub-?task)$/.test(lower);
+  if (!isStatus && !isPriority && !isPerson && !isDate && !isType) return null;
+  const status = isStatus ? statusIn(value, ctx.statuses) : undefined;
+  const priority = isPriority ? priorityIn(value) : undefined;
+  const who = isPerson ? (personIn(`assign to ${value.replace(/^(?:(?:assign(?:ed)?(?: it)? to|for|to)\s+)/i, "")}`) ?? (/^@[\w-]+$/.test(value) ? value.slice(1).toLowerCase() : undefined)) : undefined;
+  const due = isDate ? dateIn(lower) : undefined;
+  const type = isType ? typeIn(lower) : undefined;
   if (last.tool === "update_issues" || last.tool === "create_issue") {
     if (status && ("status" in a || last.tool === "create_issue")) a.status = status;
     else if (priority) a.priority = priority;
@@ -1016,9 +1055,11 @@ export function interpretParts(text: string, ctx: EngineContext): { calls: ToolC
   const cleaned = fixTypos(text.trim().replace(/^(hey |hi |ok |okay )?(hermione)?[,:]?\s*/i, "").replace(/\s+(please|pls|thanks|thank you|thx)[.!]*$/i, "").replace(/^(please|pls|kindly)\s+/i, ""));
   const follow = followUp(cleaned, ctx);
   if (follow) return { calls: follow.calls, missed: [], correction: follow.correction };
+  // Not a correction after all: "actually, what's blocked?" is just "what's blocked?".
+  const fresh = cleaned.replace(/^(no|nope|oops|whoops|sorry|actually|wait|my bad)\s*[,!.]+\s*/i, "") || cleaned;
   const calls: ToolCall[] = [];
   const missed: string[] = [];
-  for (const part of clauses(cleaned)) {
+  for (const part of clauses(fresh)) {
     const created = calls.some((call) => call.tool === "create_issue");
     const result = one(part.replace(/^(and|also|then|please|can you|could you)\s+/i, ""), ctx, created);
     if (!result) {

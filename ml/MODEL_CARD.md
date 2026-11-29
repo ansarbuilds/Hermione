@@ -121,7 +121,7 @@ The model is trained on exactly that shape; it is not a general chat model.
 {
   "model": "hermione",
   "temperature": 0.1,
-  "tools": ["…the 19 tools from ml/tools.json…"],
+  "tools": ["…the tools from ml/tools.json (the published model knows the first 19)…"],
   "messages": [
     { "role": "system", "content": "You are Hermione's assistant… Project HER. Statuses: To do, In progress, In review, Done. People: @priya, @noah…" },
     { "role": "user", "content": "create a bug: export button does nothing, high priority, for @noah due friday" }

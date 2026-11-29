@@ -37,7 +37,7 @@ turn on web answers, and even then only the search words go.
 | `archive HER-7 and HER-8` · `archive everything that's done` | Archives them, after asking |
 | `delete HER-7` · `delete all done issues` · `delete the page called Old notes` | Moves them to the Trash, after asking |
 | `clear the project` · `delete everything, I want to start fresh` | Empties the project, after asking: every issue and page to the Trash, sprints and releases removed. One Undo brings it all back |
-| `restore HER-7` · `restore everything from the Trash` | Brings deleted issues and pages back |
+| `restore HER-7` · `restore the page called Old notes` · `restore everything from the Trash` | Brings deleted issues and pages back. A page title matches exactly first |
 | `remove the label web from HER-5` · `remove me from HER-5` · `remove the due date from HER-5` | Changes just that part. Removing part of an issue never deletes the issue |
 | `push HER-5's deadline by a week` · `lower the priority of HER-5` · `make HER-7 a subtask of HER-1` · `add HER-5 to release 1.0` | Changes one field |
 | `create 3 tasks: design, build, test` · `add a subtask to HER-3: write tests` · `remind me to send the invoice friday` | Several issues, a subtask, or a task for you with a date |
@@ -56,7 +56,11 @@ The assistant remembers its last answer, with either engine:
 
 - `same for HER-6` or `HER-7 too` repeats it on another issue.
 - `oops, I meant in progress` or `no, HER-6` takes the last answer back and does
-  the corrected one, as long as nothing else changed in between.
+  the corrected one, as long as nothing else changed in between. Only a bare
+  value counts as a correction (a status, priority, person, date, type or key):
+  `actually, what's blocked?` is a new question and changes nothing. If the
+  corrected version needs your OK first, the last answer stays until you give
+  it, and if the fix fails, the last answer is put back.
 - `yes` / `do it` answers a question it's waiting on; `no` / `cancel` drops it.
 - `undo` takes back its last answer; `redo` puts it back.
 - `what did you just do?` lists its last steps.
@@ -167,7 +171,7 @@ model and the training data all use it.
 | `rank_issue` | change | Moves an issue to the top or bottom, or above another |
 | `link_issues` · `unlink_issues` | change | Links two issues (blocks, is blocked by, relates to, duplicates), or removes the link |
 | `comment` | change | Adds a comment to an issue or a page; @names become real mentions |
-| `delete_comment` | change, asks first | Deletes a comment |
+| `delete_comment` | change, asks first | Deletes your latest comment on an issue, or all of yours (`all`); never anyone else's |
 | `log_work` | change | Logs time on an issue |
 | `watch_issue` · `vote_issue` | change | Watches or votes for an issue, or stops |
 | `triage_issues` | change | Accepts, snoozes or declines captured issues |
@@ -189,7 +193,7 @@ model and the training data all use it.
 | `archive_issues` | change, asks first | Archives issues by key or query (they can be restored) |
 | `delete_issues` | change, asks first | Moves issues to the Trash, by key or query |
 | `delete_page` | change, asks first | Moves a page to the Trash |
-| `restore_from_trash` | change | Brings issues or pages back from the Trash |
+| `restore_from_trash` | change | Brings issues or pages back from the Trash, by key, page title, or everything with `all` |
 | `clear_project` | change, asks first | Starts the project fresh: issues and pages to the Trash, sprints and releases removed, as one Undo |
 | `rename_project` | change | Renames the project or changes its description |
 | `create_label` · `delete_label` | change (delete asks first) | Makes or deletes a label |

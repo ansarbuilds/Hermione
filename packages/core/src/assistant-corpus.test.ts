@@ -346,3 +346,55 @@ test("follow-ups use what the last answer did", () => {
   assert.deepEqual(interpretParts("no, AB-6", after).calls, [{ tool: "update_issues", args: { keys: ["AB-6"], status: "In review" } }]);
   assert.deepEqual(interpretParts("actually make it high priority", { ...ctx, previous: [{ tool: "create_issue", args: { summary: "X" } }] }).calls, [{ tool: "create_issue", args: { summary: "X", priority: "high" } }]);
 });
+
+test("a question after an answer is a question, never a correction", () => {
+  const previous: ToolCall[] = [{ tool: "update_issues", args: { keys: ["AB-5"], status: "In review" } }];
+  const after: EngineContext = { currentKey: null, statuses: [...statuses, "Blocked"], previous };
+  for (const said of [
+    "Actually, what's blocked?",
+    "Sorry, what's in review?",
+    "wait, what's done this week?",
+    "No, I'm done for today",
+    "actually never mind, show me what's in progress",
+    "no thanks, that's done",
+    "wait, high priority bugs?",
+    "sorry, who's working on AB-6?",
+    "no, thanks",
+  ]) {
+    const { calls, correction } = interpretParts(said, after);
+    assert.equal(correction, false, said);
+    assert.ok(!calls.some((call) => call.tool === "update_issues" && (call.args.keys as string[] | undefined)?.includes("AB-5")), `${said} → ${JSON.stringify(calls)}`);
+  }
+  // Real corrections still work.
+  assert.deepEqual(interpretParts("oops, I meant in progress", after).calls, [{ tool: "update_issues", args: { keys: ["AB-5"], status: "In progress" } }]);
+  assert.deepEqual(interpretParts("no, blocked", after).calls, [{ tool: "update_issues", args: { keys: ["AB-5"], status: "Blocked" } }]);
+  assert.deepEqual(interpretParts("no, not AB-5, AB-6", after).calls, [{ tool: "update_issues", args: { keys: ["AB-6"], status: "In review" } }]);
+  assert.equal(interpretParts("actually, make it @sam", { ...after, previous: [{ tool: "update_issues", args: { keys: ["AB-5"], assignee: "me" } }] }).calls[0]!.args.assignee, "sam");
+  assert.equal(interpretParts("wait, friday", { ...after, previous: [{ tool: "update_issues", args: { keys: ["AB-5"], due: "2026-01-01" } }] }).correction, true);
+});
+
+test("narrow deletes are never the whole project, and never a delete of everything", () => {
+  const never = (said: string, tools: string[]) => {
+    const calls = interpretParts(said, ctx).calls;
+    assert.ok(!calls.some((call) => tools.includes(call.tool) && (call.tool !== "delete_issues" || call.args.query === "all" || call.args.query === "type:bug" || call.args.query === "assignee:me")), `${said} → ${JSON.stringify(calls)}`);
+    return calls;
+  };
+  never("remove everything from the sprint", ["clear_project", "delete_issues"]);
+  never("delete the whole page called Notes", ["clear_project"]);
+  never("can you clear the due dates on all bugs", ["clear_project", "delete_issues"]);
+  never("remove all bugs from the current sprint", ["clear_project", "delete_issues"]);
+  never("delete all my notes", ["clear_project", "delete_issues"]);
+  assert.deepEqual(interpretParts("delete everything assigned to sam", ctx).calls, [{ tool: "delete_issues", args: { query: "assignee:sam" } }]);
+  assert.deepEqual(interpretParts("remove all bugs from the current sprint", ctx).calls, [{ tool: "update_issues", args: { query: "type:bug sprint:current", sprint: "backlog" } }]);
+  assert.deepEqual(interpretParts("can you clear the due dates on all bugs", ctx).calls, [{ tool: "update_issues", args: { query: "type:bug", due: "" } }]);
+  assert.deepEqual(interpretParts("remove all comments on AB-5", ctx).calls, [{ tool: "delete_comment", args: { key: "AB-5", all: true } }]);
+  // The real thing still works.
+  assert.equal(interpretParts("clear the project and start fresh", ctx).calls[0]!.tool, "clear_project");
+  assert.equal(interpretParts("delete everything in this project", ctx).calls[0]!.tool, "clear_project");
+  assert.deepEqual(interpretParts("delete all done issues", ctx).calls, [{ tool: "delete_issues", args: { query: "is:done" } }]);
+  assert.deepEqual(interpretParts("delete all issues", ctx).calls[0]!.tool, "delete_issues");
+});
+
+test("taking things out of the sprint touches only what's in it", () => {
+  assert.deepEqual(interpretParts("remove everything from the sprint", ctx).calls, [{ tool: "update_issues", args: { query: "sprint:current", sprint: "backlog" } }]);
+});

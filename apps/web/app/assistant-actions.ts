@@ -54,6 +54,8 @@ export type AssistantAnswer = Execution & {
   calls?: ToolCall[];
   /** This answer's single undo step: Undo under it reverts exactly this, and nothing later. */
   undo?: string;
+  /** A correction took back the answer before this one, so the chat can mark it undone. */
+  undidPrevious?: boolean;
 };
 
 /** Where the person is when they ask: the issue or page on screen. */
@@ -97,10 +99,17 @@ async function effectiveConfig(): Promise<AssistantConfig> {
 
 const destructive = new Set(["delete_issues", "clear_project", "delete_page", "archive_issues", "delete_release", "delete_sprint", "delete_label", "delete_comment"]);
 
-/** Requests that need the web go past the built-in engine; anything about this project's own work stays here. */
-const wantsWeb = (text: string) =>
-  (/\b(web|online|internet|google|look (it )?up online|search the web|search online)\b/i.test(text) || /\b(latest version|news about|current price|documentation for|docs for|release notes for)\b/i.test(text)) &&
-  !/\b[A-Za-z][A-Za-z0-9]{1,9}-\d+\b|\b(sprint|backlog|my (issues|work|tasks)|this project|our (docs|pages|handbook))\b/i.test(text);
+/**
+ * Requests that need the web go past the built-in engine; anything about this
+ * project's own work stays here. Only this project's own issue keys count as
+ * "about the project": "gpt-4" or "python-3" in a web search are not keys.
+ */
+const wantsWeb = (text: string, projectKey = "") => {
+  const asksWeb = /\b(web|online|internet|google|look (it )?up online|search the web|search online)\b/i.test(text) || /\b(latest version|news about|current price|documentation for|docs for|release notes for)\b/i.test(text);
+  const ownKey = projectKey ? new RegExp(`\\b${projectKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-\\d+\\b`, "i").test(text) : false;
+  const aboutUs = /\b(my (issues|work|tasks|bugs)|this project|our (docs|pages|handbook|backlog|sprint)|the (current|next|active) sprint|in the backlog)\b/i.test(text);
+  return asksWeb && !ownKey && !aboutUs;
+};
 
 /** Issue keys the conversation was last about, for "it" with nothing on screen. */
 function recentKeys(history: ChatTurn[]): string[] {
@@ -135,7 +144,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], scree
       return { ...none, source: "builtin", reply: last.length ? `Last time I:\n${last.map((call) => `- ${describe(call)}`).join("\n")}` : "I haven't done anything yet in this chat." };
     }
 
-    const parts = config.web && wantsWeb(text) ? null : interpretParts(text, { currentKey, statuses, currentPage, lastKeys: recentKeys(history), previous: previous?.calls });
+    const parts = config.web && wantsWeb(text, workspace.project.key) ? null : interpretParts(text, { currentKey, statuses, currentPage, lastKeys: recentKeys(history), previous: previous?.calls });
     const builtinHasAll = Boolean(parts && parts.calls.length && !parts.missed.length);
     let calls: ToolCall[] | null = builtinHasAll ? parts!.calls : null;
     let missed: string[] = [];
@@ -173,24 +182,40 @@ export async function ask(slug: string, text: string, history: ChatTurn[], scree
       return { ...none, source, sources, searches, reply: modelReply || notUnderstood(text, config.provider === "builtin") };
     }
 
-    // "Oops, I meant in progress": take back the last answer first, if nothing has happened since.
-    let undid = "";
-    if (parts?.correction && source === "builtin" && previous?.undo) {
-      const state = await undoIfNewest(slug, previous.undo);
-      if (state === "undone") undid = "Undid that and did this instead:";
-    }
-
     // "All bugs in review" becomes the keys it matches now, so the plan or the question names exactly what will change.
-    calls = resolveCalls(undid ? ((await readWorkspace(slug)) ?? workspace) : workspace, meId, calls, { page: currentPage });
+    calls = resolveCalls(workspace, meId, calls, { page: currentPage });
     const empty = calls.find((call) => typeof call.args.query === "string" && Array.isArray(call.args.keys) && call.args.keys.length === 0);
     if (empty) return { ...none, source, sources, searches, reply: `No issues match “${String(empty.args.query)}”, so I didn't change anything.` };
     const checked = review(calls, source === "model" ? "model" : "builtin");
     if (checked.refuse) return { ...none, source, sources, searches, reply: checked.refuse };
+    // A correction that still needs a plan or an OK leaves the last answer alone: nothing is taken back until the fix runs.
+    const waits = Boolean(checked.plan) || calls.some((call) => toolByName.get(call.tool)?.confirm);
+    const keepLast = parts?.correction && waits && previous?.undo ? "Your last change is still there; Undo under it takes it back." : "";
     if (checked.plan) {
-      return { ...none, plan: checked.plan, source, sources, searches, reply: reply([undid, modelReply, "Here's the plan. Untick anything you don't want, then Apply.", missed.length > 0 && partlyUnderstood(missed)]) };
+      return { ...none, plan: checked.plan, source, sources, searches, reply: reply([modelReply, "Here's the plan. Untick anything you don't want, then Apply.", keepLast, missed.length > 0 && partlyUnderstood(missed)]) };
+    }
+
+    // "Oops, I meant in progress": take back the last answer, only if nothing has happened since, then do the fix.
+    let undid = "";
+    let undidPrevious = false;
+    if (parts?.correction && source === "builtin" && previous?.undo && !waits) {
+      const state = await undoIfNewest(slug, previous.undo);
+      if (state === "undone") {
+        undidPrevious = true;
+        calls = resolveCalls((await readWorkspace(slug)) ?? workspace, meId, calls, { page: currentPage });
+      }
     }
     const before = await undoMarker(slug);
     const result = await execute(assistantIO, slug, calls, false, text);
+    if (undidPrevious) {
+      if (result.changes) undid = "Undid that and did this instead:";
+      else {
+        // The fix didn't go through: put the last answer back rather than leave nothing.
+        await redoLast(slug);
+        undidPrevious = false;
+        undid = "That didn't work, so I left your last change as it was.";
+      }
+    }
     const undo = result.changes ? ((await foldUndoSince(slug, before, `Assistant: “${text.slice(0, 60)}”`)) ?? undefined) : undefined;
     if (result.changes) revalidatePath(`/w/${slug}`, "layout");
     const logId = await log(slug, text, source === "model" ? "model" : "builtin", calls, result, config.learn ? learning(workspace, history, currentKey, Boolean(config.web)) : undefined);
@@ -204,7 +229,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], scree
     const lost = result.ui.find((call) => call.tool === "navigate" && typeof call.args.page === "string" && !call.args.pageSlug);
     const lines = [...stepLines(result), ...(lost ? [`I couldn't find a page called “${String(lost.args.page)}”.`] : [])];
     const asking = result.needsConfirm.length && !lines.length ? [result.needsConfirm.some((call) => destructive.has(call.tool)) ? "This deletes or hides things, so I'll wait for your OK. Deleted things go to the Trash for 30 days, and Undo brings them back." : "This needs your OK first."] : [];
-    return { ...result, source, sources, searches, logId, undo, calls, reply: reply([undid, modelReply, ...lines, ...asking, missed.length > 0 && partlyUnderstood(missed)]) };
+    return { ...result, source, sources, searches, logId, undo, calls, undidPrevious, reply: reply([undid, modelReply, ...lines, ...asking, keepLast, missed.length > 0 && partlyUnderstood(missed)]) };
   });
 }
 

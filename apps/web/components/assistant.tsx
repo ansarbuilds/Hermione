@@ -223,6 +223,11 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
       setMessages((current) => [...current, { role: "assistant", text: `⚠️ ${result.error}`, changes: 0 }]);
       return;
     }
+    // A correction took back the answer it fixes: show that one as undone, so its Undo isn't offered twice.
+    if (result.value.undidPrevious && before) {
+      if (before.role === "assistant" && before.logId) void markUndone(before.logId);
+      setMessages((current) => current.map((m) => (m === before && m.role === "assistant" ? { ...m, undone: true } : m)));
+    }
     absorb(result.value, request);
   }
 
