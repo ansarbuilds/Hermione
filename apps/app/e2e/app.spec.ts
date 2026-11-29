@@ -683,19 +683,18 @@ test("G then T opens Reports, and a shortcut can be changed and put back", async
 });
 
 test("high contrast turns on from Appearance or from macOS, and passes the stricter contrast check", async ({ page }) => {
-  await page.goto(`${W}/board`);
+  await page.goto(`${W}/settings?section=appearance`);
   await settle(page);
-  await page.locator(".appearance summary").click();
-  await page.getByRole("group", { name: "Contrast" }).getByRole("button", { name: "High" }).click();
+  await page.getByRole("radiogroup", { name: "Contrast" }).getByRole("radio", { name: "High", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
   for (const theme of ["Light", "Dark"]) {
-    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
+    await page.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: theme, exact: true }).click();
     await page.waitForTimeout(400);
     const results = await new AxeBuilder({ page }).withRules(["color-contrast", "color-contrast-enhanced"]).analyze();
     expect(results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical").map((violation) => `${theme} ${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).slice(0, 4).join(" | ")}`)).toEqual([]);
   }
-  await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Auto" }).click();
-  await page.getByRole("group", { name: "Contrast" }).getByRole("button", { name: "Auto" }).click();
+  await page.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Auto", exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Contrast" }).getByRole("radio", { name: "Auto", exact: true }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-contrast", "high");
   // macOS "Increase contrast" turns it on by itself.
   await page.emulateMedia({ contrast: "more" });
@@ -719,10 +718,11 @@ test("the daily digest is off until turned on, then shows once a day", async ({ 
   });
   await page.goto(`${W}/settings?section=you`);
   await settle(page);
-  const toggle = page.getByRole("checkbox", { name: "Send me a daily digest" });
-  await expect(toggle).not.toBeChecked();
+  const toggle = page.getByRole("switch", { name: "Send me a daily digest" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText(/Today it would say|Nothing to report today/)).toBeVisible();
-  await toggle.check();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
   await page.getByRole("combobox", { name: "Digest time" }).selectOption("0");
   // Pretend yesterday's went out, so today's is due now.
   await page.evaluate(() => {
@@ -739,14 +739,14 @@ test("the daily digest is off until turned on, then shows once a day", async ({ 
   expect(await page.evaluate(() => (window as unknown as { shown: unknown[] }).shown.length)).toBe(0);
   await page.goto(`${W}/settings?section=you`);
   await settle(page);
-  await page.getByRole("checkbox", { name: "Send me a daily digest" }).uncheck();
+  await page.getByRole("switch", { name: "Send me a daily digest" }).click();
+  await expect(page.getByRole("switch", { name: "Send me a daily digest" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("French (Canada) translates the frame, survives a reload, and switches back", async ({ page }) => {
-  await page.goto(`${W}/board`);
+  await page.goto(`${W}/settings?section=appearance`);
   await settle(page);
-  await page.locator(".appearance summary").click();
-  await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "Français" }).click();
+  await page.getByRole("radiogroup", { name: "Language" }).getByRole("radio", { name: "Français", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr-CA");
   const nav = page.getByRole("navigation", { name: "Espace de travail" });
   await expect(nav.getByRole("link", { name: "Tableau" })).toBeVisible();
@@ -754,11 +754,10 @@ test("French (Canada) translates the frame, survives a reload, and switches back
   await settle(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "fr-CA");
   await expect(page.getByRole("navigation", { name: "Espace de travail" }).getByRole("link", { name: "Paramètres" })).toBeVisible();
-  await page.locator(".appearance summary").click();
-  await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();
+  await page.getByRole("radiogroup", { name: "Langue" }).getByRole("radio", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Board" })).toBeVisible();
-  await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "Auto" }).click();
+  await page.getByRole("radiogroup", { name: "Language" }).getByRole("radio", { name: "Auto", exact: true }).click();
 });
 
 test("reduced motion stops movement, and the largest text still fits a narrow window", async ({ page }) => {
@@ -772,10 +771,10 @@ test("reduced motion stops movement, and the largest text still fits a narrow wi
   );
   expect(moving).toBe(0);
   await page.emulateMedia({ reducedMotion: null });
-  await page.locator(".appearance summary").click();
-  await page.getByRole("group", { name: "Text size" }).getByRole("button", { name: "Larger" }).click();
+  await page.goto(`${W}/settings?section=appearance`);
+  await settle(page);
+  await page.getByRole("radiogroup", { name: "Text size" }).getByRole("radio", { name: "Larger", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-text", "larger");
-  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 820, height: 900 });
   for (const path of ["", "/issues", "/pages/getting-started", "/settings"]) {
     await page.goto(`${W}${path}`);
@@ -790,8 +789,9 @@ test("reduced motion stops movement, and the largest text still fits a narrow wi
     });
     expect(overflow, `${path || "home"} scrolls sideways at the largest text: ${wide.join(", ")}`).toBeLessThanOrEqual(1);
   }
-  await page.locator(".appearance summary").click();
-  await page.getByRole("group", { name: "Text size" }).getByRole("button", { name: "Normal" }).click();
+  await page.goto(`${W}/settings?section=appearance`);
+  await settle(page);
+  await page.getByRole("radiogroup", { name: "Text size" }).getByRole("radio", { name: "Normal", exact: true }).click();
 });
 
 test("speed budgets: the app opens, and a status change answers, quickly", async ({ page }) => {

@@ -118,7 +118,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
               <span>
                 <strong>{nameOf(page.authorId)}</strong>
                 <span>
-                  Updated {formatTimestamp(page.updatedAt)} · {words} words · {Math.max(1, Math.round(words / 220))} min read
+                  Updated {formatTimestamp(page.updatedAt)}. {words} words, {Math.max(1, Math.round(words / 220))} min read
                 </span>
               </span>
             </p>
@@ -148,7 +148,7 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
               </summary>
               <ol reversed className="history-list">
                 <li>
-                  {shown ? <Link href={pageHref}>Current</Link> : <strong>Current</strong>} · {nameOf(page.authorId)}, {formatTimestamp(page.updatedAt)}
+                  {shown ? <Link href={pageHref}>Current</Link> : <strong>Current</strong>}, by {nameOf(page.authorId)}, {formatTimestamp(page.updatedAt)}
                 </li>
                 {versions
                   .map((item, index) => ({ item, number: index + 1 }))
@@ -156,8 +156,8 @@ export function WikiPageView({ workspace, pageSlug, version, versions }: { works
                   .map(({ item, number }) => (
                     <li key={number}>
                       {number === versionNumber ? <strong>Version {number}</strong> : <Link href={`${pageHref}?version=${number}`}>Version {number}</Link>}
-                      {item.conflict ? <span className="muted"> ({item.conflict === "mine" ? "this device's side" : "the other device's side"})</span> : null} ·{" "}
-                      {nameOf(item.authorId)}, {formatTimestamp(item.savedAt)} ·{" "}
+                      {item.conflict ? <span className="muted"> ({item.conflict === "mine" ? "this device's side" : "the other device's side"})</span> : null}, by{" "}
+                      {nameOf(item.authorId)}, {formatTimestamp(item.savedAt)}{" "}
                       <Link href={`${pageHref}/compare?from=${number}`}>compare</Link>
                     </li>
                   ))}

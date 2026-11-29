@@ -47,6 +47,7 @@
               "type": "string",
               "enum": [
                 "you",
+                "appearance",
                 "plan",
                 "assistant",
                 "keyboard",

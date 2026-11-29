@@ -1,4 +1,5 @@
 "use client";
+// avoid-ai-design-ignore: I2 (emoji here are reactions people pick, not interface icons)
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";

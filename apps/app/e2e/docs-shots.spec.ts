@@ -43,6 +43,7 @@ const views: [string, string][] = [
   ["page", `${W}/pages/getting-started`],
   ["page-new", `${W}/pages/new`],
   ["settings", `${W}/settings`],
+  ["settings-appearance", `${W}/settings?section=appearance`],
   ["settings-assistant", `${W}/settings?section=assistant`],
   ["settings-plan", `${W}/settings?section=plan`],
   ["settings-privacy", `${W}/settings?section=privacy`],
@@ -60,7 +61,8 @@ for (const theme of ["light", "dark"] as const) {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.addInitScript((value) => {
-        localStorage.setItem("hermione-appearance-v2", JSON.stringify({ theme: value, accent: "blue", font: "inter", density: "comfortable" }));
+        // Only on the first load, so a test can change the look and keep it.
+        if (!localStorage.getItem("hermione-appearance-v3")) localStorage.setItem("hermione-appearance-v3", JSON.stringify({ theme: value, preset: "stone", accent: "theme", font: "theme", density: "comfortable" }));
       }, theme);
     });
 
@@ -151,6 +153,17 @@ for (const theme of ["light", "dark"] as const) {
       if (await visual.count()) await visual.click();
       await settle(page, 600);
       await shoot(page, "visual-editor", theme);
+    });
+
+    test("picture", async ({ page }) => {
+      // A theme over the person's own picture: the frame and menus turn to glass.
+      await page.goto(`${W}/settings?section=appearance`);
+      await settle(page);
+      await page.locator('input[type=file][accept="image/*"]').setInputFiles("e2e/fixtures/wallpaper.jpg");
+      await settle(page, 800);
+      await page.goto(`${W}/board`);
+      await settle(page);
+      await shoot(page, "picture", theme);
     });
 
     test("context-menu", async ({ page }) => {

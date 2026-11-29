@@ -40,7 +40,7 @@ export function SprintsView({ workspace }: { workspace: Workspace }) {
             <div>
               <h2>{active.name} burndown</h2>
               <p className="muted">
-                {formatDay(active.startsOn)} – {formatDay(active.endsOn)} · {stats.donePoints} of {stats.points} points done ·{" "}
+                {formatDay(active.startsOn)} – {formatDay(active.endsOn)}. {stats.donePoints} of {stats.points} points done,{" "}
                 {stats.daysLeft === 0 ? "ends today" : `${stats.daysLeft} days left`}
               </p>
             </div>
@@ -95,7 +95,7 @@ export function SprintsView({ workspace }: { workspace: Workspace }) {
                   <Link href={`/w/${workspace.slug}/sprints/${sprint.id}`}>
                     <strong>{sprint.name}</strong>
                     <span className="muted">
-                      {formatDay(sprint.startsOn)} – {formatDay(sprint.endsOn)} · {sprint.report?.completedPoints ?? 0}/{sprint.report?.committedPoints ?? 0} pts
+                      {formatDay(sprint.startsOn)} – {formatDay(sprint.endsOn)}, {sprint.report?.completedPoints ?? 0} of {sprint.report?.committedPoints ?? 0} points
                     </span>
                     <Icon name="chevron-right" size={14} />
                   </Link>

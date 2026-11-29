@@ -13,12 +13,13 @@ import { AutomationSettings } from "@/components/automation-settings";
 import { AboutSettings, PrivacySettings } from "@/components/about-settings";
 import { SyncSettings } from "@/components/sync";
 import { KeyboardSettings } from "@/components/keyboard-settings";
+import { AppearanceSettings } from "@/components/appearance";
 import { DigestSettings } from "@/components/digest";
 import { digestText } from "@/lib/digest";
 import type { IconName } from "@/components/icons";
 
 const groups: { title: string; items: { id: string; label: string; icon: IconName }[] }[] = [
-  { title: "Account", items: [{ id: "you", label: "You", icon: "user" }, { id: "plan", label: "Plan", icon: "sparkles" }, { id: "assistant", label: "Assistant", icon: "zap" }, { id: "keyboard", label: "Keyboard", icon: "command" }] },
+  { title: "Account", items: [{ id: "you", label: "You", icon: "user" }, { id: "appearance", label: "Appearance", icon: "palette" }, { id: "plan", label: "Plan", icon: "sparkles" }, { id: "assistant", label: "Assistant", icon: "zap" }, { id: "keyboard", label: "Keyboard", icon: "command" }] },
   {
     title: "Project",
     items: [
@@ -101,6 +102,17 @@ export function SettingsView({ workspace, section, data }: { workspace: Workspac
               </div>
               <div className="settings-body">
                 <DigestSettings preview={digestText(workspace)} />
+              </div>
+            </section>
+          ) : null}
+          {section === "appearance" ? (
+            <section className="settings-section" id="appearance" aria-labelledby="appearance-title">
+              <div className="settings-intro">
+                <h2 id="appearance-title">Appearance</h2>
+                <p className="muted">How Hermione looks on this Mac: a theme, your own colour and type, and a picture behind it all. Make one and share it as a file.</p>
+              </div>
+              <div className="settings-body">
+                <AppearanceSettings />
               </div>
             </section>
           ) : null}

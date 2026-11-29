@@ -27,8 +27,8 @@ export function SprintReportView({ workspace, sprintId: id }: { workspace: Works
           <h1>{sprint.name}</h1>
           <p className="lede">
             {formatDay(sprint.startsOn)} – {formatDay(sprint.endsOn)}
-            {sprint.completedAt ? ` · completed ${formatTimestamp(sprint.completedAt)}` : ""}
-            {sprint.goal ? ` · ${sprint.goal}` : ""}
+            {sprint.completedAt ? `, completed ${formatTimestamp(sprint.completedAt)}` : ""}
+            {sprint.goal ? `. ${sprint.goal}` : ""}
           </p>
         </div>
       </header>

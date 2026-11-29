@@ -70,6 +70,23 @@ Needs macOS 11 or later on Apple silicon. Full steps and fixes:
   </tr>
 </table>
 
+## Make it yours
+
+Six themes (Stone, Paper, Graphite, Harbour, Clay and Terminal), each with a
+light and a dark side. Pick any accent colour, the type, and how round the
+corners are, or put your own picture behind it all: the sidebar, menus and
+board turn to frosted glass over it. Save the result as your own theme and
+share it as a file. Every combination is checked to keep text readable, and
+High contrast takes it to 7:1. Motion follows macOS Reduce motion, or you can
+turn it fully on or off. [Appearance](docs/guide/settings.md#appearance)
+
+<table>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/picture-dark.webp"><img src="docs/screenshots/full/picture-light.webp" alt="The board over the person's own picture, with glass columns"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/settings-appearance-dark.webp"><img src="docs/screenshots/full/settings-appearance-light.webp" alt="Appearance settings with the theme gallery"></picture></td>
+  </tr>
+</table>
+
 ## The assistant
 
 Press **⌘J**. A built-in engine answers common requests offline in
@@ -172,7 +189,7 @@ version (`apps/web`) still runs with `pnpm dev:web` on http://localhost:3000.
 | `ml/` | Dataset generator, QLoRA training, evaluation, GGUF export |
 | `film/` | The launch film, made with Remotion from real screen recordings |
 | `docs/guide/` | The user guide; `docs/site/` builds it into the docs website |
-| `DESIGN.md` | Tokens, type, motion and components |
+| `DESIGN.md` | The theme engine, tokens, type, motion and the anti-slop rules |
 
 ## Checks
 
