@@ -2,14 +2,14 @@
   "system": {
     "offline": "You are Hermione's assistant. You work only inside this app: you change issues, sprints, pages and settings by calling tools. You never browse the web.",
     "web": "You are Hermione's assistant. You change issues, sprints, pages and settings by calling tools. For facts from outside this project you may call web_search and read_web_page; never put private project details in a search, and name your sources.",
-    "rules": "Rules:\n- Call tools to do what is asked; use issue keys exactly as listed. Ask a short question only when a request is truly ambiguous.\n- For questions about the work, call search_issues or summarize instead of guessing.\n- Several changes can be several tool calls.\n- Reply in one or two plain sentences."
+    "rules": "Rules:\n- Call tools to do what is asked; use issue keys and page titles exactly as listed. Ask a short question only when a request is truly ambiguous.\n- To answer a question about the work, look first: search_issues, issue_details, summarize, catch_up, similar_issues, search_pages or read_page. You will see what they return; then answer from it in your own words.\n- To change, archive or delete many issues, pass a query in filter words instead of listing keys: type:bug, status:\"in review\", assignee:me, is:unassigned, is:open, is:done, is:late, label:web, priority:high, sprint:current, sprint:none, due<7d, updated<7d, or all.\n- Taking something off an issue (a label, a person, a date, the description, a comment) is update_issues or delete_comment, never delete_issues.\n- \"Delete everything\", \"clear the project\" or \"start fresh\" is clear_project. Deleting moves things to the Trash; restore_from_trash brings them back. The person confirms before anything is deleted.\n- Several changes can be several tool calls. For several new issues, call create_issue once for each.\n- People, statuses, automations and custom fields are set up in Settings; say so instead of making an issue about it.\n- If you can't do something with these tools, say so plainly in one sentence and suggest the closest thing you can do. Never answer with nothing.\n- Reply in one to three plain sentences."
   },
   "tools": [
     {
       "type": "function",
       "function": {
         "name": "navigate",
-        "description": "Open a view of the current project.",
+        "description": "Open a view, an issue, a page, or a section of Settings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -17,20 +17,53 @@
               "type": "string",
               "enum": [
                 "home",
+                "my-day",
                 "board",
                 "backlog",
                 "issues",
                 "sprints",
                 "roadmap",
+                "calendar",
+                "workload",
+                "goals",
+                "reports",
                 "releases",
+                "triage",
                 "pages",
                 "inbox",
-                "settings"
+                "settings",
+                "trash"
               ]
             },
             "issue": {
               "type": "string",
-              "description": "Open this issue key instead"
+              "description": "Open this issue key"
+            },
+            "page": {
+              "type": "string",
+              "description": "Open the page with this title"
+            },
+            "section": {
+              "type": "string",
+              "enum": [
+                "you",
+                "plan",
+                "assistant",
+                "keyboard",
+                "project",
+                "workflow",
+                "people",
+                "labels",
+                "fields",
+                "recurring",
+                "automations",
+                "trash",
+                "data",
+                "sync",
+                "privacy",
+                "about"
+              ],
+              "description": "With view settings: the section"
             }
           }
         }
@@ -147,10 +180,14 @@
       "type": "function",
       "function": {
         "name": "search_issues",
-        "description": "Find issues by text and filters, and list them.",
+        "description": "Find issues and list them: by a filter query, or by text and simple fields. 'blocked' finds issues waiting on others.",
         "parameters": {
           "type": "object",
           "properties": {
+            "query": {
+              "type": "string",
+              "description": "Instead of keys: every issue matching this filter, e.g. 'type:bug status:\"in review\"', 'assignee:me is:open', 'label:web', 'sprint:current', 'is:late', 'priority:high', 'is:unassigned', 'due<7d', 'updated<7d', or 'all' for every issue"
+            },
             "text": {
               "type": "string"
             },
@@ -169,8 +206,11 @@
                 "high",
                 "medium",
                 "low",
-                "lowest"
-              ]
+                "lowest",
+                "higher",
+                "lower"
+              ],
+              "description": "higher/lower move it one step from where it is"
             },
             "type": {
               "type": "string",
@@ -184,6 +224,17 @@
             },
             "overdue": {
               "type": "boolean"
+            },
+            "blocked": {
+              "type": "boolean"
+            },
+            "release": {
+              "type": "string",
+              "description": "A release name, 'next', or 'none'"
+            },
+            "include_pages": {
+              "type": "boolean",
+              "description": "Also list pages that mention the text"
             }
           }
         }
@@ -193,7 +244,7 @@
       "type": "function",
       "function": {
         "name": "summarize",
-        "description": "Describe the state of the sprint, my work, or the whole project.",
+        "description": "Describe the state of things: the sprint (with its goal and points left), my work, what I should do today or next, who is working on what, velocity, a release, or the whole project.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -202,8 +253,16 @@
               "enum": [
                 "sprint",
                 "mine",
+                "today",
+                "next",
+                "people",
+                "velocity",
+                "release",
                 "project"
               ]
+            },
+            "release": {
+              "type": "string"
             }
           },
           "required": [
@@ -215,8 +274,66 @@
     {
       "type": "function",
       "function": {
+        "name": "issue_details",
+        "description": "Everything about one issue: description, status, people, dates, subtasks, links and the latest comments. Use for 'tell me about HER-5', 'who has HER-5', 'when is HER-5 due'.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "similar_issues",
+        "description": "Issues that look like this one: possible duplicates.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "description": "Or describe it"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "catch_up",
+        "description": "Summarise what happened lately: on one issue (its changes and comments), or in the whole project.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "An issue key, or leave out for the project"
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "create_issue",
-        "description": "Create one issue.",
+        "description": "Create one issue. For several, call it once per issue. For a subtask, set type subtask and parent.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -240,8 +357,11 @@
                 "high",
                 "medium",
                 "low",
-                "lowest"
-              ]
+                "lowest",
+                "higher",
+                "lower"
+              ],
+              "description": "higher/lower move it one step from where it is"
             },
             "assignee": {
               "type": "string",
@@ -255,6 +375,10 @@
             "due": {
               "type": "string",
               "description": "YYYY-MM-DD, or empty to clear"
+            },
+            "start": {
+              "type": "string",
+              "description": "Start date, YYYY-MM-DD, or empty to clear"
             },
             "labels": {
               "type": "array",
@@ -276,6 +400,10 @@
             },
             "description": {
               "type": "string"
+            },
+            "release": {
+              "type": "string",
+              "description": "A release name, 'next', or 'none'"
             }
           },
           "required": [
@@ -287,8 +415,30 @@
     {
       "type": "function",
       "function": {
+        "name": "clone_issue",
+        "description": "Copy an issue, with its fields, as a new one.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string",
+              "description": "A new title; leave out for the same one"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "update_issues",
-        "description": "Change fields on one or more issues by key.",
+        "description": "Change fields on issues: by key, or on every issue a query matches. Status, assignee, priority (or one step higher/lower), points, due date (or shift it), start date, type, sprint, labels, title, description, parent, release, goal.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -298,6 +448,10 @@
                 "type": "string"
               },
               "description": "Issue keys like HER-5"
+            },
+            "query": {
+              "type": "string",
+              "description": "Instead of keys: every issue matching this filter, e.g. 'type:bug status:\"in review\"', 'assignee:me is:open', 'label:web', 'sprint:current', 'is:late', 'priority:high', 'is:unassigned', 'due<7d', 'updated<7d', or 'all' for every issue"
             },
             "status": {
               "type": "string",
@@ -310,8 +464,11 @@
                 "high",
                 "medium",
                 "low",
-                "lowest"
-              ]
+                "lowest",
+                "higher",
+                "lower"
+              ],
+              "description": "higher/lower move it one step from where it is"
             },
             "assignee": {
               "type": "string",
@@ -325,6 +482,14 @@
             "due": {
               "type": "string",
               "description": "YYYY-MM-DD, or empty to clear"
+            },
+            "due_shift_days": {
+              "type": "integer",
+              "description": "Move the due date by this many days (negative is earlier)"
+            },
+            "start": {
+              "type": "string",
+              "description": "Start date, YYYY-MM-DD, or empty to clear"
             },
             "type": {
               "type": "string",
@@ -350,14 +515,61 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "Labels to take off; ['*'] removes them all"
             },
             "summary": {
               "type": "string"
+            },
+            "description": {
+              "type": "string",
+              "description": "Replaces the description; empty clears it"
+            },
+            "append_description": {
+              "type": "string",
+              "description": "Added to the end of the description"
+            },
+            "parent": {
+              "type": "string",
+              "description": "Parent issue key, or 'none'"
+            },
+            "release": {
+              "type": "string",
+              "description": "A release name, 'next', or 'none'"
+            },
+            "goal": {
+              "type": "string",
+              "description": "A goal title, or 'none'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rank_issue",
+        "description": "Move an issue to the top or bottom of its list (backlog or sprint), or just above another issue.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom"
+              ]
+            },
+            "before": {
+              "type": "string",
+              "description": "Put it just above this issue key"
             }
           },
           "required": [
-            "keys"
+            "key"
           ]
         }
       }
@@ -366,21 +578,326 @@
       "type": "function",
       "function": {
         "name": "comment",
-        "description": "Add a comment to an issue.",
+        "description": "Add a comment to an issue or a page. @handle mentions people.",
         "parameters": {
           "type": "object",
           "properties": {
             "key": {
-              "type": "string"
+              "type": "string",
+              "description": "An issue key"
+            },
+            "page": {
+              "type": "string",
+              "description": "Or a page title"
             },
             "text": {
               "type": "string"
             }
           },
           "required": [
-            "key",
             "text"
           ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_comment",
+        "description": "Delete my latest comment on an issue.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "log_work",
+        "description": "Log time spent on an issue, like '2h' or '1h 30m'.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "time": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "time"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "watch_issue",
+        "description": "Start or stop watching an issue.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean",
+              "description": "false to stop watching"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "vote_issue",
+        "description": "Vote for an issue, or take the vote back.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean",
+              "description": "false to take the vote back"
+            }
+          },
+          "required": [
+            "key"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "link_issues",
+        "description": "Link two issues: one blocks, relates to, or duplicates the other.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string",
+              "enum": [
+                "blocks",
+                "is_blocked_by",
+                "relates",
+                "duplicates",
+                "is_duplicated_by"
+              ]
+            },
+            "other": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "link",
+            "other"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "unlink_issues",
+        "description": "Remove every link between two issues.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "other": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "other"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "triage_issues",
+        "description": "Decide on issues waiting in Triage: accept into the backlog, snooze, or decline.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Issue keys like HER-5"
+            },
+            "all": {
+              "type": "boolean"
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "accept",
+                "snooze",
+                "decline"
+              ]
+            },
+            "until": {
+              "type": "string",
+              "description": "For snooze: YYYY-MM-DD"
+            }
+          },
+          "required": [
+            "decision"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "archive_issues",
+        "description": "Archive issues (hidden, can be restored): by key or by query.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Issue keys like HER-5"
+            },
+            "query": {
+              "type": "string",
+              "description": "Instead of keys: every issue matching this filter, e.g. 'type:bug status:\"in review\"', 'assignee:me is:open', 'label:web', 'sprint:current', 'is:late', 'priority:high', 'is:unassigned', 'due<7d', 'updated<7d', or 'all' for every issue"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "unarchive_issues",
+        "description": "Bring archived issues back.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Issue keys like HER-5"
+            },
+            "all": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_issues",
+        "description": "Delete issues, by key or by query. They go to the Trash for 30 days and can be restored.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Issue keys like HER-5"
+            },
+            "query": {
+              "type": "string",
+              "description": "Instead of keys: every issue matching this filter, e.g. 'type:bug status:\"in review\"', 'assignee:me is:open', 'label:web', 'sprint:current', 'is:late', 'priority:high', 'is:unassigned', 'due<7d', 'updated<7d', or 'all' for every issue"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "restore_from_trash",
+        "description": "Bring deleted issues or pages back from the Trash: by key or page title, or everything.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Issue keys like HER-5"
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Page titles"
+            },
+            "all": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "clear_project",
+        "description": "Start the project fresh: move every issue and page to the Trash and remove all sprints and releases. Use for 'delete everything', 'clear the project', 'start over'.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "issues",
+                  "pages",
+                  "sprints",
+                  "releases"
+                ]
+              },
+              "description": "Leave out to clear all four"
+            }
+          }
         }
       }
     },
@@ -410,6 +927,52 @@
     {
       "type": "function",
       "function": {
+        "name": "update_sprint",
+        "description": "Rename a sprint, set its goal, or move its end date (or extend it by some days).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sprint": {
+              "type": "string",
+              "description": "'current', 'next', 'backlog', or a sprint name"
+            },
+            "name": {
+              "type": "string"
+            },
+            "goal": {
+              "type": "string"
+            },
+            "ends": {
+              "type": "string",
+              "description": "YYYY-MM-DD"
+            },
+            "extend_days": {
+              "type": "integer",
+              "description": "Negative to shorten"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_sprint",
+        "description": "Delete a planned sprint that hasn't started; its issues go back to the backlog.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sprint": {
+              "type": "string",
+              "description": "'current', 'next', 'backlog', or a sprint name"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "plan_sprint",
         "description": "Fill a sprint from the backlog: by keys, or automatically by priority up to a points budget.",
         "parameters": {
@@ -423,7 +986,8 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "Issue keys like HER-5"
             },
             "points": {
               "type": "integer",
@@ -437,7 +1001,7 @@
       "type": "function",
       "function": {
         "name": "start_sprint",
-        "description": "Start the next planned sprint.",
+        "description": "Start a planned sprint: the next one, or one by name.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -471,6 +1035,101 @@
     {
       "type": "function",
       "function": {
+        "name": "create_release",
+        "description": "Add a release (a version), with a date if known.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "description": "YYYY-MM-DD"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "update_release",
+        "description": "Mark a release released (or not), rename it, or change its date.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "release": {
+              "type": "string"
+            },
+            "released": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "release"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_release",
+        "description": "Delete a release; its issues stay.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "release": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "release"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_goal",
+        "description": "Add a goal for a quarter. Epics can then count towards it.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "quarter": {
+              "type": "string",
+              "description": "Like 2026-Q4; leave out for this quarter"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "create_page",
         "description": "Write a new handbook page.",
         "parameters": {
@@ -497,8 +1156,179 @@
     {
       "type": "function",
       "function": {
+        "name": "update_page",
+        "description": "Change a page: add text at the end (optionally under a new heading), replace its text, or rename it.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            },
+            "append": {
+              "type": "string",
+              "description": "Markdown to add at the end"
+            },
+            "heading": {
+              "type": "string",
+              "description": "A heading for the added text"
+            },
+            "body": {
+              "type": "string",
+              "description": "Replaces all the text"
+            },
+            "rename": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "read_page",
+        "description": "Read a page: its outline and text, to answer questions about it or summarise it.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_pages",
+        "description": "Find handbook pages by words in their title or text, with the matching lines. Use for questions the team's pages may answer.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "move_page",
+        "description": "Put a page under another page, or at the top level.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            },
+            "under": {
+              "type": "string",
+              "description": "Parent page title, or 'top'"
+            }
+          },
+          "required": [
+            "under"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "archive_page",
+        "description": "Archive a page (kept, out of the way), or bring it back.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            },
+            "archived": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "page_privacy",
+        "description": "Make a page private (only its author sees it) or shared with the project.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            },
+            "private": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "private"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_page",
+        "description": "Delete a page by title. It goes to the Trash and can be restored.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "issues_from_page",
+        "description": "Make a task from each open checklist item (or bullet) on a page.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "A page title; leave out for the page that is open"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "epic",
+                "story",
+                "task",
+                "bug",
+                "subtask"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "draft",
-        "description": "Write a page from the project's real data: a sprint retro, release notes, or a status update.",
+        "description": "Write a page from the project's real data: a sprint retro, release notes, a status update, or a spec for an issue.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -507,7 +1337,8 @@
               "enum": [
                 "retro",
                 "release_notes",
-                "status_update"
+                "status_update",
+                "spec"
               ]
             },
             "sprint": {
@@ -517,6 +1348,10 @@
             "release": {
               "type": "string",
               "description": "For release notes: a release name, or leave out for the next one"
+            },
+            "key": {
+              "type": "string",
+              "description": "For a spec: the issue"
             }
           },
           "required": [
@@ -528,19 +1363,16 @@
     {
       "type": "function",
       "function": {
-        "name": "catch_up",
-        "description": "Summarise what happened lately: on one issue (its changes and comments), or in the whole project.",
+        "name": "rename_project",
+        "description": "Rename the project, or change its description.",
         "parameters": {
           "type": "object",
           "properties": {
-            "key": {
-              "type": "string",
-              "description": "An issue key, or leave out for the project"
+            "name": {
+              "type": "string"
             },
-            "days": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 60
+            "description": {
+              "type": "string"
             }
           }
         }
@@ -549,12 +1381,142 @@
     {
       "type": "function",
       "function": {
-        "name": "archive_issues",
-        "description": "Archive issues (hidden, can be restored).",
+        "name": "create_label",
+        "description": "Add a label to the project's list, with a colour.",
         "parameters": {
           "type": "object",
           "properties": {
-            "keys": {
+            "name": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "delete_label",
+        "description": "Delete a label from the project and every issue.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_wip_limit",
+        "description": "Limit how many issues a board column should hold, or remove the limit.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "description": "A status name from the workflow, e.g. To do, In progress, In review, Done"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "0 removes the limit"
+            }
+          },
+          "required": [
+            "status",
+            "limit"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "save_view",
+        "description": "Save a filter as a named view in the issue list.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_recurring",
+        "description": "An issue that is made again on a schedule.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string"
+            },
+            "every": {
+              "type": "string",
+              "enum": [
+                "day",
+                "weekday",
+                "week",
+                "2weeks",
+                "month"
+              ]
+            },
+            "first": {
+              "type": "string",
+              "description": "First due day, YYYY-MM-DD"
+            },
+            "assignee": {
+              "type": "string",
+              "description": "A person's @handle or name, 'me', or 'nobody'"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "epic",
+                "story",
+                "task",
+                "bug",
+                "subtask"
+              ]
+            },
+            "priority": {
+              "type": "string",
+              "enum": [
+                "highest",
+                "high",
+                "medium",
+                "low",
+                "lowest",
+                "higher",
+                "lower"
+              ],
+              "description": "higher/lower move it one step from where it is"
+            },
+            "labels": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -562,7 +1524,8 @@
             }
           },
           "required": [
-            "keys"
+            "summary",
+            "every"
           ]
         }
       }
@@ -617,16 +1580,51 @@
     "toggle_sidebar": "ui",
     "search_issues": "read",
     "summarize": "read",
+    "issue_details": "read",
+    "similar_issues": "read",
+    "catch_up": "read",
     "create_issue": "write",
+    "clone_issue": "write",
     "update_issues": "write",
+    "rank_issue": "write",
     "comment": "write",
+    "delete_comment": "write",
+    "log_work": "write",
+    "watch_issue": "write",
+    "vote_issue": "write",
+    "link_issues": "write",
+    "unlink_issues": "write",
+    "triage_issues": "write",
+    "archive_issues": "write",
+    "unarchive_issues": "write",
+    "delete_issues": "write",
+    "restore_from_trash": "write",
+    "clear_project": "write",
     "create_sprint": "write",
+    "update_sprint": "write",
+    "delete_sprint": "write",
     "plan_sprint": "write",
     "start_sprint": "write",
     "complete_sprint": "write",
+    "create_release": "write",
+    "update_release": "write",
+    "delete_release": "write",
+    "create_goal": "write",
     "create_page": "write",
+    "update_page": "write",
+    "read_page": "read",
+    "search_pages": "read",
+    "move_page": "write",
+    "archive_page": "write",
+    "page_privacy": "write",
+    "delete_page": "write",
+    "issues_from_page": "write",
     "draft": "write",
-    "catch_up": "read",
-    "archive_issues": "write"
+    "rename_project": "write",
+    "create_label": "write",
+    "delete_label": "write",
+    "set_wip_limit": "write",
+    "save_view": "write",
+    "create_recurring": "write"
   }
 }

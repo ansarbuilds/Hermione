@@ -360,6 +360,48 @@ export function createLibrary(store: Store) {
     return run;
   }
 
+  /** When the newest undo step was saved: a marker for "what's there now". */
+  async function undoMarker(slug: string): Promise<string | null> {
+    const top = (await readUndo())[slug]?.undo.at(-1);
+    return top && isPatch(top) ? (top.at ?? null) : null;
+  }
+
+  /**
+   * Fold every undo step saved after `before` into one, labelled, so one answer
+   * from the assistant is one Undo however many saves it made. Returns the
+   * folded step's marker, or null when nothing was saved.
+   */
+  function foldUndoSince(slug: string, before: string | null, label: string): Promise<string | null> {
+    const run = queue.then(async () => {
+      const stacks = await readUndo();
+      const entry = stacks[slug];
+      if (!entry?.undo.length) return null;
+      const from = before ? entry.undo.findIndex((step) => isPatch(step) && step.at === before) + 1 : 0;
+      if (before && from === 0) return null;
+      const steps = entry.undo.slice(from);
+      if (!steps.length) return null;
+      const current = workspaceIn(await readStore(), slug);
+      if (!current) return null;
+      let earliest = current;
+      for (const step of [...steps].reverse()) earliest = restore(earliest, step);
+      const at = new Date(Date.now() + 1).toISOString();
+      entry.undo = [...entry.undo.slice(0, from), { ...makePatch(earliest, current), label, at }];
+      await writeUndo(stacks);
+      return at;
+    });
+    queue = run.catch(() => {});
+    return run as Promise<string | null>;
+  }
+
+  /** Undo the step with this marker, only if nothing has been saved since. */
+  async function undoIfNewest(slug: string, marker: string): Promise<"undone" | "later" | "gone"> {
+    const entry = (await readUndo())[slug];
+    const index = entry?.undo.findIndex((step) => isPatch(step) && step.at === marker) ?? -1;
+    if (index < 0) return "gone";
+    if (index !== entry!.undo.length - 1) return "later";
+    return (await stepHistory(slug, "undo")) ? "undone" : "gone";
+  }
+
   async function undoDepthFor(slug: string): Promise<{ undo: number; redo: number }> {
     const entry = (await readUndo())[slug];
     return { undo: entry?.undo.length ?? 0, redo: entry?.redo.length ?? 0 };
@@ -656,6 +698,9 @@ export function createLibrary(store: Store) {
     exportStore,
     clearUndo,
     squashUndo,
+    undoMarker,
+    foldUndoSince,
+    undoIfNewest,
     undoDepthFor,
     undoHistory,
     stepHistory,

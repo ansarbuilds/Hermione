@@ -14,22 +14,45 @@ type Message =
   | { role: "tool"; tool_call_id: string; content: string };
 type RawCall = { id?: string; type?: "function"; function?: { name?: string; arguments?: string | object } };
 
-export type ModelAnswer = { calls: ToolCall[]; reply: string; sources: { title: string; url: string }[]; searches: string[] };
+export type ModelAnswer = { calls: ToolCall[]; reply: string; sources: { title: string; url: string }[]; searches: string[]; looked: string[] };
+
+/** Runs a read-only tool for the model (search, details, summaries) and returns its text. */
+export type ReadTool = (call: ToolCall) => Promise<string>;
 
 /**
  * Ask a local, OpenAI-compatible model server for tool calls. Works with
  * llama.cpp (llama-server --jinja), Ollama, vLLM and LM Studio. With web on,
  * the model may search and read pages first (up to three rounds), then answer.
  */
-export async function askModel(net: AssistantNet, config: AssistantConfig, context: string, history: ChatTurn[], text: string, baseUrl = config.baseUrl): Promise<ModelAnswer> {
+export async function askModel(net: AssistantNet, config: AssistantConfig, context: string, history: ChatTurn[], text: string, baseUrl = config.baseUrl, readTool?: ReadTool): Promise<ModelAnswer> {
   const base = baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "");
   const web = config.web?.enabled ? config.web : null;
   const messages: Message[] = [{ role: "system", content: systemPrompt(context, Boolean(web)) }, ...history.slice(-8), { role: "user", content: text }];
   const sources: ModelAnswer["sources"] = [];
   const searches: string[] = [];
+  const looked: string[] = [];
   for (let round = 0; ; round++) {
     const message = await complete(net, base, config.model, messages, web ? [...openAiTools(), ...webTools] : openAiTools());
     const raw = message?.tool_calls ?? [];
+    // Looking things up in the project: the model reads the answers and goes on (up to four rounds), like research on the web.
+    const reads = raw.filter((call) => toolByName.get(call.function?.name as ToolName)?.kind === "read");
+    const others = raw.filter((call) => !reads.includes(call) && !webToolNames.has(call.function?.name ?? ""));
+    if (readTool && reads.length && !others.length && round < 4) {
+      messages.push({ role: "assistant", content: message?.content ?? null, tool_calls: raw.map((call, i) => ({ ...call, id: call.id ?? `call_${round}_${i}`, type: "function" })) });
+      for (const [i, call] of raw.entries()) {
+        const id = call.id ?? `call_${round}_${i}`;
+        const args = parseArgs(call.function?.arguments) ?? {};
+        let result: string;
+        try {
+          result = webToolNames.has(call.function?.name ?? "") ? "Do the web research in a separate step." : await readTool({ tool: call.function!.name as ToolName, args });
+        } catch (error) {
+          result = `Error: ${error instanceof Error ? error.message : "failed"}`;
+        }
+        looked.push(result);
+        messages.push({ role: "tool", tool_call_id: id, content: result.slice(0, 6000) });
+      }
+      continue;
+    }
     const webCalls = raw.filter((call) => webToolNames.has(call.function?.name ?? ""));
     if (web && webCalls.length && round < 3) {
       messages.push({ role: "assistant", content: message?.content ?? null, tool_calls: raw.map((call, i) => ({ ...call, id: call.id ?? `call_${round}_${i}`, type: "function" })) });
@@ -71,7 +94,9 @@ export async function askModel(net: AssistantNet, config: AssistantConfig, conte
       for (const url of urls.slice(0, 3)) sources.push({ title: new URL(url).hostname, url });
     }
     if (!reply && !calls.length && searches.length) reply = "I couldn't find a clear answer online.";
-    return { calls, reply, sources, searches };
+    // It looked things up but said nothing: show what it found rather than nothing.
+    if (!reply && !calls.length && looked.length) reply = looked.join("\n\n");
+    return { calls, reply, sources, searches, looked };
   }
 }
 
