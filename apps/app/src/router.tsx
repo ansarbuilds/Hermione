@@ -14,6 +14,7 @@ import { currentMember, localDay, todayFor } from "@hermione/core";
 import { useDueReminders } from "./reminders";
 import { useSpotlight } from "./spotlight";
 import { inTauri, tauriCommands } from "@hermione/core/tauri";
+import { settingsSections } from "@hermione/core/assistant";
 
 // Pages ported so far. Everything else under a workspace shows a note and a
 // link back; later B8 slices move the rest over.
@@ -379,7 +380,6 @@ const comparePagesRoute = createRoute({
   },
 });
 
-const settingsSections = ["you", "plan", "assistant", "keyboard", "project", "workflow", "people", "labels", "fields", "recurring", "automations", "trash", "data", "sync", "privacy", "about"];
 
 const settingsRoute = createRoute({
   getParentRoute: () => workspaceRoute,

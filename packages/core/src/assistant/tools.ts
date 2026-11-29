@@ -73,7 +73,7 @@ export type ToolSpec = {
 };
 
 export const views = ["home", "my-day", "board", "backlog", "issues", "sprints", "roadmap", "calendar", "workload", "goals", "reports", "releases", "triage", "pages", "inbox", "settings", "trash"];
-export const settingsSections = ["you", "plan", "assistant", "keyboard", "project", "workflow", "people", "labels", "fields", "recurring", "automations", "trash", "data", "sync", "privacy", "about"];
+export const settingsSections = ["you", "appearance", "plan", "assistant", "keyboard", "project", "workflow", "people", "labels", "fields", "recurring", "automations", "trash", "data", "sync", "privacy", "about"];
 const statusHint = "A status name from the workflow, e.g. To do, In progress, In review, Done";
 const fields = {
   status: { type: "string", description: statusHint },

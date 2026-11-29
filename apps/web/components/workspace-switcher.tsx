@@ -34,7 +34,7 @@ export function WorkspaceSwitcher({ current, workspaces }: { current: ProjectIte
         <span className="project-text">
           <strong>{current.name}</strong>
           <span>
-            <span className="mono">{current.key}</span> · {current.archived ? "Archived" : "Software project"}
+            <span className="mono">{current.key}</span> {current.archived ? "Archived" : "Software project"}
           </span>
         </span>
         <Icon name="chevron-down" size={14} className="switcher-caret" />

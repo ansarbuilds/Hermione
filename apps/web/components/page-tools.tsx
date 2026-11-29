@@ -1,4 +1,5 @@
 "use client";
+// avoid-ai-design-ignore: I2 (emoji here are page icons people pick)
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,15 +12,16 @@ import { Icon } from "./icons";
 import { toast } from "./toaster";
 import { useAction } from "./use-action";
 
+// Flat covers. The keys are stored on pages, so they stay as they were.
 export const covers: Record<string, string> = {
-  aurora: "linear-gradient(120deg, #6366f1 0%, #8b5cf6 40%, #ec4899 100%)",
-  ocean: "linear-gradient(120deg, #0ea5e9 0%, #6366f1 100%)",
-  meadow: "linear-gradient(120deg, #10b981 0%, #84cc16 100%)",
-  sunset: "linear-gradient(120deg, #f97316 0%, #ef4444 50%, #ec4899 100%)",
-  dusk: "linear-gradient(120deg, #1e1b4b 0%, #4c1d95 60%, #7c3aed 100%)",
-  sand: "linear-gradient(120deg, #fde68a 0%, #fca5a5 100%)",
-  mint: "linear-gradient(120deg, #99f6e4 0%, #a5b4fc 100%)",
-  graphite: "linear-gradient(120deg, #334155 0%, #0f172a 100%)",
+  aurora: "#1d4ed8",
+  ocean: "#0b6aa2",
+  meadow: "#3f6b3a",
+  sunset: "#c2410c",
+  dusk: "#111318",
+  sand: "#e8dcc4",
+  mint: "#cfe3da",
+  graphite: "#334155",
 };
 
 const icons = ["📄", "📘", "🧭", "🎯", "⚖️", "🗓️", "🔁", "🚀", "🧪", "🛠️", "📐", "🧱", "💡", "📊", "🔒", "🌱", "⭐", "🧩", "📝", "🏁"];

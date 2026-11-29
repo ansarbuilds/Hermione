@@ -191,8 +191,8 @@ export function SprintPlanner({
                     <span className="plan-state" data-state={sprint.state}>{sprint.state === "active" ? "Active" : "Planned"}</span>
                   </h2>
                   <p className="muted">
-                    {formatDay(sprint.startsOn)} – {formatDay(sprint.endsOn)} · {sprint.issues.length} issues · {points(sprint.issues)} pts
-                    {sprint.goal ? ` · ${sprint.goal}` : ""}
+                    {formatDay(sprint.startsOn)} – {formatDay(sprint.endsOn)}, {sprint.issues.length} issues, {points(sprint.issues)} points
+                    {sprint.goal ? `. ${sprint.goal}` : ""}
                   </p>
                 </div>
                 {canManage ? (
@@ -281,7 +281,7 @@ export function SprintPlanner({
           <div>
             <h2>Backlog</h2>
             <p className="muted">
-              {backlog.length} issues · {points(backlog)} pts · drag into a sprint
+              {backlog.length} issues, {points(backlog)} points. Drag them into a sprint.
             </p>
           </div>
         </header>

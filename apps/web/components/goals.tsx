@@ -54,7 +54,7 @@ export function Goals({ slug, goals, freeEpics, quarters, current, editable }: {
         <section key={quarter} aria-labelledby={`q-${quarter}`} className="goal-quarter">
           <h2 id={`q-${quarter}`} className="section-title">
             {quarterLabel(quarter)}
-            {quarter === current ? <span className="muted"> · this quarter</span> : null}
+            {quarter === current ? <span className="muted">, this quarter</span> : null}
           </h2>
           <ul className="goal-list">
             {goals

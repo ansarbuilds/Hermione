@@ -62,7 +62,7 @@ export function SyncStatusLine() {
       </p>
     );
   }
-  const waiting = status.waiting > 0 ? ` · ${status.waiting} waiting` : "";
+  const waiting = status.waiting > 0 ? `, ${status.waiting} waiting` : "";
   const nearby = status.nearby > 0;
   const [label, tone] =
     busy || status.state === "syncing"
@@ -485,9 +485,9 @@ function Devices({ version }: { version: number }) {
           <Icon name="hard-drive" size={16} />
           <span>
             <strong>{device.name}</strong>
-            {device.thisDevice ? <span className="muted"> · this device</span> : null}
+            {device.thisDevice ? <span className="muted">, this device</span> : null}
             <span className="muted">
-              {device.removed ? "Removed" : `Added ${new Date((device.addedAt ?? 0) * 1000).toLocaleDateString()} · last seen ${ago(device.lastSeenAt)}`}
+              {device.removed ? "Removed" : `Added ${new Date((device.addedAt ?? 0) * 1000).toLocaleDateString()}, last seen ${ago(device.lastSeenAt)}`}
             </span>
           </span>
           {!device.thisDevice && !device.removed ? (
@@ -577,7 +577,7 @@ export function SyncSettings() {
             Last synced {ago(status.lastSyncedAt)}.
           </span>
           <span className="muted">
-            {status.deviceName} · {status.relay}
+            {status.deviceName} on {status.relay}
           </span>
           <span className="data-actions">
             <button

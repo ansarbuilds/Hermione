@@ -85,8 +85,8 @@ export function Releases({ slug, releases, canManage }: { slug: string; releases
                     </span>
                   </h2>
                   <p className="muted">
-                    {release.releaseOn ? formatDay(release.releaseOn) : "No date"} · {done} of {release.issues.length} issues done
-                    {release.description ? ` · ${release.description}` : ""}
+                    {release.releaseOn ? formatDay(release.releaseOn) : "No date"}, {done} of {release.issues.length} issues done
+                    {release.description ? `. ${release.description}` : ""}
                   </p>
                 </div>
                 {canManage ? (

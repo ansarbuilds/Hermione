@@ -6,6 +6,8 @@ import { saveYou } from "@/app/profile-actions";
 import { LogoGlyph } from "./logo";
 import { Avatar } from "./avatar";
 import { Icon, type IconName } from "./icons";
+import { Choices, ThemeCard, themes, useAppearance } from "./appearance";
+import { presets } from "@/lib/themes";
 
 const roles: { label: string; icon: IconName }[] = [
   { label: "Software engineer", icon: "command" },
@@ -25,24 +27,8 @@ const focuses: { label: string; icon: IconName }[] = [
   { label: "A side project", icon: "zap" },
 ];
 
-const accents = [
-  { id: "blue", label: "Indigo" },
-  { id: "violet", label: "Violet" },
-  { id: "teal", label: "Emerald" },
-  { id: "orange", label: "Ember" },
-  { id: "rose", label: "Rose" },
-  { id: "amber", label: "Amber" },
-] as const;
-
-function applyLook(theme: string, accent: string) {
-  const root = document.documentElement;
-  const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  root.dataset.theme = dark ? "dark" : "light";
-  root.dataset.accent = accent;
-  try {
-    const saved = JSON.parse(localStorage.getItem("hermione-appearance-v2") ?? "{}");
-    localStorage.setItem("hermione-appearance-v2", JSON.stringify({ ...saved, theme, accent }));
-  } catch {}
+function dark(theme: string) {
+  return theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
 export function Welcome({ initial }: { initial: { name: string; handle: string; role: string; focus: string[] } | null }) {
@@ -53,8 +39,7 @@ export function Welcome({ initial }: { initial: { name: string; handle: string; 
   const [handleTouched, setHandleTouched] = useState(Boolean(initial));
   const [role, setRole] = useState(initial?.role ?? "");
   const [focus, setFocus] = useState<string[]>(initial?.focus ?? []);
-  const [theme, setTheme] = useState("system");
-  const [accent, setAccent] = useState("blue");
+  const [look, setLook] = useAppearance();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const first = name.trim().split(" ")[0] || "there";
@@ -193,53 +178,13 @@ export function Welcome({ initial }: { initial: { name: string; handle: string; 
           <div>
             <h1>Make it yours.</h1>
             <p className="lede">You can change these any time under Appearance.</p>
-            <div className="look-themes" role="radiogroup" aria-label="Theme">
-              {[
-                { id: "system", label: "Match my Mac", icon: "sparkles" as IconName },
-                { id: "light", label: "Light", icon: "sun" as IconName },
-                { id: "dark", label: "Dark", icon: "moon" as IconName },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={theme === item.id}
-                  className="theme-choice"
-                  data-preview={item.id}
-                  onClick={() => {
-                    setTheme(item.id);
-                    applyLook(item.id, accent);
-                  }}
-                >
-                  <span className="theme-preview" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span>
-                    <Icon name={item.icon} size={14} /> {item.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="appearance-swatches welcome-swatches" role="radiogroup" aria-label="Colour">
-              {accents.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  className="swatch"
-                  data-accent={item.id}
-                  aria-checked={accent === item.id}
-                  aria-pressed={accent === item.id}
-                  aria-label={item.label}
-                  title={item.label}
-                  onClick={() => {
-                    setAccent(item.id);
-                    applyLook(theme, item.id);
-                  }}
-                />
-              ))}
+            <div className="welcome-look">
+              <Choices label="Mode" value={look.theme} options={themes.map((item) => ({ id: item.id, label: item.label }))} onChange={(theme) => setLook({ theme })} />
+              <div className="theme-grid">
+                {presets.map((item) => (
+                  <ThemeCard key={item.id} theme={item} mode={dark(look.theme) ? "dark" : "light"} selected={look.preset === item.id} onPick={() => setLook({ preset: item.id, accent: "theme" })} />
+                ))}
+              </div>
             </div>
             <div className="welcome-actions">
               <button type="button" className="button button-ghost button-lg" onClick={() => setStep(1)}>Back</button>

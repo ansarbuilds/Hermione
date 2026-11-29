@@ -43,8 +43,8 @@ export function ModelManager({ initial, selected, onSelect }: { initial: ModelsV
         <div>
           <strong>Hermione&apos;s models</strong>
           <p className="muted">
-            This Mac: {view.memoryGb} GB memory{view.freeDiskGb !== null ? ` · ${view.freeDiskGb} GB free` : ""}
-            {view.server.running && view.server.memoryMb ? ` · model using ${(view.server.memoryMb / 1024).toFixed(1)} GB` : ""}
+            This Mac: {view.memoryGb} GB memory{view.freeDiskGb !== null ? `, ${view.freeDiskGb} GB free` : ""}
+            {view.server.running && view.server.memoryMb ? `. The model is using ${(view.server.memoryMb / 1024).toFixed(1)} GB` : ""}
           </p>
         </div>
         <button type="button" className="text-button" onClick={async () => setView(await hermioneModels(true))}>
@@ -131,7 +131,7 @@ function ModelRow({
             {running ? <span className="chip chip-ok">Running</span> : installed ? <span className="chip chip-ok">Downloaded</span> : null}
           </strong>
           <span className="muted">
-            {model.detail} · {gb(model.size)} · needs {model.minMemoryGb} GB memory · {model.license}
+            {model.detail}. {gb(model.size)}, needs {model.minMemoryGb} GB memory, {model.license} licence.
           </span>
           {!fits ? <span className="tier-warn">Too big for this Mac&apos;s memory.</span> : null}
         </span>
@@ -141,7 +141,7 @@ function ModelRow({
         <div className="model-progress" role="progressbar" aria-label={`Downloading ${model.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
           <span style={{ width: `${percent}%` }} />
           <em>
-            {download.error ? download.error : `${gb(download.received)} of ${gb(download.total)}${download.paused ? " · paused" : ""}`}
+            {download.error ? download.error : `${gb(download.received)} of ${gb(download.total)}${download.paused ? ", paused" : ""}`}
           </em>
         </div>
       ) : null}

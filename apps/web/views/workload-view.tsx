@@ -36,7 +36,7 @@ export function WorkloadView({ workspace }: { workspace: Workspace }) {
                 {sprints.map((sprint) => (
                   <th key={sprint.id} scope="col">
                     {sprint.name}
-                    {sprint.state === "active" ? <span className="muted"> · active</span> : null}
+                    {sprint.state === "active" ? <span className="muted">, active</span> : null}
                   </th>
                 ))}
               </tr>

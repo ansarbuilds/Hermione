@@ -64,22 +64,26 @@ export function DigestSettings({ preview }: { preview: { title: string; body: st
   }
 
   return (
-    <div className="settings-form digest-settings">
-      <label className="check">
-        <input type="checkbox" checked={setting.on} onChange={(event) => void turnOn(event.target.checked)} />
-        Send me a daily digest
-      </label>
-      <label className="digest-hour">
-        <span>At</span>
-        <select value={setting.hour} disabled={!setting.on} onChange={(event) => save({ ...setting, hour: Number(event.target.value) })} aria-label="Digest time">
-          {Array.from({ length: 24 }, (_, hour) => (
-            <option key={hour} value={hour}>
-              {new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" })}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="muted digest-preview">
+    <div className="group-block digest-settings">
+      <div className="group">
+        <div className="row">
+          <span id="digest-on">Send me a daily digest</span>
+          <button type="button" className="switch" role="switch" aria-checked={setting.on} aria-labelledby="digest-on" onClick={() => void turnOn(!setting.on)} />
+        </div>
+        {setting.on ? (
+          <label className="row digest-hour">
+            <span>Send at</span>
+            <select value={setting.hour} onChange={(event) => save({ ...setting, hour: Number(event.target.value) })} aria-label="Digest time">
+              {Array.from({ length: 24 }, (_, hour) => (
+                <option key={hour} value={hour}>
+                  {new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" })}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      <p className="group-foot digest-preview">
         {preview ? (
           <>
             Today it would say: <strong>{preview.body}</strong>

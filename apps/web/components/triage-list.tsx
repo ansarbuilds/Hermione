@@ -86,7 +86,7 @@ export function TriageList({ slug, on, items, meId }: { slug: string; on: boolea
       ) : (
         <>
           <p className="muted triage-keys">
-            <kbd>A</kbd> accept · <kbd>M</kbd> take it · <kbd>S</kbd> snooze a week · <kbd>D</kbd> decline · <kbd>J</kbd>/<kbd>K</kbd> move
+            <kbd>A</kbd> accept, <kbd>M</kbd> take it, <kbd>S</kbd> snooze a week, <kbd>D</kbd> decline, <kbd>J</kbd>/<kbd>K</kbd> move
           </p>
           <ol className="triage-list" aria-label="Issues to sort">
             {items.map((item, index) => (
@@ -106,7 +106,7 @@ export function TriageList({ slug, on, items, meId }: { slug: string; on: boolea
                 <span className="muted triage-meta">
                   {item.reporter ? `${item.reporter}, ` : ""}
                   {formatTimestamp(item.createdAt)}
-                  {item.assignee ? ` · for ${item.assignee}` : ""}
+                  {item.assignee ? `, for ${item.assignee}` : ""}
                 </span>
                 <span className="triage-actions">
                   <button type="button" className="button button-sm" onClick={() => void decide(item, "accept")} title="Accept (A)">
