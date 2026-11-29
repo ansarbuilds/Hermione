@@ -16,7 +16,7 @@ for (const theme of ["light", "dark"] as const) {
   for (const [name, path] of shots) {
     test(`${name} (${theme})`, async ({ page }) => {
       await page.addInitScript((value) => {
-        localStorage.setItem("hermione-appearance-v2", JSON.stringify({ theme: value, accent: "blue", font: "inter", density: "comfortable" }));
+        localStorage.setItem("hermione-appearance-v3", JSON.stringify({ theme: value, preset: "stone", accent: "theme", font: "theme", density: "comfortable" }));
       }, theme);
       await page.goto(path);
       await page.waitForLoadState("networkidle");

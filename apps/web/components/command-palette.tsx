@@ -331,7 +331,7 @@ export function CommandPalette({ items: navItems, revision, statuses, slug }: { 
             </button>
           ))}
           <span className="palette-scope-hint">
-            <kbd>tab</kbd> to switch · <kbd>&gt;</kbd> commands · <kbd>/</kbd> pages
+            <kbd>tab</kbd> to switch, <kbd>&gt;</kbd> for commands, <kbd>/</kbd> for pages
           </span>
         </div>
         <ul className="palette-results" id="palette-results" role="listbox" ref={listRef}>

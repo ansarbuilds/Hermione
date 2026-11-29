@@ -1,14 +1,7 @@
 import { initials } from "@/lib/format";
 
-const palettes = [
-  ["#6366f1", "#a855f7"],
-  ["#0ea5e9", "#6366f1"],
-  ["#10b981", "#0ea5e9"],
-  ["#f59e0b", "#ef4444"],
-  ["#ec4899", "#8b5cf6"],
-  ["#14b8a6", "#84cc16"],
-  ["#f97316", "#ec4899"],
-] as const;
+// Flat, muted tones that keep white initials readable (4.5:1 or better).
+const tones = ["#3b5bdb", "#0b6aa2", "#2f6b4f", "#9a4d16", "#8a3b55", "#5b5f6b", "#6b5a2e"] as const;
 
 function hash(value: string): number {
   let h = 0;
@@ -16,7 +9,7 @@ function hash(value: string): number {
   return h;
 }
 
-/** A person's initials on a gradient that stays the same for the same name. */
+/** A person's initials on a colour that stays the same for the same name. */
 export function Avatar({
   name,
   size = 24,
@@ -40,7 +33,7 @@ export function Avatar({
       </span>
     );
   }
-  const [a, b] = palettes[hash(name) % palettes.length];
+  const tone = tones[hash(name) % tones.length];
   const spoken = label ?? name;
   return (
     <span
@@ -49,7 +42,8 @@ export function Avatar({
         width: size,
         height: size,
         fontSize: Math.max(9, Math.round(size * 0.4)),
-        backgroundImage: `linear-gradient(135deg, ${a}, ${b})`,
+        backgroundColor: tone,
+        color: "#fff",
       }}
       title={name}
     >

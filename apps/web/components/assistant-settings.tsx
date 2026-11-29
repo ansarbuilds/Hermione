@@ -73,7 +73,7 @@ export function AssistantSettings({ initial, features, models }: { initial: Assi
               <input value={config.model} placeholder="hermione" onChange={(event) => setConfig({ ...config, model: event.target.value })} />
             </label>
             <p className="field-wide muted key-preview">
-              llama.cpp: <code>llama-server -m hermione.gguf --jinja --port 8080</code> · Ollama: address <code>http://127.0.0.1:11434</code>, model <code>hermione</code>
+              llama.cpp: <code>llama-server -m hermione.gguf --jinja --port 8080</code>. Ollama: address <code>http://127.0.0.1:11434</code>, model <code>hermione</code>
             </p>
             <div className="form-actions field-wide">
               <button
@@ -112,7 +112,7 @@ export function AssistantSettings({ initial, features, models }: { initial: Assi
                   <Icon name="globe" size={14} /> Answer with the web <ProBadge small />
                 </strong>
                 <span className="muted">
-                  “What changed in React 19.3?” · “Find the Stripe docs for refunds”. Only the search words leave this Mac, never your projects. Every answer lists its sources.
+                  “What changed in React 19.3?” or “Find the Stripe docs for refunds”. Only the search words leave this Mac, never your projects. Every answer lists its sources.
                 </span>
               </span>
             </label>
@@ -237,9 +237,9 @@ function RecentActions({ learn }: { learn: boolean }) {
             <li key={entry.id} data-undone={entry.undone ? "true" : undefined}>
               <span className="recent-request">“{entry.request}”</span>
               <span className="muted">
-                {new Date(entry.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {entry.slug} · {entry.source === "model" ? "model" : "built-in"} ·{" "}
+                {new Date(entry.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} in {entry.slug}, {entry.source === "model" ? "by the model" : "built-in"},{" "}
                 {entry.undone ? "undone" : `${entry.changes} change${entry.changes === 1 ? "" : "s"}`}
-                {entry.results.some((result) => !result.ok) ? " · a step failed" : ""}
+                {entry.results.some((result) => !result.ok) ? ". A step failed." : ""}
               </span>
             </li>
           ))}

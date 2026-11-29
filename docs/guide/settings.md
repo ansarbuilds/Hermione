@@ -13,19 +13,39 @@ assistant, the keyboard), **Project** (this project's setup) and **This Mac**
 
 ## Appearance
 
-At the bottom of the sidebar, or in **Settings → You**.
+**Settings → Appearance**, or the sun/moon button at the bottom of the sidebar
+to flip between light and dark.
+
+![Appearance](../screenshots/full/settings-appearance-light.webp)
+
+**Themes.** Stone (warm stone, ink and cobalt), Paper (cream and amber, a book
+face for headings), Graphite (black and white), Harbour (cool greys and sea
+blue), Clay (sand and terracotta) and Terminal (monospace everywhere). Each has
+a light and a dark side, and each is checked so text stays readable on both.
 
 | Setting | Choices |
 | --- | --- |
-| Theme | Light, Dark, or Auto (follows macOS) |
-| Colour | Indigo, Violet, Emerald, Ember, Rose, Amber, Graphite, or any colour you pick |
-| Type | Inter, Plex or Mono |
+| Mode | Auto (follows macOS), Light or Dark |
+| Colour | The theme's own, Cobalt, Sea, Ember, Rose, Amber, Plum, Graphite, or any colour you pick; it's adjusted if it would be hard to read |
+| Type | The theme's, System, Grotesk, Plex, Serif or Mono |
+| Corners | The theme's, Tight, Soft or Round |
 | Text size | Small, Normal, Large, Larger |
 | Density | Comfortable or Compact |
-| Contrast | Normal, High (solid surfaces, stronger text and lines), or follow macOS **Increase contrast** |
+| Motion | Auto (follows macOS **Reduce motion**), Full or Reduced |
+| Contrast | Normal, High (solid surfaces, every text colour at 7:1), or follow macOS **Increase contrast** |
 | Language | English or Français (Canada); follows macOS by default |
 
-Hermione also follows macOS **Reduce motion** and **Reduce transparency**.
+**Your own picture.** **Choose…** under *Picture* puts any image behind the
+app. It's shrunk to fit and kept on this Mac only. The sidebar, menus, the
+palette and the board's columns turn to frosted glass over it; **Dim** and
+**Blur** tune how much shows through. High contrast hides the picture.
+
+![The board over a picture](../screenshots/full/picture-light.webp)
+
+**Your own themes.** **Save as my theme** keeps the current mix (theme, colour,
+type and corners) as a new card in the gallery. **Share as a file** saves it as
+a `.hermione-theme.json` anyone can add with **Add a theme file**. A file whose
+text would be too faint to read is refused, with the reason.
 
 ## Project
 

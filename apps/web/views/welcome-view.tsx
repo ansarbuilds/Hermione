@@ -6,10 +6,6 @@ export function WelcomeView({ profile }: { profile: Profile | null }) {
   return (
     <div className="landing welcome-page">
       <div className="landing-bg" aria-hidden="true">
-        <span className="orb orb-a" />
-        <span className="orb orb-b" />
-        <span className="orb orb-c" />
-        <span className="grid-mask" />
       </div>
       <Welcome initial={profile} />
     </div>

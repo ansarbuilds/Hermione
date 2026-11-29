@@ -1,66 +1,134 @@
 # Hermione design
 
-How the interface looks and moves, so new screens match the rest. Everything
-here lives in `apps/web/app/globals.css` as tokens; components use the
-tokens, never raw colours (the issue-type and status palettes are the
-exception, because they are vocabulary).
+How the interface looks and moves, so new screens match the rest.
+
+Three files hold it:
+
+- Colours, type and corners come from `apps/web/lib/themes.ts`.
+- `apps/web/components/appearance.tsx` applies them.
+- `apps/web/app/globals.css` uses them as tokens.
+
+Components use the tokens, never raw colours. The exceptions are issue-type, status and priority colours, which are part of the product's vocabulary.
 
 ## Direction
 
-Familiar shapes, finished well. The board, the issue with a Details panel,
-the page tree beside a document: people who know Jira and Confluence find
-their way. The finish is our own: an ambient gradient behind glass surfaces,
-gradient marks, generous radius, and quick, purposeful motion.
+The shapes are familiar and the finish is careful. Someone who knows Jira and Confluence will find their way: the board, an issue with a Details panel, and the page tree beside a document. The finish follows a Mac app: a warm stone ground, black ink, one cobalt accent, and glass only where something really floats.
+
+The look is calm on purpose. There are no gradients, orbs, glows, film grain or tracked capitals.
+
+## Themes
+
+A theme is a `ThemePreset` with two `Palette`s, one for light and one for dark. Each palette has seven colours: ground, surface, ink, ink2, ink3, accent and danger. `themeVariables()` turns a palette into every CSS variable the stylesheet reads, and it checks contrast as it goes:
+
+- Text colours are nudged until they read at 4.5:1 on the ground.
+- Secondary text is nudged to 7:1.
+- `--on-accent` is set to white or near-black, whichever reads better on the accent.
+- High contrast pushes every text colour to 7:1, including against chips and hover washes. It also makes glass solid and turns the picture off.
+
+The presets are Stone (the default), Paper, Graphite, Harbour, Clay and Terminal.
+
+On top of a preset, people can pick:
+
+- **Mode:** Auto, Light or Dark.
+- **Colour:** the theme's own, one of seven, or any colour.
+- **Type:** grotesk, system, Plex, serif or mono.
+- **Corners:** tight, soft or round.
+- **A picture of their own:** scaled to a JPEG under 1.8 MB and kept on this Mac. While a picture is set, frame surfaces turn to glass, and dim and blur sliders appear.
+- **Reading and motion:** text size, density, motion, contrast and language.
+
+A combination can be saved as "my theme" and shared as a `.hermione-theme.json` file. `readThemeFile()` validates an incoming file and refuses any side whose text would be unreadable.
+
+The boot script (`apps/web/lib/boot-script.ts`) re-applies the saved variables and picture before first paint, so nothing flashes.
+
+To add a preset, add it to `presets` in `themes.ts`. `apps/web/tests/themes.test.ts` checks every preset on both sides, so a weak palette fails the build.
 
 ## Tokens
 
 | Token | Role |
 | --- | --- |
 | `--bg`, `--bg-deep` | The page behind everything |
-| `--surface`, `--surface-strong` | Glass panels (sidebar, tables, detail panels) |
-| `--card` | Opaque cards, menus, inputs |
-| `--ink`, `--ink-soft`, `--ink-faint` | Text: primary, secondary, labels. `--ink-faint` holds 4.5:1 on `--bg` |
+| `--surface`, `--surface-strong` | Frame surfaces (sidebar, toolbars, tables) |
+| `--card` | Cards, inputs, grouped lists |
+| `--glass`, `--glass-line` | Floating layers: menus, palette, the Ask sheet |
+| `--ink`, `--ink-soft`, `--ink-faint` | Text: primary, secondary, labels |
 | `--line`, `--line-strong` | Hairlines and control borders |
-| `--lane`, `--chip`, `--hover` | Board lanes, pills, hover washes |
-| `--accent`, `--accent-2` | The colour and its gradient partner |
-| `--accent-text`, `--accent-soft`, `--accent-glow` | Accent for text, washes, glows |
-| `--todo`, `--progress`, `--review`, `--done` | Status colours |
-| `--p-high`, `--p-medium`, `--p-low` | Priority colours |
-| `--chart-1`, `--chart-2` | Chart series; validated for colour blindness in both themes |
+| `--lane`, `--chip`, `--hover` | Pills and hover washes |
+| `--accent`, `--accent-text`, `--accent-soft`, `--on-accent` | The one accent: fill, as text, as a wash, text on it |
+| `--todo`, `--progress`, `--review`, `--done` | Status |
+| `--p-high`, `--p-medium`, `--p-low` | Priority |
+| `--r-xs` … `--r-xl` | Corners, set by the theme or the Corners choice |
+| `--font-sans`, `--font-display` | Body face, heading face |
 
-Dark mode redefines the same tokens under `html[data-theme="dark"]`. Accent
-themes (`data-accent`) and a custom colour override only the accent family.
-Density (`data-density="compact"`) tightens padding and type.
+`--accent-2`, `--accent-glow` and `--orb-*` still exist so that old rules resolve, but they no longer add a second colour or a glow. Don't use them.
 
 ## Type
 
-Inter for the interface, Instrument Serif italic for one accent phrase on the
-home page, IBM Plex Mono for keys and code. Headings use tight tracking
-(-0.02 to -0.045em). Uppercase labels are 11px, 650 weight, 0.07em tracking.
+- Headings use Space Grotesk by default, through `--font-display`.
+- The interface uses the system face (SF on a Mac), through `--font-sans`.
+- Keys and code use IBM Plex Mono.
+- A theme can change either face.
+- Labels, captions and table heads are in sentence case, a step smaller and untracked. Never use tracked capitals.
 
 ## Shape and depth
 
-Radius: 6, 8, 12, 16, 22px (`--r-xs` … `--r-xl`). Cards get a 1px line plus a
-soft shadow; hover lifts 2–3px and deepens the shadow with a hint of accent.
-Only one thing on a screen should look like a primary button.
+- Corners come from the theme: tight is 4–14px, soft 6–20px and round 8–26px.
+- Cards get a hairline and a small shadow.
+- Board columns are open lanes, not boxes. Over a picture they turn to glass so they stay legible.
+- Settings use grouped lists, as in System Settings: one card with hairlines between rows, a quiet title above and a footnote below.
+- One primary button per screen. One accent per view.
 
 ## Motion
 
-- Easing `--ease` (expo out) for most things, `--spring` for small pops.
-- Pages rise in (0.55s); cards and rows stagger by 50–60ms using `--i`.
-- Page changes crossfade with React view transitions; an issue title morphs
-  from the list into the issue page.
-- Drag: the card tilts; on drop it settles with a spring; Done gets a burst.
-- Everything respects `prefers-reduced-motion`.
+The tokens below come from the portfolio's motion system and are defined in `:root`:
+
+| Token | Value |
+| --- | --- |
+| `--dur-instant` | 120 ms |
+| `--dur-fast` | 200 ms |
+| `--dur-base` | 350 ms |
+| `--dur-slow` | 550 ms |
+| `--dur-scene` | 800 ms |
+| `--ease-out` | `cubic-bezier(.16,1,.3,1)`, for entering |
+| `--ease-standard` | For state changes |
+| `--ease-exit` | For leaving |
+| `--spring`, `--spring-soft` | `linear()` springs, for things under the hand |
+| `--stagger-tight`, `--stagger-base` | 40 ms, 70 ms |
+
+Rules:
+
+- **One primary motion per view.** Choreography follows reading order.
+- **Things travel.** The sidebar highlight slides to the current page. Menus grow out of the pointer. The palette drops from above. The Ask sheet rises from its pill. Items inside each of them stagger in.
+- **Springs are for the hand.** Cards lift 2px on hover and press to 98.5%. Switch knobs, swatches and theme cards spring.
+- **Animate transform and opacity only.** Never animate `transition: all`, width or height.
+- **The whole app changes at once.** `data-switching` turns transitions off for two frames during a theme switch.
+- **Motion can be turned off.** The Motion setting has Auto, Full and Reduced. Auto follows macOS's Reduce motion. Reduced stops all movement, and an e2e test checks that.
+
+## Checking for slop
+
+Run the `avoid-ai-design` scanner over `apps/web` before a visual change lands. P0 must be zero.
+
+The remaining hits are deliberate, and each one is marked with an `avoid-ai-design-ignore` comment explaining why:
+
+- glass on floating layers
+- emoji in reaction and icon pickers
+- blockquote rules
 
 ## Components to reuse
 
-`Select` (styled listbox), `MarkdownEditor`, `Avatar`, `Icon`, `TypeIcon`,
-`PriorityIcon`, `toast()`, `useAction()` (server action + refresh + toast),
-`EmptyArt` (empty-state drawings), `BurndownChart`, `VelocityChart`,
-`BreakdownBar`.
+- `Select` (styled listbox)
+- `MarkdownEditor`
+- `Avatar`
+- `Icon`, `TypeIcon`, `PriorityIcon`
+- `toast()`
+- `useAction()` (server action, refresh and toast)
+- `EmptyArt`
+- `BurndownChart`, `VelocityChart`, `BreakdownBar`
+- `ThemeCard` and `Choices` (segmented control) from `appearance.tsx`
+- `.group` / `.row` grouped lists
+- `.switch` for on/off
 
 ## Writing
 
-Plain and specific. Buttons say what happens ("Complete sprint"). Errors say
-what went wrong and what to do. No "Oops".
+Plain and specific. Buttons say what happens ("Complete sprint"). Errors say what went wrong and what to do. Never write "Oops".
+
+Write metadata as a sentence ("Nov 17 – Nov 28, 5 of 31 points done"), not as a string of fragments joined by "·".

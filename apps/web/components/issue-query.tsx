@@ -40,7 +40,7 @@ export function IssueQuery({ workspace, query, meId }: { workspace: Workspace; q
               </Link>
               <span className="muted">
                 {row.statusName}
-                {row.assigneeName ? ` · ${row.assigneeName}` : ""}
+                {row.assigneeName ? `, ${row.assigneeName}` : ""}
               </span>
             </li>
           ))}

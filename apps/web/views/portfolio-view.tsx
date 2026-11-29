@@ -44,7 +44,7 @@ export function PortfolioView({ projects }: { workspace: Workspace; projects: Wo
         {row.sprint ? (
           <div className="portfolio-sprint">
             <span>
-              <Icon name="target" size={13} /> {row.sprint.name} · {row.sprint.done} of {row.sprint.total} pts · ends {formatDay(row.sprint.endsOn)}
+              <Icon name="target" size={13} /> {row.sprint.name}: {row.sprint.done} of {row.sprint.total} points, ends {formatDay(row.sprint.endsOn)}
             </span>
             <span className="progress" role="img" aria-label={`${percent}% of the sprint done`}>
               <span style={{ width: `${percent}%` }} />
@@ -57,12 +57,12 @@ export function PortfolioView({ projects }: { workspace: Workspace; projects: Wo
           {row.nextRelease ? (
             <>
               <Icon name="flag" size={12} /> {row.nextRelease.name}
-              {row.nextRelease.on ? ` · ${formatDay(row.nextRelease.on)}` : ""}
+              {row.nextRelease.on ? `, ${formatDay(row.nextRelease.on)}` : ""}
             </>
           ) : (
             "No release planned"
           )}
-          {row.updatedAt ? <> · updated {formatTimestamp(row.updatedAt)}</> : null}
+          {row.updatedAt ? <>. Updated {formatTimestamp(row.updatedAt)}</> : null}
         </p>
       </li>
     );

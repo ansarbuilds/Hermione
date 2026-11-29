@@ -99,7 +99,7 @@ export function UndoHistory({ slug, revision }: { slug: string; revision: number
                 <button type="button" disabled={busy} onClick={() => void jump("redo", list.length - index, step.label)} aria-label={`Redo up to ${step.label}`}>
                   <span className="undo-label">{step.label}</span>
                   {step.at ? <time className="muted" dateTime={step.at}>{formatTimestamp(step.at)}</time> : null}
-                  <span className="undo-tag">Undone · Redo</span>
+                  <span className="undo-tag">Undone, can redo</span>
                 </button>
               </li>
             ))}

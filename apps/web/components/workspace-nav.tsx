@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { useT } from "@/lib/i18n";
 
@@ -47,9 +48,25 @@ export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; c
   const pathname = usePathname();
   const t = useT();
   const home = `/w/${slug}`;
+  const nav = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ y: number; h: number; ready: boolean } | null>(null);
+
+  // The highlight travels from the last page to this one (DESIGN.md § Motion: things travel).
+  useLayoutEffect(() => {
+    const place = () => {
+      const current = nav.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!current || !nav.current) return setPill(null);
+      const y = current.getBoundingClientRect().top - nav.current.getBoundingClientRect().top;
+      setPill((last) => ({ y, h: current.offsetHeight, ready: Boolean(last) }));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [pathname]);
 
   return (
-    <nav className="side-nav" aria-label={t("Workspace")}>
+    <nav ref={nav} className="side-nav" aria-label={t("Workspace")} data-pill={pill ? "" : undefined}>
+      {pill ? <span className="side-pill" aria-hidden="true" data-ready={pill.ready} style={{ transform: `translateY(${pill.y}px)`, height: pill.h }} /> : null}
       <div className="side-group">
         <Link href={home} aria-current={pathname === home ? "page" : undefined} title={t("Home")}>
           <span className="nav-label">
