@@ -9,6 +9,12 @@ The same notes appear in the app once, right after each update.
 
 ## Next release
 
+- **A new look, and make it yours.** A calmer, Mac-like interface: warm stone
+  and ink with one accent, no gradients or glows, and motion that feels
+  physical: menus grow from the pointer, the sidebar highlight slides, the
+  Ask panel rises from a small pill. Pick from six themes, any colour, the
+  type and the corners, or put your own picture behind it all. Save your mix
+  as a theme and share it as a file. See [Appearance](settings.md#appearance).
 - **Use Hermione from Claude Code, Delta, Antigravity and other AI apps.** They
   can find, create and change issues, sprints and pages, or ask Hermione's
   assistant, with their own model: no API key, nothing new to pay for.

@@ -72,9 +72,6 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
         Skip to content
       </a>
       <div className="app-backdrop" aria-hidden="true">
-        <span className="orb orb-a" />
-        <span className="orb orb-b" />
-        <span className="orb orb-c" />
       </div>
       <aside className="sidebar">
         <div className="side-top">
@@ -150,7 +147,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
               <Avatar name={actor.user.name} size={30} label="" />
               <span>
                 <strong>{actor.user.name}</strong>
-                <span>You · {actor.membership.orgRole === "owner" ? "Owner" : "Member"}</span>
+                <span>{actor.membership.orgRole === "owner" ? "You, owner" : "You"}</span>
               </span>
             </div>
           ) : null}

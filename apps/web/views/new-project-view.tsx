@@ -7,10 +7,6 @@ export function NewProjectView({ workspaces }: { workspaces: { slug: string; nam
   return (
     <div className="landing new-project">
       <div className="landing-bg" aria-hidden="true">
-        <span className="orb orb-a" />
-        <span className="orb orb-b" />
-        <span className="orb orb-c" />
-        <span className="grid-mask" />
       </div>
       <main className="new-project-main">
         <Link className="brand" href="/">

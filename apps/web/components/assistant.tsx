@@ -261,7 +261,9 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
   return (
     <>
       <button type="button" className="assistant-launch" aria-label={keyText("Ask Hermione (⌘J)", apple)} title={keyText("Ask Hermione (⌘J)", apple)} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <Icon name="sparkles" size={20} />
+        <Icon name="sparkles" size={14} />
+        <span>Ask</span>
+        <kbd>{keyText("⌘J", apple)}</kbd>
       </button>
       {open ? (
         <aside className="assistant" role="dialog" aria-label="Hermione assistant">
@@ -271,7 +273,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
             </span>
             <span>
               <strong>Ask Hermione</strong>
-              <span className="muted">Works inside this project only · {keyText("⌘J", apple)}</span>
+              <span className="muted">Works inside this project only. {keyText("⌘J", apple)} opens and closes it.</span>
             </span>
             <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}>
               <Icon name="plus" size={18} style={{ transform: "rotate(45deg)" }} />

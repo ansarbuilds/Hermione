@@ -10,8 +10,8 @@ import { currentMember } from "@hermione/core";
 
 
 const priorityOrder: Priority[] = ["highest", "high", "medium", "low", "lowest"];
-const statusColor: Record<string, string> = { todo: "#94a3b8", in_progress: "#3b82f6", in_review: "#a855f7", done: "#10b981" };
-const typeColor: Record<string, string> = { epic: "#8b5cf6", story: "#10b981", task: "#3b82f6", bug: "#ef4444", subtask: "#0ea5e9" };
+const statusColor: Record<string, string> = { todo: "var(--todo)", in_progress: "var(--progress)", in_review: "var(--review)", done: "var(--done)" };
+const typeColor: Record<string, string> = { epic: "#9a4d16", story: "#2f7d4f", task: "#2563eb", bug: "#c2362b", subtask: "#0b6aa2" };
 const priorityColor: Record<string, string> = { highest: "#dc2626", high: "#f97316", medium: "#f59e0b", low: "#3b82f6", lowest: "#94a3b8" };
 
 function greeting(hour: number) {

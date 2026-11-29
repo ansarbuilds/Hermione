@@ -1,4 +1,5 @@
 "use client";
+// avoid-ai-design-ignore: I2 (emoji here are project icons people pick)
 
 import { useRef, useState } from "react";
 import type { CustomField, CustomFieldType, Recurring, RequirableField, StatusCategory } from "@hermione/domain";
@@ -38,7 +39,7 @@ const categories: { value: StatusCategory; label: string }[] = [
   { value: "done", label: "Done" },
 ];
 
-const swatches = ["#6366f1", "#0ea5e9", "#10b981", "#84cc16", "#f59e0b", "#f97316", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b", "#a16207"];
+const swatches = ["#2563eb", "#0b6aa2", "#0f766e", "#2f7d4f", "#5f7a1f", "#a15c07", "#c2410c", "#c2362b", "#8a3b55", "#9a4d16", "#5b5f6b", "#111318"];
 
 function Section({ id, title, description, children }: { id: string; title: string; description: string; children: React.ReactNode }) {
   return (
@@ -251,14 +252,14 @@ export function PeopleSettings({ slug, people, meId }: { slug: string; people: {
           <li key={person.id}>
             <Avatar name={person.name} size={28} label="" />
             {person.id === meId ? (
-              <strong className="you-name">{person.name} <span className="muted">@{person.handle} · change under You</span></strong>
+              <strong className="you-name">{person.name} <span className="muted">@{person.handle}, change it under You</span></strong>
             ) : (
             <>
             <input className="inline-field small wide" defaultValue={person.name} aria-label={`Name of ${person.name}`} onBlur={(event) => event.target.value.trim() !== person.name && run(() => savePerson(slug, { id: person.id, name: event.target.value, handle: person.handle, email: person.email }), "Saved.")} />
             <input className="inline-field small" defaultValue={person.handle} aria-label={`Handle of ${person.name}`} onBlur={(event) => event.target.value.trim() !== person.handle && run(() => savePerson(slug, { id: person.id, name: person.name, handle: event.target.value, email: person.email }), "Handle saved.")} />
             </>
             )}
-            <span className="muted">{person.id === meId ? "You · " : ""}{person.role} · {person.assigned} assigned</span>
+            <span className="muted">{person.id === meId ? "You, " : ""}{person.role}, {person.assigned} assigned</span>
             {person.id !== meId ? (
               confirm === person.id ? (
                 <span className="confirm">
@@ -368,9 +369,9 @@ export function RecurringSettings({ slug, rules, users }: { slug: string; rules:
             <Icon name="history" size={15} />
             <strong>{rule.summary}</strong>
             <span className="muted">
-              {label(rule.every)} · next {rule.next}
-              {rule.assigneeId ? ` · ${users.find((user) => user.id === rule.assigneeId)?.name ?? ""}` : ""}
-              {rule.paused ? " · paused" : ""}
+              {label(rule.every)}, next on {rule.next}
+              {rule.assigneeId ? `, for ${users.find((user) => user.id === rule.assigneeId)?.name ?? ""}` : ""}
+              {rule.paused ? ", paused" : ""}
             </span>
             <span className="row-tools">
               <button type="button" className="text-button" onClick={() => run(() => saveRecurring(slug, { ...rule, paused: !rule.paused }), rule.paused ? "Resumed." : "Paused.")}>
@@ -419,7 +420,7 @@ export function TrashSettings({ slug, items }: { slug: string; items: { id: stri
             {item.key ? <span className="mono">{item.key}</span> : null}
             <strong>{item.label}</strong>
             <span className="muted">
-              Deleted by {item.deletedBy} {formatTimestamp(item.deletedAt)} · {item.daysLeft === 1 ? "1 day left" : `${item.daysLeft} days left`}
+              Deleted by {item.deletedBy} {formatTimestamp(item.deletedAt)}, {item.daysLeft === 1 ? "1 day left" : `${item.daysLeft} days left`}
             </span>
             <span className="row-tools">
               <button type="button" className="text-button" onClick={() => run(() => restoreFromTrash(slug, [item.id]), `${item.key ?? item.label} restored.`)}>
