@@ -11,12 +11,15 @@ Press **⌘J** (or the sparkle button) anywhere in a project.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Tool catalog | `packages/core/src/assistant/tools.ts` | 19 actions the assistant may take, as JSON-schema tools: issues, comments, sprints, pages, drafts (retro, release notes, status update), catch-up, archive, search, summaries, navigation, theme, colour, density, text size, sidebar |
-| Built-in engine | `packages/core/src/assistant/engine.ts` | Understands everyday requests offline with no model: dates, people, priorities, points, labels, several requests in one sentence. Answers instantly |
-| Executor | `packages/core/src/assistant/execute.ts` | Runs tool calls with the same permission checks and history as clicking. Every answer has Undo; completing a sprint and archiving ask first. Fields it sets get a sparkle on the issue page, with the request as the tooltip |
-| Plans and limits | `packages/core/src/assistant/plan.ts` | A model's answer with two or more changes, or any answer with more than five, is shown as a plan first: tick or untick steps, then Apply. More than 25 changes in one request are refused |
+| Tool catalog | `packages/core/src/assistant/tools.ts` | 54 actions the assistant may take, as JSON-schema tools. Issues (every field, clone, rank, links, comments, log work, watch, vote, triage, archive, delete, restore), sprints, releases, goals, pages (create, read, edit, move, archive, privacy, page into issues), drafts (retro, release notes, status update, spec), project (rename, labels, WIP limits, saved views, recurring, clear), search, summaries, navigation to every view, page and Settings section, and appearance. Full list: [guide/assistant.md](guide/assistant.md#every-tool) |
+| Built-in engine | `packages/core/src/assistant/engine.ts` | Understands everyday requests offline with no model. It reads clause by clause and handles dates, people, priorities, points and labels, bulk filter queries, typos, "it" after a create, and follow-ups ("same for", "oops, I meant…"). If it understands only part of a request, it runs that part and names the rest. Answers instantly. Design: [decisions/005](decisions/005-assistant.md) |
+| Replies when nothing ran | `packages/core/src/assistant/fallback.ts` | Small talk, a capabilities list, pointers to Settings for things that live there (statuses, people, automations, emptying the Trash), and "I left out X" for partial misses |
+| Executor | `packages/core/src/assistant/execute.ts` | Runs tool calls with the same permission checks and history as clicking. `resolveCalls` turns filter queries into exact keys first. Deleting, archiving, clearing and completing a sprint ask first. Fields it sets get a sparkle on the issue page, with the request as the tooltip |
+| Undo | `packages/core/src/library.ts` | Each answer is folded into one named undo entry (`undoMarker`, `foldUndoSince`). Undo under an answer reverts it only while nothing newer was saved (`undoIfNewest`) |
+| Plans and limits | `packages/core/src/assistant/plan.ts` | A model's answer with two or more changes, any answer with more than five, or a bulk query touching more than one issue, is shown as a plan first: tick or untick steps, then Apply. More than 25 changes in one request are refused |
+| Regression corpus | `packages/core/src/assistant-corpus.test.ts` | 236 real requests with the expected tool and arguments, plus safety properties. Every gap found in use becomes a row here |
 | Action log | Settings → Assistant | The last 200 requests the assistant acted on, kept on this Mac apart from the projects (they don't sync). Turn on *Keep examples* to also keep what the model saw, then *Export training data* gives JSONL for `ml/train.py`; undone answers and failed steps are left out |
-| Model slot | `packages/core/src/assistant/model.ts` | Anything the engine can't place goes to **your model** through any OpenAI-compatible server on this machine (llama.cpp, Ollama, LM Studio, vLLM). Set it in **Settings → Assistant** |
+| Model slot | `packages/core/src/assistant/model.ts` | Anything the engine can't place goes to Hermione AI or **your model** through any OpenAI-compatible server on this machine (llama.cpp, Ollama, LM Studio, vLLM). The model can call read tools and see their results, up to 4 rounds, before it answers. Set it in **Settings → Assistant** |
 | Training kit | `ml/` | Generates training data from the tool catalog, fine-tunes on RunPod, evaluates, exports a GGUF the app can run |
 
 The built-in engine keeps working whether or not a model is connected, so the
@@ -26,7 +29,7 @@ assistant is never worse than today while you experiment.
 
 Teaching a model English from nothing costs millions of dollars of compute.
 Hermione doesn't need that: it needs a model that already reads English well to
-become very good at one narrow job, which is turning requests into these 17
+become very good at one narrow job, which is turning requests into these
 tool calls with the right issue keys, names and dates. That is a fine-tune: a
 few hours on one rented GPU, for a few dollars a run.
 
@@ -104,6 +107,45 @@ Done in 0.3.0: `llama-server` ships inside the app (llama.cpp `b12823`, pinned i
 - **Voice.** whisper.cpp for "hold ⌥ and talk", fully on-device.
 - **Preference learning.** Use kept-vs-undone results for a DPO pass so it
   learns your habits.
+
+## Next training run (after the November 2026 overhaul)
+
+The published Hermione AI 2B was trained on the first 19 workspace tools (plus
+2 web tools). The app now has 54 tools, and the model gets read results back
+before it answers. Until the model is retrained, the built-in engine covers the
+new tools for common phrasings. Free-form requests that reach the model can only
+use the tools it knows.
+
+What the next run should teach, in order of value:
+
+1. **The 35 tools it hasn't seen.** Generators exist in
+   `ml/generate_dataset.py`: `g_remove_part`, `g_fields`, `g_issue_actions`,
+   `g_sprint_edit`, `g_release_goal`, `g_pages_more`, `g_nav_more`. Run
+   `pnpm ai:schema` first so `ml/tools.json` matches the app.
+2. **Look, then answer.** Rows where the model calls `search_issues`,
+   `issue_details`, `read_page` or `summarize`, gets a `tool` message with the
+   result, and then answers in words or makes the change. Example: "which of my
+   issues is most urgent?" or "summarise the open bugs". These rows don't exist
+   yet. They need the tool-result turn format the web research rows already use
+   (`WEB_STEP`), applied to read tools.
+3. **Safety habits.** Removing part of an issue is an update, never a delete.
+   Settings-only requests get a pointer, not an issue (`g_settings_only`). A
+   change to "all X" is one call with a `query`, not a list of keys (`g_bulk`).
+   Wiping the project is `clear_project`.
+4. **Follow-ups across turns.** "Same for AB-6", "AB-7 too", "no, AB-6",
+   "oops, I meant in progress", with the previous answer in the history
+   (`g_follow_up` and `g_correction`, to be extended to the new tools).
+5. **The open page.** The context now says `The open page is “<title>”.` Add rows for
+   "summarise this", "turn this into tasks" and "add a section about…" with a
+   page open.
+6. **Evaluation.** Besides `ml/eval.py` on the generated test set, score the
+   model on the 236 rows of `assistant-corpus.test.ts`, exported as eval
+   cases. Ship only if it beats the current 92.6% exact match on the old test
+   set and passes every safety row.
+
+Budget: the same shape as the last run (2B and 2B + Web on one RTX 4090, about
+2–3 hours with export and eval) is **about $5–15**, or $0 on a Mac. A 4B attempt
+adds about the same again.
 
 ## Running a fine-tune on RunPod
 
@@ -186,7 +228,9 @@ fine-tunes of 7B+ models or training a model to write long documents.
   local or private network addresses are never fetched.
 - Every action goes through the same permission checks as the interface, is
   recorded in issue history, and can be undone with one click or ⌘Z.
-- Completing a sprint and archiving issues always ask first.
+- Deleting, archiving, clearing the project and completing a sprint always ask
+  first. Deleted things stay in the Trash for 30 days.
+- Undo under an answer reverts exactly that answer, never a newer change.
 - More than five changes, or more than one from a model, are shown as a plan to
   approve first; more than 25 in one request are refused.
 - The training data is synthetic; your real requests are used only if you
