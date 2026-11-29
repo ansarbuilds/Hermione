@@ -588,6 +588,14 @@ async function step(io: AssistantIO, slug: string, call: ToolCall, request?: str
 
     case "delete_comment": {
       const issue = findIssue(workspace, String(a.key ?? ""));
+      if (a.all === true) {
+        // Only your own: other people's comments are theirs to delete.
+        const yours = issue.comments.filter((comment) => comment.authorId === meId);
+        if (!yours.length) throw new Error(`You haven't commented on ${issue.key}.`);
+        await io.commitAll(slug, yours.map((comment) => ({ type: "comment.delete", target: "issue", targetId: issue.id, commentId: comment.id })));
+        const others = issue.comments.length - yours.length;
+        return `Deleted your ${plural(yours.length, "comment")} on **${issue.key}**.${others ? ` Left ${plural(others, "comment")} by other people.` : ""}`;
+      }
       const mine = [...issue.comments].reverse().find((comment) => comment.authorId === meId);
       if (!mine) throw new Error(`You haven't commented on ${issue.key}.`);
       await io.commit(slug, { type: "comment.delete", target: "issue", targetId: issue.id, commentId: mine.id });
@@ -929,7 +937,15 @@ async function step(io: AssistantIO, slug: string, call: ToolCall, request?: str
       if (!trash.length) throw new Error("The Trash is empty.");
       const keys = list(a.keys).map((key) => key.toUpperCase());
       const titles = list(a.pages).map((title) => title.toLowerCase());
-      const picked = a.all === true || (!keys.length && !titles.length) ? trash : trash.filter((item) => (item.issue && keys.includes(item.issue.key.toUpperCase())) || (item.page && titles.some((title) => item.page!.title.toLowerCase().includes(title))));
+      if (a.all !== true && !keys.length && !titles.length) throw new Error("What should I bring back? Name an issue (“restore HER-5”), a page, or say “restore everything from the Trash”.");
+      // A page title matches exactly first; only when nothing does, by part of the title.
+      const pageMatches = (title: string) => {
+        const pages = trash.filter((item) => item.page);
+        const exact = pages.filter((item) => item.page!.title.toLowerCase() === title);
+        return exact.length ? exact : pages.filter((item) => item.page!.title.toLowerCase().includes(title));
+      };
+      const wantedPages = new Set(titles.flatMap((title) => pageMatches(title).map((item) => item.id)));
+      const picked = a.all === true ? trash : trash.filter((item) => (item.issue && keys.includes(item.issue.key.toUpperCase())) || wantedPages.has(item.id));
       const missing = keys.filter((key) => !trash.some((item) => item.issue?.key.toUpperCase() === key));
       if (!picked.length) throw new Error(`${[...keys, ...list(a.pages)].join(", ")} ${keys.length + titles.length === 1 ? "isn't" : "aren't"} in the Trash.`);
       await io.commit(slug, { type: "trash.restore", ids: picked.map((item) => item.id) });

@@ -74,10 +74,14 @@ Needs macOS 11 or later on Apple silicon. Full steps and fixes:
 
 Press **⌘J**. A built-in engine answers common requests offline in
 milliseconds. Anything it can't place goes to a model: **Hermione AI** on your
-Mac, or your own llama.cpp, Ollama or LM Studio server. It works through 21
-tools (19 for the workspace, 2 for the web), shows a plan before more than five
-changes, always asks before archiving or closing a sprint, and every answer can
-be undone. [How it works](docs/guide/assistant.md)
+Mac, or your own llama.cpp, Ollama or LM Studio server. It works through 56
+tools (54 for the workspace, 2 for the web), can look things up in the project
+before it answers, takes follow-ups like "same for HER-6" or "oops, I meant in
+progress", shows a plan before more than five changes, always asks before
+deleting, archiving, clearing the project or closing a sprint, and every answer
+is one Undo. The published Hermione AI model knows the first 21 tools; the
+built-in engine covers the rest until it's retrained.
+[How it works](docs/guide/assistant.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/assistant-plan-dark.webp">

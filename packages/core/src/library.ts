@@ -360,10 +360,30 @@ export function createLibrary(store: Store) {
     return run;
   }
 
-  /** When the newest undo step was saved: a marker for "what's there now". */
+  /**
+   * A marker for "what's there now": when the newest undo step was saved, or,
+   * for an older step with no time on it, how deep the history was
+   * (`depth:N`). Null when there is no history yet.
+   */
   async function undoMarker(slug: string): Promise<string | null> {
-    const top = (await readUndo())[slug]?.undo.at(-1);
-    return top && isPatch(top) ? (top.at ?? null) : null;
+    const steps = (await readUndo())[slug]?.undo ?? [];
+    const top = steps.at(-1);
+    if (!top) return null;
+    return isPatch(top) && top.at ? top.at : `depth:${steps.length}`;
+  }
+
+  /** Where the steps saved after `before` start, or -1 when that can't be known. */
+  function stepsAfter(steps: UndoEntry[], before: string | null): number {
+    if (!before) return 0;
+    if (before.startsWith("depth:")) {
+      const depth = Number(before.slice(6));
+      // A full history may have dropped old steps, so the count no longer says where "before" was.
+      return Number.isInteger(depth) && depth <= steps.length && steps.length < undoDepth ? depth : -1;
+    }
+    const index = steps.findIndex((step) => isPatch(step) && step.at === before);
+    // Gone from a full history: every step left was saved after it.
+    if (index < 0) return steps.length >= undoDepth ? 0 : -1;
+    return index + 1;
   }
 
   /**
@@ -376,8 +396,9 @@ export function createLibrary(store: Store) {
       const stacks = await readUndo();
       const entry = stacks[slug];
       if (!entry?.undo.length) return null;
-      const from = before ? entry.undo.findIndex((step) => isPatch(step) && step.at === before) + 1 : 0;
-      if (before && from === 0) return null;
+      const from = stepsAfter(entry.undo, before);
+      // Never fold in steps that came before the answer: one Undo must take back only what it did.
+      if (from < 0) return null;
       const steps = entry.undo.slice(from);
       if (!steps.length) return null;
       const current = workspaceIn(await readStore(), slug);
@@ -393,13 +414,17 @@ export function createLibrary(store: Store) {
     return run as Promise<string | null>;
   }
 
-  /** Undo the step with this marker, only if nothing has been saved since. */
-  async function undoIfNewest(slug: string, marker: string): Promise<"undone" | "later" | "gone"> {
-    const entry = (await readUndo())[slug];
-    const index = entry?.undo.findIndex((step) => isPatch(step) && step.at === marker) ?? -1;
-    if (index < 0) return "gone";
-    if (index !== entry!.undo.length - 1) return "later";
-    return (await stepHistory(slug, "undo")) ? "undone" : "gone";
+  /** Undo the step with this marker, only if nothing has been saved since. Checked and undone in one go, so no save can slip in between. */
+  function undoIfNewest(slug: string, marker: string): Promise<"undone" | "later" | "gone"> {
+    const run = queue.then(async () => {
+      const entry = (await readUndo())[slug];
+      const index = entry?.undo.findIndex((step) => isPatch(step) && step.at === marker) ?? -1;
+      if (index < 0) return "gone" as const;
+      if (index !== entry!.undo.length - 1) return "later" as const;
+      return (await stepNow(slug, "undo", 1)) ? ("undone" as const) : ("gone" as const);
+    });
+    queue = run.catch(() => {});
+    return run;
   }
 
   async function undoDepthFor(slug: string): Promise<{ undo: number; redo: number }> {
@@ -416,7 +441,14 @@ export function createLibrary(store: Store) {
 
   /** Step back (or forward, with `redo`) `count` saved changes. Resolves false when there is nothing to do. */
   function stepHistory(slug: string, direction: "undo" | "redo", count = 1): Promise<boolean> {
-    const run = queue.then(async () => {
+    const run = queue.then(() => stepNow(slug, direction, count));
+    queue = run.catch(() => {});
+    return run;
+  }
+
+  /** Step through the history; the caller holds the queue. */
+  async function stepNow(slug: string, direction: "undo" | "redo", count: number): Promise<boolean> {
+    {
       const stacks = await readUndo();
       const entry = stacks[slug];
       const from = direction === "undo" ? entry?.undo : entry?.redo;
@@ -437,9 +469,7 @@ export function createLibrary(store: Store) {
       await save(data);
       await writeUndo(stacks);
       return true;
-    });
-    queue = run.catch(() => {});
-    return run;
+    }
   }
 
   /**

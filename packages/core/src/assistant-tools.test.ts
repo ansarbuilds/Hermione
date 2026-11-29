@@ -76,3 +76,41 @@ test("one answer is one undo step, and it only undoes while nothing came after",
   assert.equal(back.priority, a!.priority, "both changes of the answer came back at once");
   assert.equal(await library.undoIfNewest("hermione", folded!), "gone");
 });
+
+test("one answer's Undo never takes back what came before it, even after an old-style history step", async () => {
+  const store = new MemoryStore();
+  const library = createLibrary(store);
+  const io: AssistantIO = { read: library.readWorkspace, commit: library.commit, commitAll: library.commitAll };
+  const read = async () => (await library.readWorkspace("hermione"))!;
+  const [a, b] = (await read()).issues;
+  // A change by hand, saved by an older version: its undo step has no time on it.
+  await library.commit("hermione", { type: "issue.update", issueIds: [b!.id], fields: { priority: "lowest" } });
+  const stacks = JSON.parse((await store.read("undo"))!);
+  for (const step of stacks.hermione.undo) delete step.at;
+  await store.write("undo", JSON.stringify(stacks));
+
+  const marker = await library.undoMarker("hermione");
+  assert.ok(marker, "a history with steps always gives a marker");
+  await run(io, [{ tool: "update_issues", args: { keys: [a!.key], priority: "highest" } }]);
+  const folded = await library.foldUndoSince("hermione", marker, "Assistant: “test”");
+  assert.ok(folded);
+  assert.equal(await library.undoIfNewest("hermione", folded!), "undone");
+  const now = await read();
+  assert.equal(now.issues.find((issue) => issue.id === a!.id)!.priority, a!.priority, "the answer is undone");
+  assert.equal(now.issues.find((issue) => issue.id === b!.id)!.priority, "lowest", "the earlier change by hand stays");
+});
+
+test("deleting all comments deletes only your own; restoring needs to say what", async () => {
+  const { io, read } = await setup();
+  const key = (await read()).issues[0]!.key;
+  await run(io, [{ tool: "comment", args: { key, text: "one" } }, { tool: "comment", args: { key, text: "two" } }]);
+  const mine = (await read()).issues[0]!.comments.length;
+  const done = await run(io, [{ tool: "delete_comment", args: { key, all: true } }], true);
+  assert.ok(done.steps[0]!.ok, done.steps[0]!.text);
+  assert.ok((await read()).issues[0]!.comments.length <= mine - 2);
+
+  await run(io, [{ tool: "delete_issues", args: { keys: [key] } }], true);
+  const vague = await run(io, [{ tool: "restore_from_trash", args: {} }]);
+  assert.equal(vague.steps[0]!.ok, false, "no arguments doesn't bring back the whole Trash");
+  assert.ok((await run(io, [{ tool: "restore_from_trash", args: { keys: [key] } }])).steps[0]!.ok);
+});

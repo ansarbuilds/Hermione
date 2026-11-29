@@ -19,7 +19,10 @@ The same notes appear in the app once, right after each update.
   limits, log time, watch, rank, clone and triage issues, change the sprint
   goal or length, and open any view, page or Settings section.
 - **Safer changes.** Removing a label or a date never deletes the issue.
-  Questions never change anything. Things that live in Settings get a pointer
+  Questions never change anything, even after "actually" or "sorry". "Remove
+  everything from the sprint" moves it to the backlog, "delete everything
+  assigned to sam" deletes only Sam's issues, and neither is ever read as
+  clearing the whole project. Things that live in Settings get a pointer
   there instead of a stray issue.
 - **Undo that undoes the right thing.** Each answer is one step in History,
   named after what you asked. Undo under an older answer won't take back a newer

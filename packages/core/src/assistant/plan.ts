@@ -59,7 +59,7 @@ export function describe(call: ToolCall): string {
     case "comment":
       return `Comment on ${a.key ?? quote(a.page)}: ${quote(String(a.text ?? "").slice(0, 80))}`;
     case "delete_comment":
-      return `Delete your latest comment on ${a.key}`;
+      return a.all === true ? `Delete all your comments on ${a.key}` : `Delete your latest comment on ${a.key}`;
     case "clone_issue":
       return `Copy ${a.key} as a new issue`;
     case "rank_issue":
@@ -127,7 +127,7 @@ export function describe(call: ToolCall): string {
     case "delete_issues":
       return `Delete ${which(a)} (to the Trash for 30 days)`;
     case "restore_from_trash":
-      return a.all === true || (!Array.isArray(a.keys) && !Array.isArray(a.pages)) ? "Restore everything in the Trash" : `Restore ${[keys(a.keys), keys(a.pages)].filter(Boolean).join(", ")} from the Trash`;
+      return a.all === true ? "Restore everything in the Trash" : `Restore ${[keys(a.keys), keys(a.pages)].filter(Boolean).join(", ")} from the Trash`;
     case "clear_project": {
       const c = (a.counts ?? {}) as Partial<Record<"issues" | "pages" | "sprints" | "releases", number>>;
       if (!a.counts) return "Clear the whole project: every issue and page to the Trash, all sprints and releases removed";

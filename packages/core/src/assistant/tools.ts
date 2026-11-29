@@ -175,7 +175,7 @@ export const tools: ToolSpec[] = [
     kind: "write",
     parameters: obj({ key: { type: "string", description: "An issue key" }, page: { type: "string", description: "Or a page title" }, text: { type: "string" } }, ["text"]),
   },
-  { name: "delete_comment", description: "Delete my latest comment on an issue.", kind: "write", confirm: true, parameters: obj({ key: { type: "string" } }, ["key"]) },
+  { name: "delete_comment", description: "Delete my latest comment on an issue, or all of mine with all: true. Other people's comments are never deleted.", kind: "write", confirm: true, parameters: obj({ key: { type: "string" }, all: { type: "boolean" } }, ["key"]) },
   { name: "log_work", description: "Log time spent on an issue, like '2h' or '1h 30m'.", kind: "write", parameters: obj({ key: { type: "string" }, time: { type: "string" }, note: { type: "string" } }, ["key", "time"]) },
   { name: "watch_issue", description: "Start or stop watching an issue.", kind: "write", parameters: obj({ key: { type: "string" }, on: { type: "boolean", description: "false to stop watching" } }, ["key"]) },
   { name: "vote_issue", description: "Vote for an issue, or take the vote back.", kind: "write", parameters: obj({ key: { type: "string" }, on: { type: "boolean", description: "false to take the vote back" } }, ["key"]) },
@@ -199,7 +199,7 @@ export const tools: ToolSpec[] = [
   { name: "delete_issues", description: "Delete issues, by key or by query. They go to the Trash for 30 days and can be restored.", kind: "write", confirm: true, parameters: obj({ keys: keyList, query }) },
   {
     name: "restore_from_trash",
-    description: "Bring deleted issues or pages back from the Trash: by key or page title, or everything.",
+    description: "Bring deleted issues or pages back from the Trash: by key or page title, or everything with all: true.",
     kind: "write",
     parameters: obj({ keys: keyList, pages: { type: "array", items: { type: "string" }, description: "Page titles" }, all: { type: "boolean" } }),
   },

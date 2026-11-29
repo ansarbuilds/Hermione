@@ -604,12 +604,15 @@
       "type": "function",
       "function": {
         "name": "delete_comment",
-        "description": "Delete my latest comment on an issue.",
+        "description": "Delete my latest comment on an issue, or all of mine with all: true. Other people's comments are never deleted.",
         "parameters": {
           "type": "object",
           "properties": {
             "key": {
               "type": "string"
+            },
+            "all": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -851,7 +854,7 @@
       "type": "function",
       "function": {
         "name": "restore_from_trash",
-        "description": "Bring deleted issues or pages back from the Trash: by key or page title, or everything.",
+        "description": "Bring deleted issues or pages back from the Trash: by key or page title, or everything with all: true.",
         "parameters": {
           "type": "object",
           "properties": {

@@ -156,3 +156,33 @@ Everything above P3 #3 is fixed in code and covered by tests:
 
 **Still open: P3 #3.** The Hermione AI model has to be retrained on the new
 tools and the read-tool loop. That needs a training run (budget).
+
+## Follow-up review (2026-11-28, before merge)
+
+A review of the branch found four problems the corpus didn't cover. All are
+fixed, with tests:
+
+- **Questions read as corrections.** After an answer, "actually, what's
+  blocked?" or "no, I'm done for today" became an update to the last issue, and
+  took the last answer back first. A correction is now only a bare value (a
+  status, priority, person, date, type or key); anything else is read as a new
+  request with the "actually"/"sorry" dropped.
+- **A correction undid before it was sure.** The last answer was taken back
+  before the fix was checked, so a fix that needed a plan or an OK, or matched
+  nothing, left neither. Now the undo runs only when the fix runs at once; if
+  the fix fails, the last answer is redone. The chat marks the corrected answer
+  undone.
+- **Narrow deletes read as clearing the project.** "Remove everything from the
+  sprint", "delete everything assigned to sam", "delete the page called Notes"
+  and "clear the due dates on all bugs" no longer become `clear_project` or
+  `delete_issues` on everything. A delete or archive by query never falls back
+  to "all" unless the words say only "all issues".
+- **Undo could fold in older history.** When the newest undo step predated
+  markers, one answer's Undo also took back everything before it. Markers now
+  fall back to the history depth, a history that can't be placed is never
+  folded, and "undo only if newest" is checked and done in one step.
+
+Smaller: web routing only treats this project's own keys as project talk (so
+"gpt-4" can go to the web), `restore_from_trash` with nothing named asks instead
+of restoring everything, page titles match exactly first, and "remove all
+comments on X" deletes all of *your* comments rather than only the latest.
