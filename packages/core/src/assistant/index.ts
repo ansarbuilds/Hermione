@@ -12,3 +12,4 @@ export * from "./web";
 export * from "./plan";
 export * from "./drafts";
 export * from "./learn";
+export * from "./fallback";

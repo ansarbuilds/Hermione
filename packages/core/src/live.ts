@@ -31,6 +31,8 @@ export function createLive(library: Library) {
   const shown = new Map<string, Workspace>();
   const pending: Pending[] = [];
   const listeners = new Set<() => void>();
+  // Saves started and not yet finished (read back), whether or not the workspace was on screen.
+  let inflight = 0;
 
   const notify = () => {
     for (const listener of listeners) listener();
@@ -72,15 +74,22 @@ export function createLive(library: Library) {
   /** Several changes as one: shown together, saved together, one undo step. */
   async function commitAll(slug: string, changes: Change[]): Promise<unknown[]> {
     if (!changes.length) return [];
+    inflight += 1;
     const seed = newSeed();
     const current = shown.get(slug);
     const item: Pending = { slug, changes, seed };
     if (current) {
       // Refused changes (no permission, bad input) fail here, before anything is saved.
-      shown.set(slug, applied(current, changes, seed).workspace);
+      try {
+        shown.set(slug, applied(current, changes, seed).workspace);
+      } catch (error) {
+        inflight -= 1;
+        notify();
+        throw error;
+      }
       pending.push(item);
-      notify();
     }
+    notify();
     try {
       return await library.commitAll(slug, changes, seed);
     } catch (error) {
@@ -93,6 +102,7 @@ export function createLive(library: Library) {
       const index = pending.indexOf(item);
       if (index >= 0) pending.splice(index, 1);
       await load(slug).catch(() => rebuild(slug));
+      inflight -= 1;
       notify();
     }
   }
@@ -109,8 +119,8 @@ export function createLive(library: Library) {
     commitAll,
     /** The workspace as shown, or null when it isn't loaded. Same object until something changes. */
     get: (slug: string) => shown.get(slug) ?? null,
-    /** Changes still saving, across all workspaces. */
-    saving: () => pending.length,
+    /** Saves still running, across all workspaces. Leaving the page before they finish would lose them. */
+    saving: () => inflight,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

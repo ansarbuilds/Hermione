@@ -81,6 +81,8 @@ export function describeChange(change: Change, workspace: Workspace): string {
       return `Restored ${change.ids.length === 1 ? "an item" : `${change.ids.length} items`} from the Trash`;
     case "trash.purge":
       return "Emptied part of the Trash";
+    case "project.clear":
+      return `Cleared the project (${change.parts.join(", ")})`;
     case "automation.save":
       return change.rule.id ? "Changed an automation rule" : "Added an automation rule";
     case "automation.delete":

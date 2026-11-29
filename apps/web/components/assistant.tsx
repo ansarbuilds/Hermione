@@ -3,8 +3,7 @@
 import { keyCaps, keyText, useApple } from "@/lib/platform";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ask, confirmSteps, markUndone, type AssistantAnswer } from "@/app/assistant-actions";
-import { undoLast } from "@/app/w/[workspace]/settings/actions";
+import { ask, confirmSteps, markUndone, redoLast, undoAnswer, type AssistantAnswer } from "@/app/assistant-actions";
 import { describe, type PlanStep, type ToolCall } from "@hermione/core/assistant";
 import { updateAppearance } from "./appearance";
 import { Icon } from "./icons";
@@ -24,6 +23,10 @@ type Message =
       /** The request this answers, for the action log when a plan or confirm runs. */
       request?: string;
       logId?: string;
+      /** What this answer did, for "same for HER-6" and "oops, I meant…". */
+      calls?: ToolCall[];
+      /** This answer's own undo step. */
+      undo?: string;
       source?: string;
       sources?: { title: string; url: string }[];
       searches?: string[];
@@ -50,6 +53,8 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
   const input = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const currentKey = /\/issues\/([A-Z][A-Z0-9]{1,9}-\d+)/.exec(pathname)?.[1] ?? null;
+  const pageSlug = /\/pages\/([^/?#]+)/.exec(pathname)?.[1];
+  const currentPage = pageSlug && pageSlug !== "new" ? decodeURIComponent(pageSlug) : null;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -97,6 +102,9 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
           break;
         case "navigate":
           if (a.issue) router.push(`/w/${slug}/issues/${a.issue.toUpperCase()}`);
+          else if (a.pageSlug) router.push(`/w/${slug}/pages/${encodeURIComponent(a.pageSlug)}`);
+          else if (a.page) break;
+          else if (a.section || a.view === "settings" || a.view === "trash") router.push(`/w/${slug}/settings?section=${a.view === "trash" ? "trash" : (a.section ?? "you")}`);
           else router.push(`/w/${slug}${a.view && a.view !== "home" ? `/${a.view}` : ""}`);
           break;
       }
@@ -112,7 +120,11 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
         if (call.tool === "set_density") return `Made it ${a.density}.`;
         if (call.tool === "set_text_size") return `Text is now ${a.size}.`;
         if (call.tool === "toggle_sidebar") return "Toggled the sidebar.";
-        if (call.tool === "navigate") return `Opened ${a.issue ?? a.view}.`;
+        if (call.tool === "navigate") {
+          if (a.page) return a.pageSlug ? `Opened ${a.page}.` : "";
+          if (a.section) return `Opened Settings → ${a.section}.`;
+          return `Opened ${a.issue ?? (a.view === "trash" ? "the Trash" : (a.view ?? "home").replace("-", " "))}.`;
+        }
         return "";
       })
       .filter(Boolean)
@@ -132,6 +144,8 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
         plan: answer.plan?.map((step) => ({ ...step, on: true })),
         request,
         logId: answer.logId,
+        calls: answer.calls,
+        undo: answer.undo,
         source: answer.source,
         sources: answer.sources,
         searches: answer.searches,
@@ -170,13 +184,49 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
     if (!request || pending) return;
     setText("");
     const history = messages.slice(-8).map((message) => ({ role: message.role, content: message.text }));
+    const lastIndex = messages.length - 1;
+    const last = messages[lastIndex];
+    const said = request.toLowerCase().replace(/[.!]+$/, "").trim();
+    const waiting = last?.role === "assistant" && (last.confirm || last.plan);
+    // "Yes" / "cancel" answer the question on screen; "undo" / "redo" act on the last answer.
+    if (waiting && /^(y|yes|yep|yeah|sure|ok|okay|confirm|do it|go ahead|yes please|yes do it|ok do it|go for it|apply|apply it)$/.test(said)) {
+      setMessages((current) => [...current, { role: "user", text: request }]);
+      if (last.plan) void apply(lastIndex);
+      else void confirm(lastIndex, last.confirm!);
+      return;
+    }
+    if (waiting && /^(n|no|nope|cancel|stop|don'?t|never ?mind|nvm|forget it|no thanks)$/.test(said)) {
+      setMessages((current) => [...current.map((m, i) => (i === lastIndex && m.role === "assistant" ? { ...m, confirm: undefined, plan: undefined } : m)), { role: "user", text: request }, { role: "assistant", text: "Cancelled. Nothing changed.", changes: 0 }]);
+      return;
+    }
+    if (/^(undo|undo (that|it|this|the last (one|change|thing))|take (that|it) back|revert (that|it))$/.test(said)) {
+      setMessages((current) => [...current, { role: "user", text: request }]);
+      const target = [...messages.keys()].reverse().find((i) => { const m = messages[i]; return m?.role === "assistant" && m.changes > 0 && !m.undone; });
+      if (target === undefined) setMessages((current) => [...current, { role: "assistant", text: "There's nothing of mine to undo in this chat.", changes: 0 }]);
+      else void undo(target, true);
+      return;
+    }
+    if (/^(redo|redo (that|it)|put (it|that) back)$/.test(said)) {
+      setMessages((current) => [...current, { role: "user", text: request }]);
+      const result = await redoLast(slug);
+      setMessages((current) => [...current, { role: "assistant", text: result.ok && result.value ? "Redone." : "There's nothing to redo.", changes: 0 }]);
+      if (result.ok && result.value) router.refresh();
+      return;
+    }
+    const before = [...messages].reverse().find((m) => m.role === "assistant" && m.calls?.length);
+    const previous = before?.role === "assistant" ? { calls: before.calls!, undo: before.undone ? null : (before.undo ?? null) } : null;
     setMessages((current) => [...current, { role: "user", text: request }]);
     setPending(true);
-    const result = await ask(slug, request, history, currentKey);
+    const result = await ask(slug, request, history, { key: currentKey, page: currentPage }, previous);
     setPending(false);
     if (!result.ok) {
       setMessages((current) => [...current, { role: "assistant", text: `⚠️ ${result.error}`, changes: 0 }]);
       return;
+    }
+    // A correction took back the answer it fixes: show that one as undone, so its Undo isn't offered twice.
+    if (result.value.undidPrevious && before) {
+      if (before.role === "assistant" && before.logId) void markUndone(before.logId);
+      setMessages((current) => current.map((m) => (m === before && m.role === "assistant" ? { ...m, undone: true } : m)));
     }
     absorb(result.value, request);
   }
@@ -193,16 +243,19 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
     else toast({ message: result.error, tone: "error" });
   }
 
-  async function undo(index: number, count: number) {
-    for (let i = 0; i < count; i += 1) {
-      const result = await undoLast(slug, "undo");
-      if (!result.ok) break;
-    }
+  /** Undo exactly this answer's changes, and only while nothing has been saved since. */
+  async function undo(index: number, fromChat = false) {
     const message = messages[index];
-    if (message?.role === "assistant" && message.logId) void markUndone(message.logId);
-    setMessages((current) => current.map((message, i) => (i === index && message.role === "assistant" ? { ...message, undone: true } : message)));
-    router.refresh();
-    toast("Undone.");
+    if (message?.role !== "assistant") return;
+    const result = await undoAnswer(slug, message.undo ?? null, message.changes);
+    const text = result.ok ? result.value.message : result.error;
+    if (result.ok && result.value.state === "undone") {
+      if (message.logId) void markUndone(message.logId);
+      setMessages((current) => current.map((m, i) => (i === index && m.role === "assistant" ? { ...m, undone: true } : m)));
+      router.refresh();
+    }
+    if (fromChat) setMessages((current) => [...current, { role: "assistant", text, changes: 0 }]);
+    else toast(result.ok && result.value.state === "undone" ? text : { message: text, tone: "error" });
   }
 
   return (
@@ -228,7 +281,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
             {messages.length === 0 ? (
               <div className="assistant-intro">
                 <p>
-                  Hi {firstName}. Tell me what to do, the way you'd tell a teammate. I can create and change issues, plan sprints, write pages, find work, and change how the app looks.
+                  Hi {firstName}. Tell me what to do, the way you'd tell a teammate. I can create and change issues (one or many at once), plan sprints, write and search pages, find work, clean up or start fresh, and change how the app looks.
                 </p>
                 <div className="assistant-suggestions">
                   {suggestionsFor(role).map((item) => (
@@ -250,8 +303,12 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
                   {message.confirm ? (
                     <div className="bubble-actions">
                       <span>{message.confirm.map((call) => describe(call)).join(", ")}?</span>
-                      <button type="button" className="button button-sm" onClick={() => void confirm(index, message.confirm!)}>
-                        Yes, do it
+                      <button
+                        type="button"
+                        className={`button button-sm${message.confirm.some((call) => ["delete_issues", "clear_project", "delete_page", "delete_release", "delete_sprint", "delete_label", "delete_comment"].includes(call.tool)) ? " button-danger" : ""}`}
+                        onClick={() => void confirm(index, message.confirm!)}
+                      >
+                        {message.confirm.some((call) => call.tool === "clear_project") ? "Yes, clear it" : message.confirm.some((call) => ["delete_issues", "delete_page", "delete_release", "delete_sprint", "delete_label", "delete_comment"].includes(call.tool)) ? "Yes, delete" : "Yes, do it"}
                       </button>
                       <button type="button" className="button button-sm button-ghost" onClick={() => setMessages((current) => current.map((m, i) => (i === index && m.role === "assistant" ? { ...m, confirm: undefined, text: `${m.text}\n\nCancelled.` } : m)))}>
                         Cancel
@@ -285,7 +342,7 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
                       {message.undone ? (
                         <span className="muted">Undone.</span>
                       ) : (
-                        <button type="button" className="text-button" onClick={() => void undo(index, message.changes)}>
+                        <button type="button" className="text-button" onClick={() => void undo(index)}>
                           <Icon name="history" size={13} /> Undo {message.changes > 1 ? `these ${message.changes} changes` : "this"}
                         </button>
                       )}

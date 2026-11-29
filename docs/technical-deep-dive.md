@@ -64,7 +64,9 @@ flowchart TB
 
 ## 2. Assistant Tool Surface (`ml/tools.json`)
 
-The assistant exposes **19 workspace tools** (`hermione-2b`) plus **2 web research tools** (`hermione-2b-web`), exported directly from `packages/core/src/assistant/tools.ts` via `pnpm ai:schema`:
+The published models were trained on **19 workspace tools** (`hermione-2b`) plus **2 web research tools** (`hermione-2b-web`), exported directly from `packages/core/src/assistant/tools.ts` via `pnpm ai:schema`. The tables below are that trained surface.
+
+> **Since then (November 28, 2026):** the app has **54 workspace tools**. The new ones cover pages, releases, goals, labels, WIP limits, saved views, recurring tasks, log work, watch, vote, rank, clone, triage and sprint edits. The model can also call read tools and see the results before it answers. The built-in engine handles the new tools today. The model needs a retraining run to use them: see [ai-assistant.md → Next training run](ai-assistant.md#next-training-run-after-the-november-2026-overhaul), the [assistant audit](audit/2026-11-28-assistant-audit.md), and [decision 005](decisions/005-assistant.md).
 
 ### Workspace Tools (19)
 
@@ -209,6 +211,7 @@ gh release upload "$(gh release view --json tagName -q .tagName)" ml/out/models.
 
 ## 7. Next Steps
 
+0. **Retrain on the 54-tool surface and the read-tool loop** ([plan](ai-assistant.md#next-training-run-after-the-november-2026-overhaul)), and gate it on the 236-row assistant corpus as well as the generated test set.
 1. **Data flywheel (30-day dogfooding):** Log real missed intents from daily usage, expand `g_due`, `g_vague`, and `g_draft` generators in `ml/generate_dataset.py`, and re-evaluate.
 2. **4B model fix:** Audit `Qwen3-4B-Instruct-2507`'s Jinja chat template vs `llama-server --jinja` stop tokens so `hermione-4b` and `hermione-4b-web` clear the 85% gate.
 3. **Optional `causal-conv1d` wheel:** Install prebuilt `causal-conv1d` on Runpod to cut `Qwen3.5-2B` training time by ~2×.

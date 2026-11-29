@@ -85,6 +85,12 @@ Comment text is free text, so only where a comment goes is scored.
 The web model adds web lookups (7/8, base 2/8) and answering from research with
 the source named (31/33, base 5/33).
 
+**Trained tool set:** the first 19 workspace tools (plus 2 web tools). The app
+now has 54. Requests for the newer tools (pages, releases, goals, labels, log
+work, rank, clone and more) are answered by the built-in engine. This model
+doesn't call those tools until it's retrained (`docs/ai-assistant.md`, "Next
+training run").
+
 **Where it still slips:** relative due dates ("next monday" landing a day off),
 "this sprint" written as the sprint's name instead of `current`, and some vague
 requests. Hermione shows every multi-step change as a plan you can untick before
@@ -115,7 +121,7 @@ The model is trained on exactly that shape; it is not a general chat model.
 {
   "model": "hermione",
   "temperature": 0.1,
-  "tools": ["…the 19 tools from ml/tools.json…"],
+  "tools": ["…the tools from ml/tools.json (the published model knows the first 19)…"],
   "messages": [
     { "role": "system", "content": "You are Hermione's assistant… Project HER. Statuses: To do, In progress, In review, Done. People: @priya, @noah…" },
     { "role": "user", "content": "create a bug: export button does nothing, high priority, for @noah due friday" }

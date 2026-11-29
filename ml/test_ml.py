@@ -62,14 +62,14 @@ class Dataset(unittest.TestCase):
         for row in self.offline + self.web:
             system = row["messages"][0]["content"]
             keys = set(re.findall(r"^([A-Z]+-\d+) \|", system, re.M))
-            handles = set(re.findall(r"@([a-z]+) \(", system)) | {"me"}
+            handles = set(re.findall(r"@([a-z]+) \(", system)) | {"me", "nobody"}
             today = date.fromisoformat(re.search(r"Today: (\d{4}-\d\d-\d\d)", system).group(1))
             for _, name, args in calls_in(row):
                 for key in args.get("keys", []) + ([args["key"]] if "key" in args else []):
                     self.assertIn(key, keys, (row["meta"], args))
                 if "assignee" in args:
                     self.assertIn(args["assignee"], handles, (row["meta"], args))
-                if "due" in args:
+                if args.get("due"):  # "" clears the date
                     self.assertGreaterEqual(date.fromisoformat(args["due"]), today, (row["meta"], args))
 
     def test_searches_keep_the_project_private(self):

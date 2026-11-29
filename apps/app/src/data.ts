@@ -30,6 +30,9 @@ export const {
   exportStore,
   clearUndo,
   squashUndo,
+  undoMarker,
+  foldUndoSince,
+  undoIfNewest,
   undoDepthFor,
   undoHistory,
   stepHistory,
@@ -74,6 +77,22 @@ export async function copyDataTo(_folder: string): Promise<void> {
 // save fails the change rolls back and its error reaches the caller's toast.
 // Listeners re-render, the way router.refresh() re-renders server pages.
 export const live = createLive(library);
+
+// A change shows at once and saves a moment later. Leaving or reloading the
+// window in that moment would drop it, so say so first, and mark the page
+// while saving (data-saving) so tests and tools can wait for it.
+if (typeof window !== "undefined") {
+  const mark = () => {
+    document.documentElement.dataset.saving = live.saving() ? "busy" : "idle";
+  };
+  mark();
+  live.subscribe(mark);
+  window.addEventListener("beforeunload", (event) => {
+    if (!live.saving()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+}
 
 /** Read a workspace from the store into the cache. */
 // Other people's private pages (C35) never reach a view.
