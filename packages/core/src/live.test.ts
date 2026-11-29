@@ -104,3 +104,24 @@ test("quick changes in a row all show, and all save in order", async () => {
   assert.equal(savedIssue.summary, "One");
   assert.equal(savedIssue.priority, "lowest");
 });
+
+test("a save counts as running until it is read back, even for a workspace not on screen, and a refused one never counts", async () => {
+  const store = new GatedStore();
+  const library = createLibrary(store);
+  const live = createLive(library);
+  const issue = (await library.readWorkspace("hermione"))!.issues[0]!;
+  const release = gate(store);
+  const states: number[] = [];
+  live.subscribe(() => states.push(live.saving()));
+  // Not loaded: nothing to show yet, but leaving now would still drop the save.
+  const saving = live.commit("hermione", { type: "issue.update", issueIds: [issue.id], fields: { summary: "Off screen" } });
+  assert.equal(live.saving(), 1);
+  release();
+  await saving;
+  assert.equal(live.saving(), 0);
+  assert.equal(states.at(-1), 0, "listeners hear when saving is done");
+
+  await live.load("hermione");
+  await assert.rejects(live.commit("hermione", { type: "issue.update", issueIds: ["nope"], fields: { summary: "x" } }));
+  assert.equal(live.saving(), 0);
+});
