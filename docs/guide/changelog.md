@@ -7,6 +7,30 @@ description: What changed in each release, newest first.
 
 The same notes appear in the app once, right after each update.
 
+## Next release
+
+- **An assistant that gets what you mean.** It understands far more everyday
+  requests with no model at all: several things in one sentence, typos, "it"
+  for the issue you just made, and follow-ups like "same for HER-6" or "oops, I
+  meant in progress". If it only gets part of a request, it does that part and
+  tells you what it skipped.
+- **28 new things it can do.** Edit and summarise pages, turn a page into
+  tasks, write a spec, create releases and goals, add labels, set column
+  limits, log time, watch, rank, clone and triage issues, change the sprint
+  goal or length, and open any view, page or Settings section.
+- **Safer changes.** Removing a label or a date never deletes the issue.
+  Questions never change anything. Things that live in Settings get a pointer
+  there instead of a stray issue.
+- **Undo that undoes the right thing.** Each answer is one step in History,
+  named after what you asked. Undo under an older answer won't take back a newer
+  change by mistake. Type "undo" or "redo" in the chat too.
+- **Start fresh.** "Clear the project" empties it into the Trash, after asking,
+  and one Undo brings it all back.
+- **Smarter with a model.** Hermione AI or your own model can look things up
+  before answering, and sees the page you have open.
+- **Dates in your time zone.** "Overdue" and "due today" follow your local
+  day, not UTC.
+
 ## 0.3.0 · November 2026
 
 - **Hermione AI on your Mac.** Pro can download Hermione's own model and run the

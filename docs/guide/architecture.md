@@ -72,19 +72,26 @@ never do something the interface wouldn't allow.
 
 ## The assistant
 
-- **Tools:** `packages/core/src/assistant/tools.ts` defines the 19 workspace
+- **Tools:** `packages/core/src/assistant/tools.ts` defines the 54 workspace
   tools with JSON-schema arguments. The built-in engine, the model's tool list
   and the training data are all generated from it; CI fails if `ml/tools.json`
   drifts from it.
 - **Built-in engine:** `engine.ts`, pattern rules for keys, statuses, people,
-  dates, priorities, points, labels and sprints. Answers offline, instantly.
+  dates, priorities, points, labels, sprints, pages, releases and every view.
+  It reads a request clause by clause, remembers the previous answer for
+  follow-ups and corrections, and runs the parts it understood, naming the rest.
+  Answers offline, instantly. A 236-request corpus test guards it.
 - **Model client:** `model.ts` talks to any OpenAI-compatible server
   (`/v1/chat/completions`, temperature 0.1) with the tools, the instructions in
-  `prompt.ts` and the project context. With web on, it runs up to three rounds
-  of `web_search` / `read_web_page` before answering.
+  `prompt.ts` and the project context (including the open issue or page). It
+  can call read tools (search, issue details, read a page, summaries) and see
+  the results, up to four rounds, before answering. With web on, it runs up to
+  three rounds of `web_search` / `read_web_page` too.
 - **Executor:** `execute.ts` and `plan.ts` turn tool calls into ordinary
   workspace changes, enforce the limits (a plan above five changes, at most 25),
-  and describe each step in words.
+  and describe each step in words. Each answer becomes one named undo entry, and
+  Undo under an answer reverts it only while nothing newer was saved. Why it
+  works this way: `docs/decisions/005-assistant.md` in the repository.
 
 ## The model runtime
 
