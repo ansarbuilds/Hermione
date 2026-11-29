@@ -11,6 +11,7 @@ import {
   interpretParts,
   notUnderstood,
   partlyUnderstood,
+  pinDates,
   pingModel,
   resolveCalls,
   review,
@@ -163,7 +164,7 @@ export async function ask(slug: string, text: string, history: ChatTurn[], scree
           return result.steps.map((step) => step.text).join("\n\n") || "Nothing.";
         };
         const answer = await askModel(assistantNet, config, contextFor(workspace, meId, currentKey, currentPage), history, text, baseUrl, readTool);
-        calls = answer.calls;
+        calls = pinDates(answer.calls, text);
         modelReply = answer.reply;
         sources = answer.sources;
         searches = answer.searches;

@@ -29,6 +29,9 @@ The same notes appear in the app once, right after each update.
   change by mistake. Type "undo" or "redo" in the chat too.
 - **Start fresh.** "Clear the project" empties it into the Trash, after asking,
   and one Undo brings it all back.
+- **Dates you can trust.** "Due friday" lands on Friday with a model too: the
+  model is told the weekday and the week ahead, and a day you name is checked
+  by the app's own date reader.
 - **Smarter with a model.** Hermione AI or your own model can look things up
   before answering, and sees the page you have open.
 - **Dates in your time zone.** "Overdue" and "due today" follow your local

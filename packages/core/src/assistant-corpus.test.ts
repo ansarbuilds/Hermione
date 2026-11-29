@@ -398,3 +398,14 @@ test("narrow deletes are never the whole project, and never a delete of everythi
 test("taking things out of the sprint touches only what's in it", () => {
   assert.deepEqual(interpretParts("remove everything from the sprint", ctx).calls, [{ tool: "update_issues", args: { query: "sprint:current", sprint: "backlog" } }]);
 });
+
+test("a model's due date gives way to the day the request names", async () => {
+  const { pinDates } = await import("./assistant/index");
+  const sunday = new Date(2026, 10, 29);
+  const model: ToolCall[] = [{ tool: "create_issue", args: { summary: "Export button does nothing", due: "2026-12-03" } }];
+  assert.equal(pinDates(model, "create a bug: export button does nothing, due friday", sunday)[0]!.args.due, "2026-12-04", "friday after Sunday Nov 29 is Dec 4");
+  assert.equal(pinDates(model, "create a bug, due 2026-12-03", sunday)[0]!.args.due, "2026-12-03", "a date written out is kept");
+  assert.equal(pinDates(model, "create a bug about the export", sunday)[0]!.args.due, "2026-12-03", "no day named: the model's stays");
+  const two: ToolCall[] = [{ tool: "update_issues", args: { keys: ["AB-1"], due: "2026-12-01" } }, { tool: "update_issues", args: { keys: ["AB-2"], due: "2026-12-02" } }];
+  assert.deepEqual(pinDates(two, "AB-1 due tuesday and AB-2 due wednesday", sunday), two, "several dates: left to the model");
+});
