@@ -56,10 +56,23 @@ macOS is being strict about a downloaded file. Run this once, then open it again
 xattr -dr com.apple.quarantine /Applications/Hermione.app
 ```
 
-**The assistant says it didn't catch that.**
+**The assistant says it's not sure what to do.**
 The built-in engine understands plain, common sentences. Try naming the issue key
 and a verb ("move HER-3 to done"), or set up Hermione AI or your own model in
-**Settings → Assistant** for looser language.
+**Settings → Assistant** for looser language. If it says it *can't* do
+something, it names the place in Settings that can. If it understood only part
+of a request, it does that part and tells you which part it skipped.
+
+**Undo under an older answer says other changes came after.**
+Undo under an answer takes back only that answer. If something changed since, it
+won't undo the newer change instead. Open **History** (**⇧⌘H**) to step back to
+before it, or undo the newer changes first.
+
+**How do I start a project fresh?**
+Ask the assistant to "clear the project". After you confirm, every issue and page
+goes to the Trash and sprints and releases are removed. One Undo brings it all
+back. To delete the project itself, use **Settings → Project → Delete this
+project**.
 
 **"I couldn't reach your model."**
 Your model server isn't running at the address in **Settings → Assistant → Your

@@ -74,6 +74,8 @@ export type Change =
   | { type: "project.update"; name: string; description: string }
   | { type: "project.look"; icon?: string | null; color?: string | null }
   | { type: "project.archive"; archived: boolean }
+  /** Start the project fresh: issues and pages go to the Trash, sprints and releases are removed. One undo step. */
+  | { type: "project.clear"; parts: trash.ClearPart[] }
   | { type: "automation.save"; rule: AutomationInput }
   | { type: "automation.delete"; id: string }
   | { type: "goal.save"; id?: string; title: string; quarter: string; description?: string }
@@ -179,6 +181,7 @@ export type Result = {
   "page.update": { previous: PageVersionSource | null; slug: string };
   "page.restore": { previous: PageVersionSource; slug: string };
   "issue.import": { count: number };
+  "project.clear": trash.Cleared;
 };
 export type ResultOf<T extends ChangeType> = T extends keyof Result ? Result[T] : undefined;
 
@@ -228,6 +231,7 @@ export function permissionFor(change: Change): Action {
     case "project.update":
     case "project.look":
     case "project.archive":
+    case "project.clear":
     case "goal.save":
     case "goal.delete":
     case "goal.link":
@@ -475,6 +479,9 @@ export function applyDraft<C extends Change>(draft: Workspace, change: C, ctx: C
       break;
     case "project.update":
       project.updateProject(draft, c);
+      break;
+    case "project.clear":
+      result = trash.clearProject(draft, c.parts, ctx);
       break;
     case "status.save":
       project.saveStatus(draft, c, ctx);

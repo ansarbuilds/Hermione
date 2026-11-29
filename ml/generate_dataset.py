@@ -64,7 +64,9 @@ def make_workspace(rng):
             "points": rng.choice([1, 2, 3, 5, 8, None]),
             "type": rng.choice(["story", "task", "task", "bug", "epic"]),
         })
-    return {"name": name, "key": key, "people": people, "me": people[0], "statuses": statuses, "sprints": sprints, "issues": issues, "today": today}
+    pages = rng.sample(PAGE_TITLES, rng.randint(0, 6))
+    trash = rng.choice([0, 0, 0, 1, 3, 12])
+    return {"name": name, "key": key, "people": people, "me": people[0], "statuses": statuses, "sprints": sprints, "issues": issues, "today": today, "pages": pages, "trash": trash}
 
 
 def context(ws, current=None):
@@ -74,6 +76,8 @@ def context(ws, current=None):
         f"Statuses: {', '.join(ws['statuses'])}.",
         "People: " + ", ".join(f"@{p['handle']} ({p['name']})" for p in ws["people"]) + ".",
         "Sprints: " + (", ".join(f"{s['name']} [{s['state']}]" for s in ws["sprints"]) or "none") + ".",
+        "Pages: " + (", ".join(ws["pages"]) or "none") + ".",
+        f"In the Trash: {ws['trash']} items.",
         "Issues (key | summary | status | priority | assignee | points | type):",
     ]
     for i in ws["issues"]:
@@ -328,7 +332,182 @@ def g_page(rng, ws, cur):
 
 def g_archive(rng, ws, cur):
     keys = [i["key"] for i in rng.sample(ws["issues"], rng.choice([1, 2]))]
-    return rng.choice(["archive {}", "get rid of {}", "remove {} from the board"]).format(" and ".join(keys)), [call("archive_issues", keys=keys)], None
+    return rng.choice(["archive {}", "remove {} from the board", "hide {}, it's old"]).format(" and ".join(keys)), [call("archive_issues", keys=keys)], None
+
+
+def g_delete(rng, ws, cur):
+    keys = [i["key"] for i in rng.sample(ws["issues"], rng.choice([1, 1, 2]))]
+    return rng.choice(["delete {}", "get rid of {}", "trash {}", "remove {}, we won't do it"]).format(" and ".join(keys)), [call("delete_issues", keys=keys)], None
+
+
+def g_clear(rng, ws, cur):
+    """Starting fresh: the request that used to get "I didn't catch that"."""
+    text = rng.choice([
+        "delete everything", "clear the project", "wipe everything, I want to start fresh", "can you clear everything? delete all in this project i am gonna start fresh",
+        "start over from scratch", "reset the whole project", "remove all the data in this project", "I want a clean slate, delete it all",
+        "nuke everything", "empty the project",
+    ])
+    if rng.random() < 0.2:
+        return "delete all the pages", [call("clear_project", parts=["pages"])], None
+    return text, [call("clear_project")], None
+
+
+def g_bulk(rng, ws, cur):
+    """Many issues at once, by a filter query."""
+    done = next((s for s in ws["statuses"] if s.lower() in ("done", "closed", "complete", "shipped")), ws["statuses"][-1])
+    review = next((s for s in ws["statuses"] if "review" in s.lower()), ws["statuses"][1])
+    who = rng.choice(ws["people"][1:] or ws["people"])["handle"]
+    label = rng.choice(LABELS)
+    kind = rng.randrange(7)
+    if kind == 0:
+        return f"move all bugs in {review.lower()} to {done.lower()}", [call("update_issues", query=f'type:bug status:"{review.lower()}"', status=done)], None
+    if kind == 1:
+        return "assign all unassigned bugs to me", [call("update_issues", query="type:bug is:unassigned", assignee="me")], None
+    if kind == 2:
+        return f"give everything labelled {label} to @{who}", [call("update_issues", query=f"label:{label}", assignee=who)], None
+    if kind == 3:
+        return "delete all done issues", [call("delete_issues", query="is:done")], None
+    if kind == 4:
+        return "archive everything that's finished", [call("archive_issues", query="is:done")], None
+    if kind == 5:
+        return "make all overdue issues highest priority", [call("update_issues", query="is:late", priority="highest")], None
+    return "move my open issues to the next sprint", [call("update_issues", query="assignee:me is:open", sprint="next")], None
+
+
+def g_restore(rng, ws, cur):
+    if rng.random() < 0.5:
+        key = rng.choice(ws["issues"])["key"]
+        return rng.choice(["restore {}", "bring {} back", "undelete {}"]).format(key), [call("restore_from_trash", keys=[key])], None
+    return rng.choice(["restore everything from the trash", "bring it all back", "undo the clear, restore everything"]), [call("restore_from_trash", all=True)], None
+
+
+def g_details(rng, ws, cur):
+    key = rng.choice(ws["issues"])["key"]
+    return rng.choice(["tell me about {}", "what is {}?", "what's going on with {}", "give me the rundown on {}", "explain {}"]).format(key), [call("issue_details", key=key)], None
+
+
+def g_link(rng, ws, cur):
+    a, b = [i["key"] for i in rng.sample(ws["issues"], 2)]
+    link, text = rng.choice([("blocks", "{} blocks {}"), ("is_blocked_by", "{} is blocked by {}"), ("duplicates", "{} is a duplicate of {}"), ("relates", "link {} to {}")])
+    return text.format(a, b), [call("link_issues", key=a, link=link, other=b)], None
+
+
+def g_search_pages(rng, ws, cur):
+    topic = rng.choice(["onboarding", "deploys", "the release process", "on-call", "API naming", "code review"])
+    return rng.choice(["what do our docs say about {}?", "find pages about {}", "search the handbook for {}", "is there a page on {}?"]).format(topic), [call("search_pages", text=topic)], None
+
+
+def g_cant(rng, ws, cur):
+    """Asked for something no tool does: say so plainly, never stay silent."""
+    text, reply = rng.choice([
+        ("email the team about the release", "I can't send emails. I can mention people in a comment so it reaches their inbox."),
+        ("invite a new teammate", "Adding people is in Settings → People; I can't do that from chat yet."),
+        ("delete this project permanently", "I can clear everything out (and you can undo it). To delete the project itself, use Settings → Project → Delete this project."),
+        ("add a column called QA to the board", "Board columns are statuses, edited in Settings → Workflow."),
+        ("open a pull request for the login fix", "I can't reach GitHub; I only work with this project's issues, sprints and pages."),
+    ])
+    return text, [], reply
+
+
+def g_remove_part(rng, ws, cur):
+    """Removing part of an issue changes it; it never deletes the issue."""
+    key = rng.choice(ws["issues"])["key"]
+    text, args = rng.choice([
+        ("remove the label frontend from {}", {"remove_labels": ["frontend"]}),
+        ("remove all labels from {}", {"remove_labels": ["*"]}),
+        ("remove me from {}", {"assignee": "nobody"}),
+        ("unassign {}", {"assignee": "nobody"}),
+        ("remove the due date from {}", {"due": ""}),
+        ("delete the description of {}", {"description": ""}),
+        ("clear the points on {}", {"points": None}),
+    ])
+    return text.format(key), [call("update_issues", keys=[key], **args)], None
+
+
+def g_fields(rng, ws, cur):
+    a, b = [i["key"] for i in rng.sample(ws["issues"], 2)]
+    text, args = rng.choice([
+        ("push {}'s deadline by a week", {"due_shift_days": 7}),
+        ("lower the priority of {}", {"priority": "lower"}),
+        ("bump {} up a priority", {"priority": "higher"}),
+        ("make {} a subtask of " + b, {"parent": b}),
+        ("add {} to release 1.0", {"release": "1.0"}),
+        ("add a note to {}: waiting on legal", {"append_description": "waiting on legal"}),
+        ("I'll take {}", {"assignee": "me"}),
+    ])
+    return text.format(a), [call("update_issues", keys=[a], **args)], None
+
+
+def g_issue_actions(rng, ws, cur):
+    key = rng.choice(ws["issues"])["key"]
+    hours = rng.choice(["2h", "30m", "1h 30m", "3h"])
+    return rng.choice([
+        (f"log {hours} on {key}", [call("log_work", key=key, time=hours)], None),
+        (f"I spent {hours} on {key}", [call("log_work", key=key, time=hours)], None),
+        (f"watch {key}", [call("watch_issue", key=key)], None),
+        (f"stop watching {key}", [call("watch_issue", key=key, on=False)], None),
+        (f"move {key} to the top of the backlog", [call("rank_issue", key=key, position="top")], None),
+        (f"clone {key}", [call("clone_issue", key=key)], None),
+        (f"find duplicates of {key}", [call("similar_issues", key=key)], None),
+    ])
+
+
+def g_sprint_edit(rng, ws, cur):
+    goal = rng.choice(["ship sign-in", "fix the checkout bugs", "launch the beta"])
+    return rng.choice([
+        (f"set the sprint goal to {goal}", [call("update_sprint", sprint="current", goal=goal)], None),
+        ("extend the sprint by 3 days", [call("update_sprint", sprint="current", extend_days=3)], None),
+        ("rename the sprint to Beta push", [call("update_sprint", sprint="current", name="Beta push")], None),
+        ("what's the velocity?", [call("summarize", scope="velocity")], None),
+        ("what's on my plate today", [call("summarize", scope="today")], None),
+        ("who's working on what?", [call("summarize", scope="people")], None),
+        ("what should I work on next?", [call("summarize", scope="next")], None),
+    ])
+
+
+def g_release_goal(rng, ws, cur):
+    version = rng.choice(["1.0", "2.1", "0.9 beta", "Spring launch"])
+    return rng.choice([
+        (f"create a release called {version}", [call("create_release", name=version)], None),
+        (f"what's in the {version} release?", [call("summarize", scope="release", release=version)], None),
+        ("create a goal: double weekly signups", [call("create_goal", title="Double weekly signups")], None),
+        ("add a label called security", [call("create_label", name="security")], None),
+        ("set a WIP limit of 3 on In progress", [call("set_wip_limit", status="In progress", limit=3)], None),
+    ])
+
+
+def g_pages_more(rng, ws, cur):
+    title = rng.choice(ws["pages"]) if ws["pages"] else "How we work"
+    return rng.choice([
+        (f"summarise {title}", [call("read_page", title=title)], None),
+        ("summarise this page", [call("read_page")], None),
+        (f"add a section to {title} about code review", [call("update_page", title=title, heading="Code review", append="Every change gets one review before it merges.")], None),
+        (f"rename {title} to Team handbook", [call("update_page", title=title, rename="Team handbook")], None),
+        ("turn this page into tasks", [call("issues_from_page")], None),
+        (f"open {title}", [call("navigate", page=title)], None),
+    ])
+
+
+def g_nav_more(rng, ws, cur):
+    return rng.choice([
+        ("open reports", [call("navigate", view="reports")], None),
+        ("open my day", [call("navigate", view="my-day")], None),
+        ("go to the calendar", [call("navigate", view="calendar")], None),
+        ("open triage", [call("navigate", view="triage")], None),
+        ("open the trash", [call("navigate", view="trash")], None),
+        ("open settings for automations", [call("navigate", view="settings", section="automations")], None),
+        ("take me to the workflow settings", [call("navigate", view="settings", section="workflow")], None),
+    ])
+
+
+def g_settings_only(rng, ws, cur):
+    """Settings-only things: say where, never make an issue with those words."""
+    return rng.choice([
+        ("add a status called QA", [], "Statuses are edited in Settings → Workflow. Say “open settings for workflow” and I'll take you there."),
+        ("invite priya to the project", [], "Adding people is in Settings → People. Say “open settings for people” and I'll take you there."),
+        ("whenever a bug is created assign it to me", [], "Rules that run by themselves are set up in Settings → Automations."),
+        ("empty the trash", [], "I don't delete anything for good. To empty the Trash now, use Settings → Trash."),
+    ])
 
 
 def g_compound(rng, ws, cur):
@@ -348,7 +527,7 @@ def g_chat(rng, ws, cur):
         ("thank you, that's perfect", "Glad it helped."),
         ("ok cool", "Anything else?"),
         ("never mind", "No problem."),
-        ("what can you do?", "I can create and update issues, plan and complete sprints, write pages, find work, and change the theme or text size."),
+        ("what can you do?", "I can create and update issues, one or many at once, plan and complete sprints, write and search pages, clean up or clear the project, and change the theme or text size."),
         ("how do I undo that?", "Press Undo under my answer, or ⌘Z anywhere in the app."),
         ("what does story points mean?", "Story points are a rough size for a piece of work, so a sprint can hold a sensible amount. Bigger number, bigger job."),
         ("what's a sprint?", "A sprint is a short, fixed stretch of time, often two weeks, with a set of issues the team aims to finish."),
@@ -546,6 +725,8 @@ GENERATORS = [
     (g_comment, 5), (g_search, 9), (g_summarize, 5), (g_sprint, 6), (g_page, 4), (g_archive, 2),
     (g_theme, 3), (g_text, 3), (g_accent, 2), (g_density, 1), (g_navigate, 5), (g_compound, 6), (g_chat, 6), (g_clarify, 3),
     (g_vague, 7), (g_follow_up, 6), (g_correction, 4), (g_draft, 4), (g_catch_up, 4),
+    (g_delete, 3), (g_clear, 3), (g_bulk, 6), (g_restore, 2), (g_details, 4), (g_link, 2), (g_search_pages, 3), (g_cant, 3),
+    (g_remove_part, 4), (g_fields, 5), (g_issue_actions, 4), (g_sprint_edit, 4), (g_release_goal, 3), (g_pages_more, 4), (g_nav_more, 3), (g_settings_only, 3),
 ]
 WEB = False
 

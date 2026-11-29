@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { aiSetFields, createLibrary, MemoryStore } from "./index";
-import { catchUp, execute, interpret, MAX_WRITES, releaseNotes, retro, review, statusUpdate, trainingRows, type AssistantIO, type ToolCall } from "./assistant/index";
+import { catchUp, execute, interpret, MAX_WRITES, notUnderstood, releaseNotes, resolveCalls, retro, review, statusUpdate, trainingRows, type AssistantIO, type ToolCall } from "./assistant/index";
 
 async function setup() {
   const library = createLibrary(new MemoryStore());
@@ -258,4 +258,150 @@ test("the filter language", async () => {
   assert.ok(!yes("logout"));
   assert.ok(yes("-logout"));
   assert.deepEqual(parseFilter("colour:red").problems.length, 1);
+});
+
+test("clearing the project is understood, however it's said, and never means the open issue", () => {
+  const clear = [{ tool: "clear_project", args: {} }];
+  for (const said of [
+    "can you clear everything? delete all in this project i am gonna start fresh",
+    "delete everything",
+    "wipe the project",
+    "I want to start over",
+    "start fresh",
+    "clear everything in this project",
+  ]) {
+    assert.deepEqual(interpret(said, ctx), clear, said);
+  }
+  assert.deepEqual(interpret("delete all pages", ctx), [{ tool: "clear_project", args: { parts: ["pages"] } }]);
+  assert.deepEqual(interpret("delete all issues", ctx), [{ tool: "delete_issues", args: { query: "all" } }]);
+  for (const said of ["clear the chat", "clear all filters", "delete this project permanently"]) assert.equal(interpret(said, ctx), null, said);
+  // "this project" isn't HER-3; "this" alone still is.
+  assert.deepEqual(interpret("move this to done", ctx), [{ tool: "update_issues", args: { keys: ["HER-3"], status: "Done" } }]);
+});
+
+test("the built-in engine reads changes to many issues as filter queries", () => {
+  const cases: [string, ToolCall][] = [
+    ["move all bugs in review to done", { tool: "update_issues", args: { query: 'type:bug status:"in review"', status: "Done" } }],
+    ["close all bugs in review", { tool: "update_issues", args: { query: 'type:bug status:"in review"', status: "Done" } }],
+    ["assign all unassigned bugs to me", { tool: "update_issues", args: { query: "type:bug is:unassigned", assignee: "me" } }],
+    ["mark all my tasks as done", { tool: "update_issues", args: { query: "type:task assignee:me", status: "Done" } }],
+    ["make all bugs high priority", { tool: "update_issues", args: { query: "type:bug", priority: "high" } }],
+    ["move all done issues to the backlog", { tool: "update_issues", args: { query: "is:done", sprint: "backlog" } }],
+    ["delete all done issues", { tool: "delete_issues", args: { query: "is:done" } }],
+    ["delete everything that's done", { tool: "delete_issues", args: { query: "is:done" } }],
+    ["archive all closed bugs", { tool: "archive_issues", args: { query: "type:bug is:done" } }],
+    ["show bugs labelled web", { tool: "search_issues", args: { query: "type:bug label:web" } }],
+    ["what's in the current sprint", { tool: "search_issues", args: { query: "sprint:current" } }],
+  ];
+  for (const [said, call] of cases) assert.deepEqual(interpret(said, ctx), [call], said);
+});
+
+test("the built-in engine knows delete, restore, details, links and pages", () => {
+  const cases: [string, ToolCall][] = [
+    ["delete HER-5", { tool: "delete_issues", args: { keys: ["HER-5"] } }],
+    ["archive HER-5", { tool: "archive_issues", args: { keys: ["HER-5"] } }],
+    ["remove HER-5 from the sprint", { tool: "update_issues", args: { keys: ["HER-5"], sprint: "backlog" } }],
+    ["restore HER-5", { tool: "restore_from_trash", args: { keys: ["HER-5"] } }],
+    ["restore everything", { tool: "restore_from_trash", args: { all: true } }],
+    ["bring back the page called Onboarding", { tool: "restore_from_trash", args: { pages: ["Onboarding"] } }],
+    ["tell me about HER-5", { tool: "issue_details", args: { key: "HER-5" } }],
+    ["what is HER-5", { tool: "issue_details", args: { key: "HER-5" } }],
+    ["HER-1 blocks HER-2", { tool: "link_issues", args: { key: "HER-1", link: "blocks", other: "HER-2" } }],
+    ["HER-3 is blocked by HER-7", { tool: "link_issues", args: { key: "HER-3", link: "is_blocked_by", other: "HER-7" } }],
+    ["HER-5 is a duplicate of HER-2", { tool: "link_issues", args: { key: "HER-5", link: "duplicates", other: "HER-2" } }],
+    ["find pages about onboarding", { tool: "search_pages", args: { text: "onboarding" } }],
+    ["what do our docs say about deploys", { tool: "search_pages", args: { text: "deploys" } }],
+    ["delete the page called Old notes", { tool: "delete_page", args: { title: "Old notes" } }],
+  ];
+  for (const [said, call] of cases) assert.deepEqual(interpret(said, ctx), [call], said);
+});
+
+test("what it can't do gets a straight answer, not “I didn't catch that”", () => {
+  assert.match(notUnderstood("what can you do?", true), /Clear the project/);
+  assert.match(notUnderstood("email the team about the release", true), /can't send emails/);
+  assert.match(notUnderstood("invite a new teammate", true), /Settings → People/);
+  assert.match(notUnderstood("delete this project permanently", true), /Settings → Project/);
+  assert.match(notUnderstood("empty the trash", true), /Settings → Trash/);
+  const lost = notUnderstood("flibber the wotsits", true);
+  assert.match(lost, /not sure what to do with “flibber the wotsits”/);
+  assert.match(lost, /Hermione AI/, "with the built-in engine, it says how to get more");
+  assert.doesNotMatch(notUnderstood("flibber the wotsits", false), /Hermione AI/);
+});
+
+test("a query becomes the keys it matches before anything is shown or run", async () => {
+  const { workspace } = await setup();
+  const meId = workspace.users[0]!.id;
+  const bugs = workspace.issues.filter((issue) => issue.type === "story" && !issue.archived);
+  assert.ok(bugs.length > 1, "the sample has stories");
+  const [resolved] = resolveCalls(workspace, meId, [{ tool: "update_issues", args: { query: "type:story", priority: "high" } }]);
+  assert.deepEqual([...(resolved!.args.keys as string[])].sort(), bugs.map((issue) => issue.key).sort());
+  const plan = review([resolved!], "builtin").plan!;
+  assert.equal(plan.length, 1, "a change to many issues from a query is shown first, even from the built-in engine");
+  assert.match(plan[0]!.text, /set priority high/);
+  const [cleared] = resolveCalls(workspace, meId, [{ tool: "clear_project", args: {} }]);
+  assert.deepEqual(cleared!.args.parts, ["issues", "pages", "sprints", "releases"]);
+  assert.equal((cleared!.args.counts as { issues: number }).issues, workspace.issues.length);
+});
+
+test("clearing the project waits for an OK, empties it into the Trash, and comes back", async () => {
+  const { library, io, workspace } = await setup();
+  const before = { issues: workspace.issues.length, pages: workspace.pages.length };
+  assert.ok(before.issues > 0 && before.pages > 0);
+  const asked = await execute(io, "hermione", [{ tool: "clear_project", args: {} }]);
+  assert.equal(asked.changes, 0);
+  assert.equal(asked.needsConfirm.length, 1, "nothing is cleared without a yes");
+  assert.equal((await library.readWorkspace("hermione"))!.issues.length, before.issues);
+
+  const done = await execute(io, "hermione", [{ tool: "clear_project", args: {} }], true);
+  assert.equal(done.steps[0]!.ok, true, done.steps[0]!.text);
+  assert.match(done.steps[0]!.text, /starting fresh/);
+  let ws = (await library.readWorkspace("hermione"))!;
+  assert.equal(ws.issues.length, 0);
+  assert.equal(ws.pages.length, 0);
+  assert.deepEqual(ws.sprints ?? [], []);
+  assert.equal(ws.sprint, null);
+  assert.equal(ws.trash!.length, before.issues + before.pages);
+  assert.ok(await library.stepHistory("hermione", "undo"), "one Undo");
+  ws = (await library.readWorkspace("hermione"))!;
+  assert.equal(ws.issues.length, before.issues);
+  assert.equal(ws.pages.length, before.pages);
+
+  // Or from the Trash, with pages back under their parents.
+  await execute(io, "hermione", [{ tool: "clear_project", args: { parts: ["issues", "pages"] } }], true);
+  const restored = await execute(io, "hermione", [{ tool: "restore_from_trash", args: { all: true } }]);
+  assert.equal(restored.steps[0]!.ok, true, restored.steps[0]!.text);
+  ws = (await library.readWorkspace("hermione"))!;
+  assert.equal(ws.issues.length, before.issues);
+  assert.deepEqual(
+    ws.pages.map((page) => `${page.title}<${ws.pages.find((parent) => parent.id === page.parentId)?.title ?? ""}`).sort(),
+    workspace.pages.map((page) => `${page.title}<${workspace.pages.find((parent) => parent.id === page.parentId)?.title ?? ""}`).sort(),
+  );
+});
+
+test("deleting by query, details, links and page search", async () => {
+  const { library, io, workspace } = await setup();
+  const done = workspace.issues.filter((issue) => workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category === "done" && !issue.archived);
+  const del = await execute(io, "hermione", [{ tool: "delete_issues", args: { query: "is:done" } }], true);
+  assert.equal(del.steps[0]!.ok, true, del.steps[0]!.text);
+  let ws = (await library.readWorkspace("hermione"))!;
+  assert.equal(ws.issues.length, workspace.issues.length - done.length);
+  const none = await execute(io, "hermione", [{ tool: "delete_issues", args: { query: "label:no-such-label" } }], true);
+  assert.match(none.steps[0]!.text, /No issues match/);
+
+  const [a, b] = ws.issues;
+  const linked = await execute(io, "hermione", [{ tool: "link_issues", args: { key: a!.key, link: "blocks", other: b!.key } }]);
+  assert.equal(linked.steps[0]!.text, `Linked: **${a!.key}** blocks **${b!.key}**.`);
+  const details = await execute(io, "hermione", [{ tool: "issue_details", args: { key: a!.key } }]);
+  assert.match(details.steps[0]!.text, new RegExp(`^\\*\\*${a!.key}\\*\\*`));
+  assert.match(details.steps[0]!.text, new RegExp(`Blocks ${b!.key}`));
+  assert.equal(details.changes, 0);
+
+  const page = ws.pages[0]!;
+  const word = page.title.split(/\s+/).find((item) => item.length > 3) ?? page.title;
+  const found = await execute(io, "hermione", [{ tool: "search_pages", args: { text: word } }]);
+  assert.match(found.steps[0]!.text, new RegExp(page.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const gone = await execute(io, "hermione", [{ tool: "delete_page", args: { title: page.title } }], true);
+  assert.equal(gone.steps[0]!.ok, true, gone.steps[0]!.text);
+  ws = (await library.readWorkspace("hermione"))!;
+  assert.ok(!ws.pages.some((item) => item.id === page.id));
 });

@@ -104,7 +104,7 @@ export function releaseNotes(workspace: Workspace, releaseName?: unknown): { tit
 export function statusUpdate(workspace: Workspace, today = new Date()): { title: string; body: string } {
   const done = doneIds(workspace);
   const since = new Date(today.getTime() - 7 * DAY).toISOString();
-  const day = today.toISOString().slice(0, 10);
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const live = workspace.issues.filter((issue) => !issue.archived);
   const finished = live.filter((issue) => done.has(issue.statusId) && (doneAt(workspace, issue) ?? "") >= since);
   const inProgress = live.filter((issue) => workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category === "in_progress");
@@ -167,4 +167,29 @@ export function catchUp(workspace: Workspace, key: unknown, days = 7, today = ne
   if (bugs.length) lines.push(`New bugs: ${bugs.slice(0, 6).map((issue) => `${issue.key} ${issue.summary}`).join("; ")}.`);
   if (talked.length) lines.push(`Most discussed: ${talked.slice(0, 3).map((item) => `${item.issue.key} (${item.count})`).join(", ")}.`);
   return lines.join("\n");
+}
+
+/** A spec page for one issue, from what the issue already says (its description, subtasks and links), with the rest to fill in. */
+export function spec(workspace: Workspace, issue: Issue): { title: string; body: string } {
+  const children = workspace.issues.filter((item) => item.parentId === issue.id && !item.archived);
+  const linked = (issue.links ?? []).map((link) => workspace.issues.find((item) => item.id === link.issueId)).filter((item): item is Issue => Boolean(item));
+  const body = [
+    `> Spec for **${issue.key}** ${issue.summary} · ${priorityLabel[issue.priority]} priority · owner ${who(workspace, issue.assigneeId)}`,
+    "## Problem",
+    issue.description.trim() || "_What's wrong, or what's missing, and who it affects._",
+    "## Goals",
+    "- ",
+    "## Not in scope",
+    "- ",
+    "## Proposal",
+    "_How it will work._",
+    "## Work",
+    children.length ? children.map((child) => line(child)).join("\n") : "_Break it down: one line per piece of work._",
+    ...(linked.length ? ["## Related", linked.map((item) => line(item)).join("\n")] : []),
+    "## Acceptance criteria",
+    "- [ ] ",
+    "## Open questions",
+    "- ",
+  ].join("\n\n");
+  return { title: `${issue.key} spec: ${issue.summary}`.slice(0, 200), body: `${body}\n` };
 }
