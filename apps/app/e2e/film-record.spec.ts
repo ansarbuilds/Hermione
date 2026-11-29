@@ -61,7 +61,8 @@ for (const theme of ["dark", "light"] as const) {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await page.addInitScript((value) => {
-        localStorage.setItem("hermione-appearance-v2", JSON.stringify({ theme: value, accent: "violet", font: "inter", density: "comfortable" }));
+        // Only on the first load, so a clip can change the look and keep it.
+        if (!localStorage.getItem("hermione-appearance-v3")) localStorage.setItem("hermione-appearance-v3", JSON.stringify({ theme: value, preset: "stone", accent: "theme", font: "theme", density: "comfortable" }));
       }, theme);
       await page.addInitScript(cursor);
     });
@@ -85,7 +86,7 @@ for (const theme of ["dark", "light"] as const) {
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(1200);
       const card = page.locator("[data-issue-key='HER-8'], .card:has-text('HER-8')").first();
-      const lane = page.locator(".lane, [data-status]").nth(1);
+      const lane = page.locator(".column").nth(1);
       await record(page, `board-${theme}`, async () => {
         const from = await card.boundingBox();
         const to = await lane.boundingBox();
@@ -196,6 +197,36 @@ for (const theme of ["dark", "light"] as const) {
         await page.waitForTimeout(900);
         await page.keyboard.press("Enter");
         await page.waitForTimeout(2200);
+      });
+    });
+
+    test("themes", async ({ page }) => {
+      // Theme cards in Appearance, then the board over a picture.
+      await page.goto(`${W}/settings?section=appearance`);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1000);
+      await record(page, `themes-${theme}`, async () => {
+        for (const name of ["Paper", "Harbour", "Terminal", "Stone"]) {
+          const card = page.locator(".theme-pick", { hasText: name });
+          const box = await card.boundingBox();
+          if (!box) continue;
+          await glide(page, box.x + box.width / 2, box.y + 46, 28);
+          await page.waitForTimeout(220);
+          await card.click();
+          await page.waitForTimeout(900);
+        }
+        await page.locator('input[type=file][accept="image/*"]').setInputFiles("e2e/fixtures/wallpaper.jpg");
+        await page.waitForTimeout(900);
+        await page.goto(`${W}/board`);
+        await page.waitForTimeout(1800);
+        const card = page.locator(".card").nth(2);
+        const box = await card.boundingBox();
+        if (box) {
+          await glide(page, box.x + 80, box.y + 24, 40);
+          await page.mouse.click(box.x + 80, box.y + 24, { button: "right" });
+          await page.waitForTimeout(1400);
+          await page.keyboard.press("Escape");
+        }
       });
     });
 
