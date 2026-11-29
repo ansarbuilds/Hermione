@@ -582,7 +582,12 @@ mod security_tests {
     #[test]
     fn windows_get_only_core_permissions() {
         let capability: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).expect("capability parses");
-        assert_eq!(capability["permissions"], serde_json::json!(["core:default"]), "plugins (shell, fs, http) need a review first");
+        // Core only, and nothing past the defaults except dragging the window by its top strip.
+        // Plugins (shell, fs, http) need a review first.
+        assert_eq!(capability["permissions"], serde_json::json!(["core:default", "core:window:allow-start-dragging"]), "only reviewed core permissions");
+        for permission in capability["permissions"].as_array().expect("a list") {
+            assert!(permission.as_str().is_some_and(|name| name.starts_with("core:")), "{permission} is not a core permission");
+        }
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
         assert_eq!(std::fs::read_dir(dir).expect("capabilities folder").count(), 1, "one capability file");
     }
