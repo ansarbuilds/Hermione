@@ -1,0 +1,10 @@
+{
+  "name": "@hermione/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "hermione-mcp": "./hermione-mcp.mjs" },
+  "scripts": {
+    "test": "node --test hermione-mcp.test.mjs"
+  }
+}

@@ -9,6 +9,11 @@ The same notes appear in the app once, right after each update.
 
 ## Next release
 
+- **Use Hermione from Claude Code, Delta, Antigravity and other AI apps.** They
+  can find, create and change issues, sprints and pages, or ask Hermione's
+  assistant, with their own model: no API key, nothing new to pay for.
+  Changes show at once, Undo takes them back, and deleting still asks you
+  first. See [Use Hermione from AI apps](ai-apps.md).
 - **An assistant that gets what you mean.** It understands far more everyday
   requests with no model at all: several things in one sentence, typos, "it"
   for the issue you just made, and follow-ups like "same for HER-6" or "oops, I

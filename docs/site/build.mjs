@@ -17,7 +17,7 @@ const REPO = "https://github.com/ansarbuilds/Hermione";
 export const NAV = [
   ["Get started", ["introduction", "install"]],
   ["Using Hermione", ["planning", "issues", "pages", "getting-around", "keyboard", "reports-and-goals", "settings", "your-data"]],
-  ["The assistant", ["assistant", "models", "train-your-own"]],
+  ["The assistant", ["assistant", "ai-apps", "models", "train-your-own"]],
   ["Under the hood", ["architecture", "privacy-and-security"]],
   ["More", ["pro", "faq", "changelog"]],
 ];

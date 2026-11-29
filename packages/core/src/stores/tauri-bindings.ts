@@ -115,9 +115,20 @@ export const commands = {
 	 *  (sync off, or added before sync was on and not uploaded yet).
 	 */
 	syncFetchAttachment: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<number[] | null>("sync_fetch_attachment", { id }, options),
+	/**  The page asks for the next request; waits up to 20 seconds, then returns none so it asks again. */
+	bridgeNext: (options?: InvokeOptions) => __TAURI_INVOKE<BridgeRequest | null>("bridge_next", undefined, options),
+	/**  The page's answer to a request, JSON. */
+	bridgeReply: (id: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("bridge_reply", { id, body }, options),
 };
 
 /* Types */
+/**  A request waiting for the page. */
+export type BridgeRequest = {
+	id: number,
+	/**  The request line as sent, JSON. */
+	body: string,
+};
+
 export type DownloadView = DownloadView_Serialize | DownloadView_Deserialize;
 
 export type DownloadView_Deserialize = {

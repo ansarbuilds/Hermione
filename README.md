@@ -83,6 +83,11 @@ is one Undo. The published Hermione AI model knows the first 21 tools; the
 built-in engine covers the rest until it's retrained.
 [How it works](docs/guide/assistant.md)
 
+**Use it from your AI apps too.** Claude Code, Delta, Antigravity, Cursor and other
+MCP apps can find, create and change issues, sprints and pages, or ask Hermione,
+with their own model and no API key; changes show at once and Undo takes them back.
+[Set it up](docs/guide/ai-apps.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/full/assistant-plan-dark.webp">
   <img src="docs/screenshots/full/assistant-plan-light.webp" alt="The assistant showing a plan of six changes">

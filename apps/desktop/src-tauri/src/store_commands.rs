@@ -151,6 +151,8 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::sync_commands::sync_remove_device,
         crate::sync_commands::sync_off,
         crate::sync_commands::sync_fetch_attachment,
+        crate::bridge::bridge_next,
+        crate::bridge::bridge_reply,
     ]
 }
 
