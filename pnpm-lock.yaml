@@ -246,6 +246,8 @@ importers:
         specifier: ^2.1.0
         version: 2.12.6
 
+  apps/mcp: {}
+
   apps/web:
     dependencies:
       '@hermione/core':

@@ -2157,6 +2157,11 @@ html[data-text="larger"] body { zoom: 1.22; }
 .assistant-plan label:hover { background: var(--hover, var(--accent-soft)); }
 .assistant-plan input { margin-top: 2px; accent-color: var(--accent); }
 .assistant-plan input:not(:checked) + span { color: var(--ink-faint); text-decoration: line-through; }
+.ai-apps { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.ai-apps h3 { margin: 0; font-size: 14px; }
+.ai-apps p { margin: 0; font-size: 12.5px; }
+.ai-apps-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.ai-apps-row code, .ai-apps-row pre { flex: 1; min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--chip); font-family: var(--font-mono); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .recent-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .recent-actions h3 { margin: 0 0 8px; font-size: 14px; }
 .recent-actions-list { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }

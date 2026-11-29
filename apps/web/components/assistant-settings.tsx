@@ -173,9 +173,48 @@ export function AssistantSettings({ initial, features, models }: { initial: Assi
           </button>
         </div>
 
+        <AiApps />
+
         <RecentActions learn={Boolean(initial.learn)} />
       </div>
     </section>
+  );
+}
+
+const MCP_SCRIPT = "/Applications/Hermione.app/Contents/Resources/mcp/hermione-mcp.mjs";
+
+/** Claude Code, Delta, Antigravity and other MCP apps can use Hermione's tools (docs/guide/ai-apps.md). Desktop only. */
+function AiApps() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => setDesktop(typeof window !== "undefined" && "__TAURI_INTERNALS__" in window), []);
+  if (!desktop) return null;
+  const claude = `claude mcp add --scope user hermione -- node "${MCP_SCRIPT}"`;
+  const json = JSON.stringify({ mcpServers: { hermione: { command: "node", args: [MCP_SCRIPT] } } }, null, 2);
+  const copy = (text: string, what: string) =>
+    void navigator.clipboard.writeText(text).then(
+      () => toast({ message: `${what} copied.`, tone: "default" }),
+      () => toast({ message: "Couldn't copy. Select the text instead.", tone: "default" }),
+    );
+  return (
+    <div className="ai-apps">
+      <h3>Use Hermione from AI apps</h3>
+      <p className="muted">
+        Claude Code, Delta, Antigravity, Cursor and other apps that speak MCP can look things up and make changes here, with their own model. Changes show at once and Undo takes them back. Deleting or archiving still waits for your OK. Needs Node 18 or later.
+      </p>
+      <div className="ai-apps-row">
+        <code>{claude}</code>
+        <button type="button" className="button button-sm button-ghost" onClick={() => copy(claude, "Command")}>
+          Copy
+        </button>
+      </div>
+      <p className="muted">Other apps: add this to their MCP settings.</p>
+      <div className="ai-apps-row">
+        <pre>{json}</pre>
+        <button type="button" className="button button-sm button-ghost" onClick={() => copy(json, "Settings")}>
+          Copy
+        </button>
+      </div>
+    </div>
   );
 }
 

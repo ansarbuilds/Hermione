@@ -12,6 +12,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+mod bridge;
 mod desktop_commands;
 mod keychain;
 mod models;
@@ -55,6 +56,7 @@ pub fn run() {
         .manage(store_commands::DataStore::default())
         .manage(models::Models::default())
         .manage(sync_commands::Sync::default())
+        .manage(bridge::Bridge::default())
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -71,6 +73,7 @@ pub fn run() {
             let handle = app.handle().clone();
             build_main_window(&handle)?;
             sync_commands::start(&handle);
+            bridge::start(&handle);
             spotlight::install(&handle);
             build_menu(&handle)?;
             build_tray(&handle)?;
