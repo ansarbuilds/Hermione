@@ -39,7 +39,7 @@ struct Location {
     path: String,
 }
 
-/// The updater's public key, set when the release build is made (see docs/releasing.md).
+/// The updater's public key, set when the release build is made (see docs/desktop-release.md).
 /// Without it, "Check for Updates…" compares versions with GitHub and links to the download.
 const UPDATER_PUBKEY: Option<&str> = option_env!("HERMIONE_UPDATER_PUBKEY");
 const UPDATER_ENDPOINT: &str = "https://github.com/ansarbuilds/Hermione/releases/latest/download/latest.json";

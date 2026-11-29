@@ -169,9 +169,19 @@ jobs:
           path: dist
       - name: Updater manifest
         run: node scripts/updater-manifest.mjs dist "${GITHUB_REF_NAME}" > dist/latest.json || rm -f dist/latest.json
+      - name: Model list
+        # The app reads the signed model list from the latest release
+        # (releases/latest/download/models.json). Without it, every install falls
+        # back to the untrained preview model. Carry the current one forward; a
+        # new list is signed offline and uploaded by hand (docs/ai-assistant.md).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern models.json --dir dist \
+            || { echo "::error::The latest release has no models.json; attach the signed list before publishing."; exit 1; }
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(find dist -type f \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' -o -name '*.msi' -o -name '*.exe' -o -name 'latest.json' \))
+          files=$(find dist -type f \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' -o -name '*.msi' -o -name '*.exe' -o -name 'latest.json' -o -name 'models.json' \))
           gh release create "$GITHUB_REF_NAME" --draft --title "Hermione ${GITHUB_REF_NAME#v}" --generate-notes $files

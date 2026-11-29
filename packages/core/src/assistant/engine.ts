@@ -1095,3 +1095,17 @@ export function interpret(text: string, ctx: EngineContext): ToolCall[] | null {
   const { calls, missed } = interpretParts(text, ctx);
   return calls.length && !missed.length ? calls : null;
 }
+
+/**
+ * A model's dates checked against the words: when the request names a day
+ * ("friday", "tomorrow", "next week", "dec 4"), the date parser here decides,
+ * not the model, which can count weekdays wrong. Only for a request naming one
+ * date, and only the due date of an issue it creates or changes.
+ */
+export function pinDates(calls: ToolCall[], text: string, today = new Date()): ToolCall[] {
+  const said = dateIn(text, today);
+  if (!said || /\b\d{4}-\d{2}-\d{2}\b/.test(text)) return calls;
+  const dated = calls.filter((call) => (call.tool === "create_issue" || call.tool === "update_issues") && typeof call.args.due === "string" && call.args.due);
+  if (dated.length !== 1) return calls;
+  return calls.map((call) => (call === dated[0] ? { ...call, args: { ...call.args, due: said } } : call));
+}

@@ -68,6 +68,11 @@ one at once. Back it up.
 3. CI builds the Mac and Windows apps, signs them, writes `latest.json` and
    makes a **draft** release. Check it, then press **Publish**. Apps see the
    update only once the release is published.
+4. Check the published release has `models.json` (CI copies it from the
+   previous release, and stops if there is none). The app reads the model list
+   from the latest release; without it, Settings → Assistant offers only the
+   untrained preview. 0.3.0 first shipped without it. If a release lacks it:
+   `gh release download v0.2.0 -p models.json && gh release upload vX.Y.Z models.json`.
 
 Builds made without `HERMIONE_UPDATER_PUBKEY` (like your own `pnpm desktop:build`)
 fall back to comparing versions with the latest GitHub release and linking to it.

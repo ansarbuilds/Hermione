@@ -1017,6 +1017,12 @@ async function step(io: AssistantIO, slug: string, call: ToolCall, request?: str
   throw new Error(`I can't do ${call.tool} yet.`);
 }
 
+const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** "Sunday" for 2026-11-29: a small model gets weekdays wrong from a bare date, so it is told. */
+const weekdayOf = (day: string) => weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]!;
+/** "Mon 2026-11-30, Tue 2026-12-01, …": so "friday" or "next tuesday" is looked up, not worked out. */
+const nextWeek = (day: string) => Array.from({ length: 7 }, (_, i) => addDays(day, i + 1)).map((next) => `${weekdayOf(next).slice(0, 3)} ${next}`).join(", ");
+
 /** A compact description of the workspace for a model's system prompt. */
 export function contextFor(workspace: Workspace, meId: string | null, currentKey: string | null, currentPage: string | null = null): string {
   const statuses = [...workspace.workflow.statuses].sort((x, y) => x.position - y.position);
@@ -1047,7 +1053,7 @@ export function contextFor(workspace: Workspace, meId: string | null, currentKey
   );
   const labels = [...new Set(workspace.issues.flatMap((issue) => issue.labels))];
   return [
-    `Project: ${workspace.project.name} (key ${workspace.project.key}). Today: ${localDay()}.`,
+    `Project: ${workspace.project.name} (key ${workspace.project.key}). Today: ${localDay()} (${weekdayOf(localDay())}). Next 7 days: ${nextWeek(localDay())}.`,
     `You are helping @${name(meId)}.${currentKey ? ` The open issue is ${currentKey}.` : ""}${currentPage ? ` The open page is “${currentPage}”.` : ""}`,
     `Statuses: ${statuses.map((item) => item.name).join(", ")}.`,
     `People: ${workspace.users.map((user) => `@${user.handle} (${user.name})`).join(", ")}.`,

@@ -114,3 +114,14 @@ test("deleting all comments deletes only your own; restoring needs to say what",
   assert.equal(vague.steps[0]!.ok, false, "no arguments doesn't bring back the whole Trash");
   assert.ok((await run(io, [{ tool: "restore_from_trash", args: { keys: [key] } }])).steps[0]!.ok);
 });
+
+test("the model is told today's weekday and the dates of the week ahead", async () => {
+  const { contextFor } = await import("./assistant/index");
+  const { localDay } = await import("./recurring");
+  const { library } = await setup();
+  const w = (await library.readWorkspace("hermione"))!;
+  const line = contextFor(w, null, null).split("\n")[0]!;
+  const today = localDay();
+  const weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(`${today}T00:00:00Z`).getUTCDay()]!;
+  assert.match(line, new RegExp(`Today: ${today} \\(${weekday}\\)\\. Next 7 days: \\w{3} \\d{4}-\\d\\d-\\d\\d(, \\w{3} \\d{4}-\\d\\d-\\d\\d){6}\\.`));
+});

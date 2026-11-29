@@ -16,6 +16,11 @@ import argparse
 import json
 import random
 from datetime import date, timedelta
+
+
+def next_week(today):
+    """"Mon 2026-11-30, Tue 2026-12-01, …": the dates the app's context lists after today."""
+    return ", ".join("%s %s" % ((today + timedelta(days=i)).strftime("%a"), (today + timedelta(days=i)).isoformat()) for i in range(1, 8))
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -71,7 +76,7 @@ def make_workspace(rng):
 
 def context(ws, current=None):
     lines = [
-        f"Project: {ws['name']} (key {ws['key']}). Today: {ws['today'].isoformat()}.",
+        f"Project: {ws['name']} (key {ws['key']}). Today: {ws['today'].isoformat()} ({ws['today'].strftime('%A')}). Next 7 days: {next_week(ws['today'])}.",
         f"You are helping @{ws['me']['handle']}." + (f" The open issue is {current}." if current else ""),
         f"Statuses: {', '.join(ws['statuses'])}.",
         "People: " + ", ".join(f"@{p['handle']} ({p['name']})" for p in ws["people"]) + ".",
