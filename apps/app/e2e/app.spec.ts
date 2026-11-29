@@ -10,7 +10,26 @@ const test = base.extend<{ page: Page }>({
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(`console: ${message.text()} (${message.location().url})`);
     });
+    // A change saves a moment after it shows (packages/core/src/live.ts). Leaving
+    // the page in that moment drops it, which on a slow CI machine made later
+    // steps look for things that were never saved. Wait for saves first, as a
+    // person would see "saving" finish.
+    const settled = async () => {
+      if (page.url() === "about:blank") return;
+      await page.waitForFunction(() => document.documentElement.dataset.saving !== "busy", undefined, { timeout: 15_000 }).catch(() => {});
+    };
+    const goto = page.goto.bind(page);
+    const reload = page.reload.bind(page);
+    page.goto = async (...args: Parameters<Page["goto"]>) => {
+      await settled();
+      return goto(...args);
+    };
+    page.reload = async (...args: Parameters<Page["reload"]>) => {
+      await settled();
+      return reload(...args);
+    };
     await use(page);
+    await settled();
     expect(errors).toEqual([]);
   },
 });
