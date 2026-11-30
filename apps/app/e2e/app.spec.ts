@@ -173,11 +173,11 @@ test("a to-do line in a description becomes a child issue, and child issues reor
 test("a comment gets a reaction and the issue a vote, each taken back with a second click", async ({ page }) => {
   await page.goto(`${W}/issues/HER-3`);
   await settle(page);
-  const vote = page.getByRole("button", { name: /^Vote for this issue, 0 votes$/ });
+  const vote = page.getByRole("button", { name: /^Vote 0 votes$/ });
   await vote.click();
-  await expect(page.getByRole("button", { name: /^Take back your vote, 1 vote$/ })).toBeVisible();
-  await page.getByRole("button", { name: /^Take back your vote/ }).click();
-  await expect(page.getByRole("button", { name: /^Vote for this issue, 0 votes$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Voted 1 vote$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Voted / }).click();
+  await expect(page.getByRole("button", { name: /^Vote 0 votes$/ })).toBeVisible();
   await page.getByRole("textbox", { name: "Add a comment" }).fill("Nice work on this");
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   const comment = page.locator(".comments li", { hasText: "Nice work on this" });
@@ -216,14 +216,14 @@ test("the undo history lists recent changes and jumps back past several", async 
   await priority.click();
   await page.getByRole("option", { name: "Lowest" }).click();
   await expect(page.getByRole("button", { name: "Priority: Lowest" })).toBeVisible();
-  await page.getByRole("button", { name: "Vote for this issue, 0 votes" }).click();
-  await expect(page.getByRole("button", { name: /^Take back your vote/ })).toBeVisible();
+  await page.getByRole("button", { name: "Vote 0 votes" }).click();
+  await expect(page.getByRole("button", { name: /^Voted / })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Shift+h");
   const dialog = page.getByRole("dialog", { name: "History" });
   await expect(dialog.getByRole("button").nth(1)).toContainText("Voted on HER-4");
   await dialog.getByRole("button", { name: "Undo back to before Changed priority on HER-4 (2 changes)" }).click();
   await expect(page.getByText("Went back to before “Changed priority on HER-4”.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Vote for this issue, 0 votes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vote 0 votes" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Priority: / })).not.toHaveText(/Lowest/);
   await expect(dialog.locator("li[data-undone]")).toHaveCount(2);
 });
@@ -824,7 +824,8 @@ test("off a Mac, shortcuts are shown with Ctrl", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);
   await expect(page.locator(".search-trigger kbd")).toHaveText("Ctrl+K");
-  await expect(page.getByRole("button", { name: "Ask Hermione (Ctrl+J)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask Hermione" })).toHaveAttribute("aria-keyshortcuts", "Control+J");
+  await expect(page.locator(".assistant-launch kbd")).toHaveText("Ctrl+J");
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toContainText("Ctrl");

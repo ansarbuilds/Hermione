@@ -22,7 +22,7 @@ use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use hkdf::Hkdf;
-use rand_core::{OsRng, RngCore};
+use crate::random;
 use sha2::Sha256;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -73,7 +73,7 @@ pub type VaultId = [u8; 16];
 
 pub fn new_vault_id() -> VaultId {
     let mut id = [0; 16];
-    OsRng.fill_bytes(&mut id);
+    random::fill(&mut id);
     id
 }
 
@@ -88,7 +88,7 @@ pub struct VaultKey {
 impl VaultKey {
     pub fn generate(epoch: u32) -> VaultKey {
         let mut secret = Zeroizing::new([0; 32]);
-        OsRng.fill_bytes(secret.as_mut());
+        random::fill(secret.as_mut());
         VaultKey { epoch, secret }
     }
 
@@ -117,7 +117,7 @@ impl VaultKey {
         let hkdf = Hkdf::<Sha256>::new(Some(vault), self.secret.as_ref());
         hkdf.expand_multi_info(&[b"hermione/doc/v1/", doc.as_bytes()], key.as_mut())
             .expect("32 bytes is a valid HKDF length");
-        XChaCha20Poly1305::new(key.as_ref().into())
+        XChaCha20Poly1305::new_from_slice(key.as_ref()).expect("keys are 32 bytes")
     }
 }
 
@@ -158,7 +158,7 @@ pub type DeviceId = [u8; 32];
 
 impl DeviceKey {
     pub fn generate() -> DeviceKey {
-        DeviceKey(SigningKey::generate(&mut OsRng))
+        DeviceKey(SigningKey::from_bytes(&random::bytes32()))
     }
 
     pub fn from_bytes(secret: &[u8; 32]) -> DeviceKey {
@@ -375,7 +375,7 @@ pub fn seal(
         return Err(EnvelopeError::TooLarge);
     }
     let mut nonce = [0; 24];
-    OsRng.fill_bytes(&mut nonce);
+    random::fill(&mut nonce);
     let header = Header {
         version: VERSION,
         vault: *vault,
@@ -390,7 +390,7 @@ pub fn seal(
     let sealed = key
         .cipher(vault, doc)
         .encrypt(
-            XNonce::from_slice(&nonce),
+            &XNonce::try_from(&(&nonce)[..]).expect("nonces are 24 bytes"),
             Payload {
                 msg: &plaintext,
                 aad: &header_bytes,
@@ -462,7 +462,7 @@ pub fn open(
     let plaintext = Zeroizing::new(
         key.cipher(vault, &parts.header.doc)
             .decrypt(
-                XNonce::from_slice(&parts.header.nonce),
+                &XNonce::try_from(&(&parts.header.nonce)[..]).expect("nonces are 24 bytes"),
                 Payload {
                     msg: parts.sealed,
                     aad: parts.header_bytes,

@@ -12,7 +12,7 @@ use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signature, VerifyingKey};
 use hkdf::Hkdf;
-use rand_core::{OsRng, RngCore};
+use crate::random;
 use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
 use zeroize::Zeroizing;
@@ -60,7 +60,7 @@ pub struct RecoveryPhrase {
 impl RecoveryPhrase {
     pub fn generate() -> RecoveryPhrase {
         let mut entropy = Zeroizing::new([0; 16]);
-        OsRng.fill_bytes(entropy.as_mut());
+        random::fill(entropy.as_mut());
         RecoveryPhrase { entropy }
     }
 
@@ -154,7 +154,7 @@ pub struct BoxKey(StaticSecret);
 
 impl BoxKey {
     pub fn generate() -> BoxKey {
-        BoxKey(StaticSecret::random_from_rng(OsRng))
+        BoxKey(StaticSecret::from(*random::bytes32()))
     }
 
     pub fn from_bytes(secret: [u8; 32]) -> BoxKey {
@@ -236,10 +236,10 @@ fn keys_from(bytes: &[u8]) -> Result<Keyring, KeyError> {
 
 fn seal(key: &[u8; 32], aad: &[u8], plaintext: &[u8]) -> Vec<u8> {
     let mut nonce = [0; 24];
-    OsRng.fill_bytes(&mut nonce);
-    let sealed = XChaCha20Poly1305::new(key.into())
+    random::fill(&mut nonce);
+    let sealed = XChaCha20Poly1305::new_from_slice(key).expect("keys are 32 bytes")
         .encrypt(
-            XNonce::from_slice(&nonce),
+            &XNonce::try_from(&(&nonce)[..]).expect("nonces are 24 bytes"),
             Payload {
                 msg: plaintext,
                 aad,
@@ -254,8 +254,8 @@ fn unseal(key: &[u8; 32], aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>
         return Err(KeyError::CantOpen);
     }
     let (nonce, body) = sealed.split_at(24);
-    XChaCha20Poly1305::new(key.into())
-        .decrypt(XNonce::from_slice(nonce), Payload { msg: body, aad })
+    XChaCha20Poly1305::new_from_slice(key).expect("keys are 32 bytes")
+        .decrypt(&XNonce::try_from(&(nonce)[..]).expect("nonces are 24 bytes"), Payload { msg: body, aad })
         .map(Zeroizing::new)
         .map_err(|_| KeyError::CantOpen)
 }
@@ -271,7 +271,7 @@ impl KeyBox {
     /// Seal every key in `keys` for the device behind `to`, after checking its signature.
     pub fn for_device(keys: &Keyring, to: &SignedBoxKey) -> Result<Vec<u8>, KeyError> {
         to.verify()?;
-        let ephemeral = StaticSecret::random_from_rng(OsRng);
+        let ephemeral = StaticSecret::from(*random::bytes32());
         let ephemeral_public = PublicKey::from(&ephemeral).to_bytes();
         let shared = ephemeral.diffie_hellman(&PublicKey::from(to.box_key));
         // A box key of a weak point would make the shared secret guessable.
@@ -317,7 +317,7 @@ impl KeyBox {
 
     /// Seal every key for the recovery phrase, knowing only its lock.
     pub fn for_phrase(keys: &Keyring, lock: &RecoveryLock) -> Result<Vec<u8>, KeyError> {
-        let ephemeral = StaticSecret::random_from_rng(OsRng);
+        let ephemeral = StaticSecret::from(*random::bytes32());
         let ephemeral_public = PublicKey::from(&ephemeral).to_bytes();
         let shared = ephemeral.diffie_hellman(&PublicKey::from(lock.box_key));
         if !shared.was_contributory() {

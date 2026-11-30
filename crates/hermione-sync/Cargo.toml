@@ -10,12 +10,12 @@ rust-version = "1.90"
 [dependencies]
 automerge = "0.12.0"
 bip39 = "2"
-chacha20poly1305 = "0.10"
-ed25519-dalek = { version = "2", features = ["rand_core"] }
-hkdf = "0.12"
+chacha20poly1305 = "0.11"
+ed25519-dalek = "3"
+hkdf = "0.13"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
-sha2 = "0.10"
-x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+sha2 = "0.11"
+x25519-dalek = { version = "3", features = ["static_secrets", "zeroize"] }
 zeroize = "1"
-rand_core = { version = "0.6", features = ["getrandom"] }
+getrandom = "0.4"
 serde_json = "1"

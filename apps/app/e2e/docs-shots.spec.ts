@@ -127,7 +127,7 @@ for (const theme of ["light", "dark"] as const) {
     test("undo-history", async ({ page }) => {
       await page.goto(`${W}/issues/HER-4`);
       await settle(page);
-      await page.getByRole("button", { name: /^Vote for this issue/ }).click();
+      await page.getByRole("button", { name: /^Vote / }).click();
       await page.keyboard.press("ControlOrMeta+Shift+h");
       await settle(page, 600);
       await shoot(page, "undo-history", theme);
