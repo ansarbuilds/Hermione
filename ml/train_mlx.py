@@ -82,7 +82,7 @@ def main():
     p.add_argument("--layers", type=int)
     p.add_argument("--rank", type=int)
     p.add_argument("--max-len", type=int)
-    p.add_argument("--lr", type=float, default=1e-4)
+    p.add_argument("--lr", type=float, default=5e-5)  # 1e-4 drifted upward after ~450 steps at batch 1
     p.add_argument("--train-limit", type=int, help="Use only the first N training examples (quick pilots)")
     p.add_argument("--resume", action="store_true", help="Continue from runs/<name>/adapter")
     p.add_argument("--skip-fuse", action="store_true")
@@ -123,6 +123,14 @@ def main():
         "batch_size": cfg["batch"],
         "iters": cfg["iters"],
         "learning_rate": args.lr,
+        # Warm up, then ease the rate down: one example per step is noisy, and a
+        # constant rate made the loss climb back up partway through.
+        "lr_schedule": {
+            "name": "cosine_decay",
+            "arguments": [args.lr, max(1, cfg["iters"] - min(50, cfg["iters"] // 10)), args.lr / 10],
+            "warmup": min(50, cfg["iters"] // 10),
+            "warmup_init": args.lr / 10,
+        },
         "num_layers": cfg["layers"],
         "max_seq_length": cfg["max_len"],
         "grad_checkpoint": True,

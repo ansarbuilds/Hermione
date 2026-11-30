@@ -88,12 +88,23 @@ checkpoint.
   `--max-len`: every example carries the app's whole tool list (about 8,000
   tokens), and a shorter limit cuts off the answer the model is meant to learn.
 
-**Why it fits in 16 GB.** `train_mlx.py` runs training through
-`mlx_lora_tail.py`, which reads the long prompt without gradients and trains
-only on the last 256 tokens, where the answer is. Stock `mlx_lm.lora` would
-need well over 16 GB for 8,000-token examples on Qwen3.5. On an M4 with 16 GB
-the 2B model takes about 13 seconds a step and peaks around 3.5 GB, so the
-2,000-step `air8` run takes about 8 hours.
+**Why it fits in 16 GB, and why it isn't good enough yet.** `train_mlx.py`
+runs training through `mlx_lora_tail.py`, which reads the long prompt without
+gradients and trains only on the last 256 tokens, where the answer is. Stock
+`mlx_lm.lora` needs well over 16 GB for 8,000-token examples on Qwen3.5. On an
+M4 with 16 GB the 2B model takes about 18 seconds a step and peaks around
+3.5 GB.
+
+The catch is that the adapters also change how the prompt is read, and those
+changes get no training signal. In the November 2026 run, validation loss fell
+from 0.70 to 0.12 by step 400, then climbed past 1.0 with either learning rate.
+The best checkpoint scored 22.5% exact (65% right tool) on 40 test requests,
+against 85% to ship. Until the prompt is much shorter, train the release models
+on a GPU with `ml/runpod.sh`, which sees whole examples.
+
+MLX also stores Qwen3.5's norm and conv1d weights in its own layout, so
+`./export_gguf.sh` on an MLX-merged model makes a GGUF that writes nonsense. Use
+the MLX model with `mlx_lm.server` for trying it out.
 
 ### 5. Try it before exporting
 
