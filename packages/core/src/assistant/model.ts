@@ -1,6 +1,6 @@
 import type { AssistantConfig } from "../library";
 import type { AssistantNet } from "./net";
-import { openAiTools, toolByName, type ToolCall, type ToolName } from "./tools";
+import { openAiTools, toolByName, toolsFor, type ToolCall, type ToolName } from "./tools";
 import { systemPrompt } from "./prompt";
 import { readPage, searchWeb, webToolNames, webTools } from "./web";
 
@@ -31,8 +31,11 @@ export async function askModel(net: AssistantNet, config: AssistantConfig, conte
   const sources: ModelAnswer["sources"] = [];
   const searches: string[] = [];
   const looked: string[] = [];
+  // Only the tools this conversation's words point to (see toolsFor): a much shorter prompt to read.
+  const shown = openAiTools(toolsFor([...history.slice(-8).filter((turn) => turn.role === "user").map((turn) => turn.content), text]));
+  const offered = web ? [...shown, ...webTools] : shown;
   for (let round = 0; ; round++) {
-    const message = await complete(net, base, config.model, messages, web ? [...openAiTools(), ...webTools] : openAiTools());
+    const message = await complete(net, base, config.model, messages, offered);
     const raw = message?.tool_calls ?? [];
     // Looking things up in the project: the model reads the answers and goes on (up to four rounds), like research on the web.
     const reads = raw.filter((call) => toolByName.get(call.function?.name as ToolName)?.kind === "read");
