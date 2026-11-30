@@ -104,6 +104,23 @@ class Dataset(unittest.TestCase):
                 self.assertIn(scorer.source_of(row), last["content"], "names its source")
         self.assertGreater(answered, 20)
 
+    def test_the_tools_shown_are_what_the_app_would_show(self):
+        catalog = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
+        everything = len(json.dumps(catalog["tools"]))
+        sizes = []
+        for row in self.offline + self.web:
+            shown = {tool.get("function", tool)["name"] for tool in row["tools"]}
+            self.assertTrue(set(catalog["core"]) <= shown, row["meta"])
+            for _, name, _ in calls_in(row):
+                self.assertIn(name, shown, row["meta"])
+            sizes.append(len(json.dumps([t for t in row["tools"] if t.get("function", t)["name"] in catalog["kinds"]])))
+        self.assertLess(sum(sizes) / len(sizes), everything / 2, "a much shorter tool list than the whole catalog")
+
+    def test_every_tool_can_be_shown(self):
+        catalog = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
+        grouped = set(catalog["core"]).union(*(group["tools"] for group in catalog["groups"]))
+        self.assertEqual(grouped, set(catalog["kinds"]))
+
     def test_the_harder_requests_are_there(self):
         kinds = {row["meta"]["generator"] for row in self.offline}
         for kind in ("g_vague", "g_follow_up", "g_correction", "g_clarify", "g_chat"):

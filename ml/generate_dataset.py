@@ -15,6 +15,7 @@ No third-party packages and no network. Deterministic with --seed.
 import argparse
 import json
 import random
+import re
 from datetime import date, timedelta
 
 
@@ -27,6 +28,21 @@ HERE = Path(__file__).parent
 CATALOG = json.loads((HERE / "tools.json").read_text())
 TOOLS = CATALOG["tools"]
 WEB_TOOLS = CATALOG.get("webTools", [])
+CORE = set(CATALOG.get("core", []))
+GROUPS = [(group["tools"], re.compile(r"(?<![a-z0-9])(?:" + group["words"] + ")")) for group in CATALOG.get("groups", [])]
+
+
+def tools_for(texts):
+    """The tools the app shows for these words (toolsFor in packages/core/src/assistant/tools.ts)."""
+    if not CORE:
+        return TOOLS + WEB_TOOLS if WEB else TOOLS
+    said = "\n".join(texts).lower()
+    chosen = set(CORE)
+    for names, words in GROUPS:
+        if words.search(said):
+            chosen.update(names)
+    shown = [tool for tool in TOOLS if tool.get("function", tool)["name"] in chosen]
+    return shown + WEB_TOOLS if WEB else shown
 
 FIRST = ["Ada", "Ben", "Chloé", "Dev", "Elif", "Farah", "Gus", "Hana", "Ivan", "Jules", "Kofi", "Lena", "Mateo", "Nia", "Omar", "Priya", "Quinn", "Rosa", "Sam", "Tariq", "Uma", "Vik", "Wen", "Yara", "Zoe", "Noah", "Mina", "Samir", "Aiko", "Lucas"]
 LAST = ["Okafor", "Lindqvist", "Nair", "Berg", "Calder", "Rahman", "Okonkwo", "Silva", "Tanaka", "Kowalski", "Haddad", "Moreau", "Novak", "Reyes", "Chen", "Patel", "Ivanova", "Kim", "Mensah", "Fischer"]
@@ -963,7 +979,8 @@ def example(rng):
         assistant["tool_calls"] = [{"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in calls]
     return {
         "messages": [{"role": "system", "content": SYSTEM + context(ws, cur)}, *turns, assistant],
-        "tools": TOOLS,
+        # The app sends the user's last turns (up to 8 messages of history) plus this one.
+        "tools": tools_for([t["content"] for t in turns[-9:] if t["role"] == "user" and isinstance(t.get("content"), str)]),
         "meta": {"generator": gen.__name__},
     }
 
@@ -978,7 +995,6 @@ def main():
     global WEB, TOOLS
     if args.web:
         WEB = True
-        TOOLS = TOOLS + WEB_TOOLS
         global SYSTEM
         SYSTEM = CATALOG["system"]["web"] + "\n" + CATALOG["system"]["rules"] + "\n\n"
         GENERATORS.append((g_web, 3))
@@ -987,11 +1003,14 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     rows = [example(rng) for _ in range(args.count)]
-    known = {tool["function"]["name"] if "function" in tool else tool["name"] for tool in TOOLS}
+    known = {tool["function"]["name"] if "function" in tool else tool["name"] for tool in TOOLS + (WEB_TOOLS if WEB else [])}
     for row in rows:
         for tool_call in [c for m in row["messages"] for c in m.get("tool_calls", [])]:
             name = tool_call["function"]["name"]
             assert name in known, f"{row['meta']['generator']} calls {name}, which isn't in tools.json"
+            shown = {tool.get("function", tool)["name"] for tool in row["tools"]}
+            said = [m["content"] for m in row["messages"] if m["role"] == "user"][-1]
+            assert name in shown, f"{row['meta']['generator']} calls {name}, but the app wouldn't show it for {said!r}: add a word to its group in toolGroups (packages/core/src/assistant/tools.ts)"
     n_val = max(200, args.count // 50)
     splits = {"test": rows[:n_val], "val": rows[n_val : 2 * n_val], "train": rows[2 * n_val :]}
     for name, items in splits.items():

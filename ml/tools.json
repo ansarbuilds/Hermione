@@ -1630,5 +1630,117 @@
     "set_wip_limit": "write",
     "save_view": "write",
     "create_recurring": "write"
-  }
+  },
+  "core": [
+    "navigate",
+    "search_issues",
+    "summarize",
+    "issue_details",
+    "create_issue",
+    "update_issues",
+    "comment"
+  ],
+  "groups": [
+    {
+      "name": "look",
+      "tools": [
+        "similar_issues",
+        "catch_up"
+      ],
+      "words": "similar|duplicate|dupe|alike|same as|already|exists?|an issue like|like this|catch(?: me)? up|happen|lately|recent|new on|what'?s new|anything new|chang|since|yesterday|last (?:week|day|few)|miss|update me|history|going on"
+    },
+    {
+      "name": "issue",
+      "tools": [
+        "clone_issue",
+        "rank_issue",
+        "delete_comment",
+        "log_work",
+        "watch_issue",
+        "vote_issue",
+        "link_issues",
+        "unlink_issues"
+      ],
+      "words": "clone|cop(?:y|ies)|duplicate|top|bottom|rank|above|below|first|last|comment|log|spent|took|hours?|\\d+ ?(?:h|m|min)\\b|minutes?|time|watch|follow|notif|subscri|vote|upvote|\\+1|link|block|relate|depend|connect|unlink|detach"
+    },
+    {
+      "name": "triage",
+      "tools": [
+        "triage_issues"
+      ],
+      "words": "triage|accept|decline|reject|snooze|later|inbox|incoming|waiting|new requests?"
+    },
+    {
+      "name": "cleanup",
+      "tools": [
+        "archive_issues",
+        "unarchive_issues",
+        "delete_issues",
+        "restore_from_trash",
+        "clear_project"
+      ],
+      "words": "archiv|unarchiv|del|remov|rmv|trash|bin\\b|restore|undelete|recover|undo|bring\\b.*\\bback|back from|get rid|clear|wipe|nuke|scratch|fresh|start over|reset|empty|clean|old|stale|done ones|closed|everything"
+    },
+    {
+      "name": "sprints",
+      "tools": [
+        "create_sprint",
+        "update_sprint",
+        "delete_sprint",
+        "plan_sprint",
+        "start_sprint",
+        "complete_sprint"
+      ],
+      "words": "sprint|iteration|cycle|kick ?off|wrap(?:ping)? up|finish|complete|close out|plan|fill|extend|push back|goal|points? budget|capacity"
+    },
+    {
+      "name": "releases",
+      "tools": [
+        "create_release",
+        "update_release",
+        "delete_release",
+        "create_goal"
+      ],
+      "words": "release|version|ship|launch|v\\d|\\d+\\.\\d|goal|quarter|q[1-4]\\b|okr|objective|target|milestone"
+    },
+    {
+      "name": "pages",
+      "tools": [
+        "create_page",
+        "update_page",
+        "read_page",
+        "search_pages",
+        "move_page",
+        "archive_page",
+        "page_privacy",
+        "delete_page",
+        "issues_from_page",
+        "draft"
+      ],
+      "words": "page|doc|handbook|wiki|note|write|draft|retro|changelog|recap|tl;?dr|gist|prepare|this week'?s update|weekly update|write-?up|put together|status update|summar|report|announce|checklist|bullet|section|heading|top level|under|nest|move|archiv|private|share|policy|process|guide|onboard|read|how (?:do|does|did|should|to|can)|what(?:'s| is| are) (?:our|the)|where (?:do|does|is|are)|who (?:do|should)|explain|tell me about|according|written|says"
+    },
+    {
+      "name": "project",
+      "tools": [
+        "rename_project",
+        "create_label",
+        "delete_label",
+        "set_wip_limit",
+        "save_view",
+        "create_recurring"
+      ],
+      "words": "rename|name|project|label|tag|wip|limit|column|max|view|save|filter|recurring|every|repeat|weekly|daily|monthly|each (?:day|week|month)|schedule|automat|whenever"
+    },
+    {
+      "name": "look and feel",
+      "tools": [
+        "set_theme",
+        "set_accent",
+        "set_density",
+        "set_text_size",
+        "toggle_sidebar"
+      ],
+      "words": "theme|dark|light|night|bright|accent|colou?r|blue|violet|purple|teal|orange|rose|pink|amber|yellow|slate|grey|gray|graphite|charcoal|black|white|monochrome|gold|silver|emerald|green|mint|lime|crimson|coral|magenta|navy|red|cyan|indigo|lavender|warm|cool|density|dense|compact|comfortable|spac|cramped|tight|breathing|room|airy|fit more|on screen|text|font|bigger|smaller|larger|read|zoom|sidebar|side bar|menu|panel|hide|collapse|expand|appearance|look"
+    }
+  ]
 }

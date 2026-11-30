@@ -409,3 +409,11 @@ test("a model's due date gives way to the day the request names", async () => {
   const two: ToolCall[] = [{ tool: "update_issues", args: { keys: ["AB-1"], due: "2026-12-01" } }, { tool: "update_issues", args: { keys: ["AB-2"], due: "2026-12-02" } }];
   assert.deepEqual(pinDates(two, "AB-1 due tuesday and AB-2 due wednesday", sunday), two, "several dates: left to the model");
 });
+
+test("a local model is shown the tool each request needs", async () => {
+  // The app sends a local model only the tools a request's words point to (toolsFor);
+  // these are real phrasings, so every one must still get its tool.
+  const { toolsFor } = await import("./assistant/index");
+  const missed = rows.filter(([said, tool]) => tool !== "none" && !toolsFor([said]).has(tool as never)).map(([said, tool]) => `${tool} ← ${said}`);
+  assert.deepEqual(missed, []);
+});
