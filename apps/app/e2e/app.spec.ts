@@ -807,7 +807,12 @@ test("speed budgets: the app opens, and a status change answers, quickly", async
   });
   expect(nav).toBeLessThan(process.env.CI ? 15_000 : 8_000);
   // Changing an issue's status from its menu answers at once (optimistic), long before the save returns.
-  await page.locator('[data-menu="issue"]').first().click({ button: "right" });
+  // The server-rendered list shows before React wires up its menu, so keep right-clicking until it opens.
+  await settle(page);
+  await expect(async () => {
+    await page.locator('[data-menu="issue"]').first().click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Status" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("menuitem", { name: "Status" }).click();
   const menu = page.getByRole("menu");
   const before = Date.now();
