@@ -1,4 +1,5 @@
 import type { Issue, StatusCategory, Workspace } from "@hermione/domain";
+import { localDay } from "./recurring";
 
 /**
  * Team reports (C40), worked out from each issue's history: how long work
@@ -7,7 +8,10 @@ import type { Issue, StatusCategory, Workspace } from "@hermione/domain";
  */
 
 const DAY = 86_400_000;
+/** Calendar arithmetic on "YYYY-MM-DD" days, done in UTC so it never skips or repeats a day. */
 const day = (at: string | number) => new Date(at).toISOString().slice(0, 10);
+/** The day a moment fell on where the person is, like `localDay()` for "today". */
+const onDay = (at: string) => localDay(new Date(at));
 const addDays = (on: string, n: number) => day(Date.parse(`${on}T00:00:00Z`) + n * DAY);
 
 type Step = { at: string; category: StatusCategory };
@@ -39,7 +43,7 @@ export function flowTimes(workspace: Workspace, from: string, to: string): FlowT
     if (last.category !== "done") continue;
     // The last time it reached done: reopened work counts from its final finish.
     const doneAt = last.at;
-    const doneOn = day(doneAt);
+    const doneOn = onDay(doneAt);
     if (doneOn < from || doneOn > to) continue;
     const started = steps.find((step) => step.category === "in_progress");
     const days = (a: string, b: string) => Math.max(0, Math.round(((Date.parse(b) - Date.parse(a)) / DAY) * 10) / 10);
@@ -57,15 +61,14 @@ export const median = (values: number[]) => {
 
 /** How many issues sat in each kind of status at the end of each day. */
 export function cumulativeFlow(workspace: Workspace, from: string, to: string): { on: string; todo: number; in_progress: number; done: number }[] {
-  const timelines = workspace.issues.filter((issue) => !issue.archived).map((issue) => statusTimeline(workspace, issue));
+  const timelines = workspace.issues.filter((issue) => !issue.archived).map((issue) => statusTimeline(workspace, issue).map((step) => ({ ...step, on: onDay(step.at) })));
   const out: { on: string; todo: number; in_progress: number; done: number }[] = [];
   for (let on = from; on <= to; on = addDays(on, 1)) {
-    const end = `${on}T23:59:59.999Z`;
     const counts = { on, todo: 0, in_progress: 0, done: 0 };
     for (const steps of timelines) {
-      if (steps[0]!.at > end) continue;
+      if (steps[0]!.on > on) continue;
       let category = steps[0]!.category;
-      for (const step of steps) if (step.at <= end) category = step.category;
+      for (const step of steps) if (step.on <= on) category = step.category;
       counts[category] += 1;
     }
     out.push(counts);
@@ -84,7 +87,7 @@ export function createdVsResolved(workspace: Workspace, from: string, to: string
   const weeks = new Map<string, { week: string; created: number; resolved: number }>();
   for (let week = weekOf(from); week <= to; week = addDays(week, 7)) weeks.set(week, { week, created: 0, resolved: 0 });
   for (const issue of workspace.issues) {
-    const created = day(issue.createdAt);
+    const created = onDay(issue.createdAt);
     if (created >= from && created <= to) weeks.get(weekOf(created))!.created += 1;
   }
   for (const item of flowTimes(workspace, from, to)) weeks.get(weekOf(item.doneOn))!.resolved += 1;
