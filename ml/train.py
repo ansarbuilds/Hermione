@@ -36,7 +36,7 @@ def main():
     p.add_argument("--rank", type=int, default=32)
     p.add_argument("--batch", type=int, default=8)
     p.add_argument("--accum", type=int, default=2)
-    p.add_argument("--max-len", type=int, default=4096)
+    p.add_argument("--max-len", type=int, default=8704)  # each example carries the full tool list, ~8k tokens
     p.add_argument("--full-precision", action="store_true", help="Train in 16-bit instead of 4-bit QLoRA (needs more memory)")
     args = p.parse_args()
 
