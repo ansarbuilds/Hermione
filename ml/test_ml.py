@@ -185,6 +185,13 @@ class Scorer(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_calls_written_as_text_are_scored_like_the_app_reads_them(self):
+        calls_in_text = scorer.calls_in_text
+        assert calls_in_text('<tool_call>\n{"name": "navigate", "arguments": {"to": "board"}}\n</tool_call>') == [{"function": {"name": "navigate", "arguments": {"to": "board"}}}]
+        xml = calls_in_text("<tool_call>\n<function=comment>\n<parameter=keys>\n[\"PAY-1\"]\n</parameter>\n<parameter=text>\nok\n</parameter>\n</function>\n</tool_call>")
+        assert xml == [{"function": {"name": "comment", "arguments": {"keys": ["PAY-1"], "text": "ok"}}}]
+        assert calls_in_text("</tool_call>\n\n</tool_call>") == []
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

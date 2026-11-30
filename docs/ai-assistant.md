@@ -130,7 +130,11 @@ Still to do:
 2. **Score on the corpus.** Export the rows of `assistant-corpus.test.ts` as
    eval cases, and require every safety row to pass.
 3. **4B.** Its earlier misses were mostly tool calls the server couldn't parse
-   from Qwen3-4B's chat template; fix that before training it again.
+   from Qwen3-4B's chat template: the calls came back as `<tool_call>` text, or
+   as bare `</tool_call>` tags with no call. The app and `ml/eval.py` now read
+   calls written as text (both Hermes JSON and Qwen3.5's XML) and strip stray
+   tags from the reply. Retrain and rescore the 4B to see how many misses that
+   recovers (~$0.85 on an RTX 4090).
 
 Training on a Mac doesn't produce a usable model for Qwen3.5 yet; see
 [training-on-a-mac.md](training-on-a-mac.md).
