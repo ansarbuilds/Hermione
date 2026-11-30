@@ -1,7 +1,8 @@
 // Runs before first paint so the theme, colour, font, density and sidebar never flash.
-// Page transitions are skipped by the browser while the window is hidden, and
-// React reports that as an error. It's harmless, so don't let it surface.
-const transitionGuard = `(function(){function aborted(r){return r&&r.name==="InvalidStateError"&&/Transition was aborted/.test(r.message||"")}window.addEventListener("unhandledrejection",function(e){if(aborted(e.reason)){e.preventDefault();e.stopImmediatePropagation();}});window.addEventListener("error",function(e){if(aborted(e.error)){e.preventDefault();e.stopImmediatePropagation();}});})();`;
+// The browser skips a page transition while the window is hidden, or when the
+// page takes too long to update (a slow machine), and React reports that as an
+// error. The page still updates, only the animation is dropped, so don't let it surface.
+const transitionGuard = `(function(){function aborted(r){return r&&(r.name==="InvalidStateError"||r.name==="TimeoutError")&&/Transition was aborted/.test(r.message||"")}window.addEventListener("unhandledrejection",function(e){if(aborted(e.reason)){e.preventDefault();e.stopImmediatePropagation();}});window.addEventListener("error",function(e){if(aborted(e.error)){e.preventDefault();e.stopImmediatePropagation();}});})();`;
 
 // Reads what components/appearance.tsx saved: the theme's colours for both
 // sides (worked out once, in lib/themes.ts), the picture, and the rest.
