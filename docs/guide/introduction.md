@@ -13,7 +13,7 @@ use it. It is free and open source under Apache-2.0.
 Press **⌘J** and say what you want, "create a bug for @priya due friday" or "plan
 the next sprint with 20 points", and Hermione makes the change, shows you the plan
 first when there's more than one step, and lets you undo it. A small model trained
-for exactly this job can run on your Mac to understand more; it gets 93% of
+for exactly this job can run on your Mac to understand more; it gets 96% of
 requests exactly right and never sends your work anywhere.
 
 ![The sprint board](../screenshots/full/board-light.webp)

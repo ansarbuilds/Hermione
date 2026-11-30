@@ -53,6 +53,15 @@ cd "$ML"
 
 say "Installing the training tools"
 python3 -c "import unsloth" 2>/dev/null || pip install -q -r requirements.txt
+# Unsloth can pull a PyTorch built for a newer CUDA than the pod's driver (e.g. a
+# CUDA 13 build on a 12.8 driver), and then no GPU is visible. Match the driver.
+if ! python3 -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
+  cuda=$(nvidia-smi | grep -oE "CUDA Version: [0-9]+\.[0-9]+" | grep -oE "[0-9]+\.[0-9]+")
+  case $cuda in 13.*) wheel=cu130 ;; 12.[89]) wheel=cu128 ;; 12.[67]) wheel=cu126 ;; *) wheel=cu124 ;; esac
+  say "PyTorch can't see the GPU (driver CUDA $cuda): installing the $wheel build"
+  pip install -q --index-url "https://download.pytorch.org/whl/$wheel" torch torchvision torchaudio
+  python3 -c "import torch; assert torch.cuda.is_available(), 'still no GPU'; print('PyTorch', torch.__version__, 'sees', torch.cuda.get_device_name(0))"
+fi
 
 say "Preparing llama.cpp"
 (cd "$OUT" && bash "$ML/export_gguf.sh" --setup-only)

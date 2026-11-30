@@ -108,44 +108,32 @@ Done in 0.3.0: `llama-server` ships inside the app (llama.cpp `b12823`, pinned i
 - **Preference learning.** Use kept-vs-undone results for a DPO pass so it
   learns your habits.
 
-## Next training run (after the November 2026 overhaul)
+## Retraining after the November 2026 overhaul
 
-The published Hermione AI 2B was trained on the first 19 workspace tools (plus
-2 web tools). The app now has 54 tools, and the model gets read results back
-before it answers. Until the model is retrained, the built-in engine covers the
-new tools for common phrasings. Free-form requests that reach the model can only
-use the tools it knows.
+On 30 November 2026 Hermione AI 2B was retrained on all 54 workspace tools.
+The data comes from `ml/generate_dataset.py`, with every tool, look-first rows
+and the safety habits, and the model is shown the same shorter tool lists the
+app sends (`toolsFor`).
 
-What the next run should teach, in order of value:
+- **Run:** one RTX 4090 on RunPod (`SIZES=2b KINDS=ai COUNT=12000 EPOCHS=1
+  ml/runpod.sh`), about 65 minutes of training. The pod cost about $0.60.
+- **Score on 240 held-out requests:** **95.8% exact, 100% right tool**. The
+  untrained Qwen3.5-2B gets 42.5% and 71.2% on the same requests.
+- **Published** as `hermione-2b-v2-Q4_K_M.gguf`, with the signed `models.json`
+  on the latest release. The first file stays on Hugging Face, so older model
+  lists still work.
 
-1. **The 35 tools it hasn't seen.** Generators exist in
-   `ml/generate_dataset.py`: `g_remove_part`, `g_fields`, `g_issue_actions`,
-   `g_sprint_edit`, `g_release_goal`, `g_pages_more`, `g_nav_more`. Run
-   `pnpm ai:schema` first so `ml/tools.json` matches the app.
-2. **Look, then answer.** Rows where the model calls `search_issues`,
-   `issue_details`, `read_page` or `summarize`, gets a `tool` message with the
-   result, and then answers in words or makes the change. Example: "which of my
-   issues is most urgent?" or "summarise the open bugs". These rows don't exist
-   yet. They need the tool-result turn format the web research rows already use
-   (`WEB_STEP`), applied to read tools.
-3. **Safety habits.** Removing part of an issue is an update, never a delete.
-   Settings-only requests get a pointer, not an issue (`g_settings_only`). A
-   change to "all X" is one call with a `query`, not a list of keys (`g_bulk`).
-   Wiping the project is `clear_project`.
-4. **Follow-ups across turns.** "Same for AB-6", "AB-7 too", "no, AB-6",
-   "oops, I meant in progress", with the previous answer in the history
-   (`g_follow_up` and `g_correction`, to be extended to the new tools).
-5. **The open page.** The context now says `The open page is “<title>”.` Add rows for
-   "summarise this", "turn this into tasks" and "add a section about…" with a
-   page open.
-6. **Evaluation.** Besides `ml/eval.py` on the generated test set, score the
-   model on the 236 rows of `assistant-corpus.test.ts`, exported as eval
-   cases. Ship only if it beats the current 92.6% exact match on the old test
-   set and passes every safety row.
+Still to do:
 
-Budget: the same shape as the last run (2B and 2B + Web on one RTX 4090, about
-2–3 hours with export and eval) is **about $5–15**, or $0 on a Mac. A 4B attempt
-adds about the same again.
+1. **Hermione AI + Web** is still the first model (21 tools). Retrain it the same
+   way with `KINDS=ai-web`.
+2. **Score on the corpus.** Export the rows of `assistant-corpus.test.ts` as
+   eval cases, and require every safety row to pass.
+3. **4B.** Its earlier misses were mostly tool calls the server couldn't parse
+   from Qwen3-4B's chat template; fix that before training it again.
+
+Training on a Mac doesn't produce a usable model for Qwen3.5 yet; see
+[training-on-a-mac.md](training-on-a-mac.md).
 
 ## Running a fine-tune on RunPod
 

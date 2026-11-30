@@ -117,11 +117,10 @@ calls. Qwen3.5-2B, fine-tuned with QLoRA on 30,000 generated conversations,
 quantised to Q4_K_M (1.3 GB), and run by a bundled `llama-server` on
 `127.0.0.1`. The model list is Ed25519-signed and every file is SHA-256 checked.
 
-| Exact match on 500 held-out requests | |
+| Exact match on held-out requests | |
 | --- | --- |
-| Qwen3.5-2B, as it comes | 47.2% |
-| **Hermione AI 2B** | **92.6%** (97.2% right tools) |
-| **Hermione AI 2B + Web** | **91.2%** |
+| **Hermione AI 2B** (all 54 tools, Nov 30 2026) | **95.8%** (100% right tools; the untrained model gets 42.5%) |
+| **Hermione AI 2B + Web** (first 21 tools) | **91.2%** |
 
 Weights, model card and checksums: [Hugging Face](https://huggingface.co/ansarbuilds/hermione-models) ·
 [Models](docs/guide/models.md) · [Train your own](docs/guide/train-your-own.md)

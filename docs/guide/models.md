@@ -12,8 +12,9 @@ Apple silicon GPU. Nothing you type goes anywhere.
 | | Hermione AI 2B | Hermione AI + Web 2B |
 | --- | --- | --- |
 | For | Everything in your workspace, offline | The same, plus looking things up online |
-| Exact match on 500 unseen requests | **92.6%** | **91.2%** |
-| Right tools, any arguments | 97.2% | 96.2% |
+| Tools it knows | All 54 (v2, 30 Nov 2026) | The first 21 |
+| Exact match on unseen requests | **95.8%** (240 requests) | **91.2%** (500 requests) |
+| Right tools, any arguments | 100% | 96.2% |
 | Base model | Qwen3.5-2B | Qwen3.5-2B |
 | Download | 1.32 GB, 4-bit | 1.32 GB, 4-bit |
 | Memory while running | about 2 GB | about 2 GB |
@@ -23,6 +24,10 @@ Both are on Hugging Face at
 [ansarbuilds/hermione-models](https://huggingface.co/ansarbuilds/hermione-models).
 
 ## How good is it?
+
+*The breakdown below is from the first Hermione AI 2B (19 workspace tools,
+92.6% exact). Version 2 was trained on every tool and scores 95.8% exact and
+100% right tool on 240 unseen requests, against 42.5% for the untrained model.*
 
 The test is strict. 500 requests the model never saw in training, in projects
 with different people, workflows and issue keys. A request counts only if the
