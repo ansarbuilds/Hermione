@@ -55,7 +55,10 @@ def source_of(row):
 
 
 def ask(base, model, row):
-    body = json.dumps({"model": model, "temperature": 0, "messages": row["messages"][:-1], "tools": row["tools"], "tool_choice": "auto"}).encode()
+    body = json.dumps({"model": model, "temperature": 0, "messages": row["messages"][:-1], "tools": row["tools"], "tool_choice": "auto",
+                       # Same as the app (packages/core/src/assistant/model.ts): no thinking out loud,
+                       # and a cap so a model that never stops can't run past the context.
+                       "chat_template_kwargs": {"enable_thinking": False}, "max_tokens": 512}).encode()
     request = urllib.request.Request(f"{base.rstrip('/')}/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=120) as response:
         return json.loads(response.read())["choices"][0]["message"]
