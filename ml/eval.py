@@ -18,6 +18,7 @@ kind of request. Exits 1 below --min-exact. Uses only the standard library.
 """
 import argparse
 import json
+import re
 import sys
 import urllib.request
 from collections import defaultdict
@@ -41,6 +42,31 @@ def normalise(calls):
             clean.pop("text", None)
         out.append((fn.get("name"), json.dumps(clean, sort_keys=True)))
     return sorted(out)
+
+
+def calls_in_text(content):
+    """Calls written into the text instead of tool_calls, read the way the app reads them
+    (callsInText in packages/core/src/assistant/model.ts): Hermes JSON or Qwen3.5 XML."""
+    calls = []
+    for inner in re.findall(r"<tool_call>([\s\S]*?)</tool_call>", content or ""):
+        body = inner.strip()
+        xml = re.match(r"^<function=([\w-]+)>([\s\S]*?)(?:</function>)?$", body)
+        if xml:
+            args = {}
+            for key, value in re.findall(r"<parameter=([\w-]+)>\n?([\s\S]*?)\n?</parameter>", xml.group(2)):
+                try:
+                    args[key] = json.loads(value)
+                except json.JSONDecodeError:
+                    args[key] = value
+            calls.append({"function": {"name": xml.group(1), "arguments": args}})
+            continue
+        try:
+            found = json.loads(body)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(found, dict) and found.get("name"):
+            calls.append({"function": {"name": found["name"], "arguments": found.get("arguments", {})}})
+    return calls
 
 
 def source_of(row):
@@ -73,7 +99,7 @@ def score(rows, answer):
         wanted = row["messages"][-1]
         want = normalise(wanted.get("tool_calls"))
         message = answer(row)
-        got = normalise(message.get("tool_calls"))
+        got = normalise(message.get("tool_calls") or calls_in_text(message.get("content")))
         name = row.get("meta", {}).get("generator", "?")
         per[name][1] += 1
         right = want == got

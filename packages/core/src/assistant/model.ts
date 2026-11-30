@@ -36,7 +36,8 @@ export async function askModel(net: AssistantNet, config: AssistantConfig, conte
   const offered = web ? [...shown, ...webTools] : shown;
   for (let round = 0; ; round++) {
     const message = await complete(net, base, config.model, messages, offered);
-    const raw = message?.tool_calls ?? [];
+    // Some servers and templates leave the calls in the text (Qwen3 4B under llama.cpp did).
+    const raw = message?.tool_calls?.length ? message.tool_calls : callsInText(message?.content);
     // Looking things up in the project: the model reads the answers and goes on (up to four rounds), like research on the web.
     const reads = raw.filter((call) => toolByName.get(call.function?.name as ToolName)?.kind === "read");
     const others = raw.filter((call) => !reads.includes(call) && !webToolNames.has(call.function?.name ?? ""));
@@ -90,7 +91,7 @@ export async function askModel(net: AssistantNet, config: AssistantConfig, conte
       const args = parseArgs(call.function?.arguments);
       if (args) calls.push({ tool: name, args });
     }
-    let reply = (message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    let reply = withoutCallText(message?.content ?? "");
     // Sources the model cited by number, or the pages it read.
     if (searches.length && !sources.length) {
       const urls = [...messages.filter((item): item is Extract<Message, { role: "tool" }> => item.role === "tool").flatMap((item) => item.content.match(/https:\/\/\S+/g) ?? [])];
@@ -101,6 +102,47 @@ export async function askModel(net: AssistantNet, config: AssistantConfig, conte
     if (!reply && !calls.length && looked.length) reply = looked.join("\n\n");
     return { calls, reply, sources, searches, looked };
   }
+}
+
+/**
+ * Tool calls written into the reply's text instead of `tool_calls`. Two shapes:
+ * Hermes JSON (`<tool_call>{"name": …, "arguments": {…}}</tool_call>`, Qwen2.5/3)
+ * and Qwen3.5's XML (`<tool_call><function=name><parameter=key>value</parameter>…`).
+ */
+export function callsInText(content: string | null | undefined): RawCall[] {
+  const calls: RawCall[] = [];
+  for (const [, inner] of (content ?? "").matchAll(/<tool_call>([\s\S]*?)<\/tool_call>/g)) {
+    const body = inner!.trim();
+    const xml = body.match(/^<function=([\w-]+)>([\s\S]*?)(?:<\/function>)?$/);
+    if (xml) {
+      const args: Record<string, unknown> = {};
+      for (const [, key, value] of xml[2]!.matchAll(/<parameter=([\w-]+)>\n?([\s\S]*?)\n?<\/parameter>/g)) {
+        try {
+          args[key!] = JSON.parse(value!);
+        } catch {
+          args[key!] = value;
+        }
+      }
+      calls.push({ type: "function", function: { name: xml[1], arguments: args } });
+      continue;
+    }
+    try {
+      const json = JSON.parse(body) as { name?: string; arguments?: string | object };
+      if (json.name) calls.push({ type: "function", function: { name: json.name, arguments: json.arguments ?? {} } });
+    } catch {
+      // Not a call we can read; leave it out.
+    }
+  }
+  return calls;
+}
+
+/** The reply without thinking, tool-call blocks, or stray tool-call tags. */
+export function withoutCallText(content: string): string {
+  return content
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .replace(/<tool_call>[\s\S]*?<\/tool_call>/g, "")
+    .replace(/<\/?tool_call>/g, "")
+    .trim();
 }
 
 function parseArgs(value: string | object | undefined): Record<string, unknown> | null {
