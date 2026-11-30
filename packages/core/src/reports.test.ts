@@ -40,3 +40,11 @@ test("created and resolved per week starting Monday", () => {
   const weeks = createdVsResolved(workspace, "2026-11-02", "2026-11-15");
   assert.deepEqual(weeks, [{ week: "2026-11-02", created: 2, resolved: 1 }, { week: "2026-11-09", created: 1, resolved: 1 }]);
 });
+
+test("work finished late in the evening counts on that day where you are, not on the next day in UTC", () => {
+  // 23:30 on Nov 29 local time is already Nov 30 in UTC for anyone west of Greenwich.
+  const at = new Date(2026, 10, 29, 23, 30).toISOString();
+  const late = { ...workspace, issues: [{ key: "B-1", summary: "Late", statusId: "d", createdAt: new Date(2026, 10, 29, 9).toISOString(), updatedAt: at, activity: [move(at, "To do", "Done")] }] } as unknown as Workspace;
+  assert.deepEqual(flowTimes(late, "2026-11-01", "2026-11-29").map((item) => [item.key, item.doneOn]), [["B-1", "2026-11-29"]]);
+  assert.deepEqual(cumulativeFlow(late, "2026-11-29", "2026-11-29")[0], { on: "2026-11-29", todo: 0, in_progress: 0, done: 1 });
+});
