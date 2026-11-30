@@ -725,6 +725,211 @@ def g_web_research(rng, ws, cur):
     return ("WEB_STEP", history, [], answer)
 
 
+# ------------------------------------- D3: the tools added in the assistant overhaul
+
+def first_name(person):
+    return person["name"].split()[0]
+
+
+def a_page(rng, ws):
+    return rng.choice(ws["pages"]) if ws["pages"] else rng.choice(PAGE_TITLES)
+
+
+def g_issue_more(rng, ws, cur):
+    a, b = [i["key"] for i in rng.sample(ws["issues"], 2)]
+    retest = f"Retest {rng.choice(OBJECTS)}"
+    return rng.choice([
+        (f"vote for {a}", [call("vote_issue", key=a)], None),
+        (f"+1 {a}", [call("vote_issue", key=a)], None),
+        (f"take my vote off {a}", [call("vote_issue", key=a, on=False)], None),
+        (f"unlink {a} and {b}", [call("unlink_issues", key=a, other=b)], None),
+        (f"{a} doesn't block {b} anymore, remove the link", [call("unlink_issues", key=a, other=b)], None),
+        (f"delete my last comment on {a}", [call("delete_comment", key=a)], None),
+        (f"remove all my comments from {a}", [call("delete_comment", key=a, all=True)], None),
+        (f"unarchive {a}", [call("unarchive_issues", keys=[a])], None),
+        (f"bring {a} and {b} back from the archive", [call("unarchive_issues", keys=[a, b])], None),
+        ("unarchive everything", [call("unarchive_issues", all=True)], None),
+        (f"clone {a} as {retest}", [call("clone_issue", key=a, summary=retest)], None),
+        (f"put {a} right above {b}", [call("rank_issue", key=a, before=b)], None),
+        (f"move {a} to the bottom of the list", [call("rank_issue", key=a, position="bottom")], None),
+        (f"is there already an issue like {a}?", [call("similar_issues", key=a)], None),
+    ])
+
+
+def g_triage(rng, ws, cur):
+    keys = [i["key"] for i in rng.sample(ws["issues"], rng.randint(1, 3))]
+    listed = " and ".join(keys)
+    until = (ws["today"] + timedelta(days=7)).isoformat()
+    return rng.choice([
+        (f"accept {listed} from triage", [call("triage_issues", keys=keys, decision="accept")], None),
+        ("accept everything in triage", [call("triage_issues", all=True, decision="accept")], None),
+        (f"decline {listed}", [call("triage_issues", keys=keys, decision="decline")], None),
+        (f"snooze {listed} for a week", [call("triage_issues", keys=keys, decision="snooze", until=until)], None),
+        ("decline all of triage", [call("triage_issues", all=True, decision="decline")], None),
+    ])
+
+
+def g_sprint_release_more(rng, ws, cur):
+    version = rng.choice(["1.0", "2.1", "0.9 beta", "Spring launch", "3.4"])
+    when = ws["today"] + timedelta(days=rng.randint(5, 60))
+    future = [s["name"] for s in ws["sprints"] if s["state"] == "future"]
+    quarter = f"{ws['today'].year}-Q{rng.randint(1, 4)}"
+    options = [
+        (f"mark {version} as released", [call("update_release", release=version, released=True)], None),
+        (f"{version} shipped", [call("update_release", release=version, released=True)], None),
+        (f"move the {version} release to {when.strftime('%b %-d').lower()}", [call("update_release", release=version, date=when.isoformat())], None),
+        (f"rename release {version} to {version} final", [call("update_release", release=version, name=f"{version} final")], None),
+        (f"delete the {version} release", [call("delete_release", release=version)], None),
+        (f"create a release {version} for {when.strftime('%b %-d').lower()}", [call("create_release", name=version, date=when.isoformat())], None),
+        (f"add a goal for {quarter}: cut churn in half", [call("create_goal", title="Cut churn in half", quarter=quarter)], None),
+        ("set a goal to ship the mobile app this quarter", [call("create_goal", title="Ship the mobile app")], None),
+    ]
+    if future:
+        options.append((f"delete {future[0]}", [call("delete_sprint", sprint=future[0])], None))
+        options.append(("scrap the next sprint", [call("delete_sprint", sprint="next")], None))
+    return rng.choice(options)
+
+
+def g_pages_admin(rng, ws, cur):
+    title = a_page(rng, ws)
+    other = rng.choice([p for p in PAGE_TITLES if p != title])
+    return rng.choice([
+        (f"move {title} under {other}", [call("move_page", title=title, under=other)], None),
+        (f"put {title} at the top level", [call("move_page", title=title, under="top")], None),
+        ("move this page under " + other, [call("move_page", under=other)], None),
+        (f"archive {title}", [call("archive_page", title=title)], None),
+        (f"unarchive the page {title}", [call("archive_page", title=title, archived=False)], None),
+        ("archive this page", [call("archive_page")], None),
+        (f"make {title} private", [call("page_privacy", title=title, private=True)], None),
+        (f"share {title} with the team", [call("page_privacy", title=title, private=False)], None),
+        ("make this page private", [call("page_privacy", private=True)], None),
+        (f"delete the page {title}", [call("delete_page", title=title)], None),
+        ("delete this page", [call("delete_page")], None),
+    ])
+
+
+def g_project_admin(rng, ws, cur):
+    label = rng.choice(LABELS)
+    person = rng.choice(ws["people"])
+    status = rng.choice(ws["statuses"])
+    new_name = rng.choice(["Phoenix", "Website 2.0", "Checkout revamp", "Atlas"])
+    weekday = WEEKDAYS[rng.randrange(5)]
+    first = ws["today"] + timedelta(days=(WEEKDAYS.index(weekday) - ws["today"].weekday()) % 7 or 7)
+    return rng.choice([
+        ("collapse the sidebar", [call("toggle_sidebar")], None),
+        ("hide the sidebar", [call("toggle_sidebar")], None),
+        ("show the sidebar again", [call("toggle_sidebar")], None),
+        (f"rename the project to {new_name}", [call("rename_project", name=new_name)], None),
+        ("change the project description to Everything for the spring launch", [call("rename_project", description="Everything for the spring launch")], None),
+        (f"delete the {label} label", [call("delete_label", name=label)], None),
+        (f"get rid of the label {label} everywhere", [call("delete_label", name=label)], None),
+        ("save a view called My bugs for my open bugs", [call("save_view", name="My bugs", query="type:bug is:open assignee:me")], None),
+        (f"save {first_name(person)}'s work in {status.lower()} as a view", [call("save_view", name=f"{first_name(person)} in {status}", query=f"assignee:{person['handle']} status:\"{status.lower()}\"")], None),
+        ("make a weekly issue: write the status update", [call("create_recurring", summary="Write the status update", every="week")], None),
+        (f"every {weekday}, create an issue to review the backlog, starting {weekday}", [call("create_recurring", summary="Review the backlog", every="week", first=first.isoformat())], None),
+        (f"every day make a task for {first_name(person)} to check the error logs", [call("create_recurring", summary="Check the error logs", every="day", assignee=person["handle"])], None),
+        ("a monthly task to renew the certificates", [call("create_recurring", summary="Renew the certificates", every="month")], None),
+        ("every two weeks, a high priority task to update dependencies", [call("create_recurring", summary="Update dependencies", every="2weeks", priority="high")], None),
+    ])
+
+
+# ------------------------------------------------------- D4: look first, then act
+# The app runs read tools for the model and hands back their text (model.ts,
+# readTool in assistant-actions.ts), so the model can answer from it or act on
+# it. Results below copy the formats in execute.ts.
+
+PAGE_SECTIONS = {
+    "Release checklist": ["Before", "Ship it", "After"],
+    "Onboarding guide": ["First day", "Accounts", "Who to ask"],
+    "On-call runbook": ["Paging", "Rollbacks", "Escalation"],
+    "How we work": ["Planning", "Code review", "Releases"],
+    "API conventions": ["Naming", "Errors", "Versioning"],
+}
+STEPS = ["run the test suite", "tag the release", "post in #releases", "update the changelog", "check the error dashboard", "get a second review", "write the migration notes", "ping the on-call person", "set up your laptop", "join the team channel"]
+
+
+def issue_result(ws, issue):
+    who = {p["handle"]: p["name"] for p in ws["people"]}
+    status = issue["status"]
+    due = issue.get("due")
+    facts = [f"{issue['type'].title()} · {status} · {issue['priority'].title()} priority",
+             f"Assigned to {who.get(issue['assignee'], 'nobody')}, reported by {ws['me']['name']}"]
+    if issue["points"]:
+        facts.append(f"{issue['points']} points")
+    facts.append(f"Due {due.strftime('%b %-d')}" if due else "No due date")
+    facts.append("In the backlog")
+    return f"**{issue['key']}** {issue['summary']}\n\n{' · '.join(facts)}\n\n_No description._\n\nNo comments yet."
+
+
+def issue_line(ws, issue):
+    who = {p["handle"]: p["name"] for p in ws["people"]}
+    return f"- **{issue['key']}** {issue['summary']} · {issue['status']} · {issue['priority'].title()} · {who.get(issue['assignee'], 'unassigned')}"
+
+
+def steps_row(rng, asked, steps, final_calls, final_reply):
+    """One row per step, like the web research rows: each step is trained and scored."""
+    turns = []
+    for n, (tool_call, result) in enumerate(steps):
+        turns.append({"role": "assistant", "content": "", "tool_calls": [{"id": f"call_{n}_0", "type": "function", "function": {"name": tool_call["name"], "arguments": tool_call["arguments"]}}]})
+        turns.append({"role": "tool", "tool_call_id": f"call_{n}_0", "content": result})
+    step = rng.randrange(len(steps) + 1)
+    history = [{"role": "user", "content": asked}] + turns[: step * 2]
+    if step < len(steps):
+        return ("WEB_STEP", history, [steps[step][0]], "")
+    return ("WEB_STEP", history, final_calls, final_reply)
+
+
+def g_read_then(rng, ws, cur):
+    kind = rng.randrange(5)
+    if kind == 0:
+        # Ask about an issue: look it up, answer from what came back.
+        issue = dict(rng.choice(ws["issues"]))
+        issue["due"] = ws["today"] + timedelta(days=rng.randint(-3, 20)) if rng.random() < 0.6 else None
+        who = {p["handle"]: p["name"] for p in ws["people"]}.get(issue["assignee"], "nobody")
+        asked = rng.choice(["who has {k} and when is it due?", "when is {k} due?", "who's on {k}?"]).format(k=issue["key"])
+        due = f"due {issue['due'].strftime('%b %-d')}" if issue["due"] else "has no due date"
+        reply = f"{issue['key']} is assigned to {who} and {due}." if who != "nobody" else f"Nobody has {issue['key']} yet, and it {due}."
+        return steps_row(rng, asked, [(call("issue_details", key=issue["key"]), issue_result(ws, issue))], [], reply)
+    if kind == 1:
+        # Summarise a page: read it, sum up its sections.
+        title = rng.choice(list(PAGE_SECTIONS))
+        sections = PAGE_SECTIONS[title]
+        items = rng.sample(STEPS, 3)
+        body = "\n\n".join(f"## {s}\n\n- {item.capitalize()}" for s, item in zip(sections, items))
+        result = f"[{title}](/w/{ws['key'].lower()}/pages/{slug(title)}) · {len(body.split())} words · updated {ws['today'].strftime('%b %-d')}\n\nSections: {' · '.join(sections)}\n\n{body}"
+        asked = rng.choice([f"summarise {title}", f"what's in the {title} page?", f"tl;dr of {title}"])
+        reply = f"{title} has three parts: " + "; ".join(f"{s.lower()}, {item}" for s, item in zip(sections, items)) + "."
+        if rng.random() < 0.35:
+            # Read, then act on it: a task per step.
+            asked = f"read {title} and make a task for each step"
+            calls = [call("create_issue", summary=item[0].upper() + item[1:]) for item in items]
+            return steps_row(rng, asked, [(call("read_page", title=title), result)], calls, f"Made {len(items)} tasks from {title}.")
+        return steps_row(rng, asked, [(call("read_page", title=title), result)], [], reply)
+    if kind == 2:
+        # Ask the handbook: search, then answer with the page it came from.
+        topic, line = rng.choice([("deploys", "Deploys go out on Tuesdays and Thursdays after 10:00."), ("code review", "Every change gets one review before it merges."), ("on-call", "On-call swaps happen on Mondays at noon."), ("releases", "Releases are tagged from main and announced in #releases.")])
+        title = rng.choice(list(PAGE_SECTIONS))
+        result = f"Found in 1 page:\n- [{title}](/w/{ws['key'].lower()}/pages/{slug(title)}) — “{line}”"
+        asked = rng.choice([f"what do our docs say about {topic}?", f"how do we do {topic} here?", f"check the handbook: {topic}?"])
+        return steps_row(rng, asked, [(call("search_pages", text=topic), result)], [], f"{line} (from {title})")
+    if kind == 3:
+        # "Is there an issue for X? If not, make one."
+        thing = rng.choice(OBJECTS)
+        word = thing.split()[-1].lower()
+        found = [i for i in ws["issues"] if word in i["summary"].lower()]
+        asked = rng.choice([f"is there an issue about {thing}? if not create one", f"make an issue for {thing} unless we already have one"])
+        if found:
+            result = f"Found {len(found)}:\n" + "\n".join(issue_line(ws, i) for i in found[:15])
+            return steps_row(rng, asked, [(call("search_issues", text=word), result)], [], f"There's already {found[0]['key']} ({found[0]['summary']}), so I didn't make another.")
+        summary = f"{rng.choice(VERBS)} {thing}"
+        return steps_row(rng, asked, [(call("search_issues", text=word), "No open issues match.")], [call("create_issue", summary=summary)], "")
+    # Duplicates: look, then link the closest one.
+    a, b = rng.sample(ws["issues"], 2)
+    result = f"These look similar to **{a['key']}**:\n{issue_line(ws, b)}\n\nIf one is the same, say “{a['key']} duplicates {b['key']}”."
+    asked = rng.choice([f"find a duplicate of {a['key']} and link it", f"is {a['key']} a duplicate? link it if so"])
+    return steps_row(rng, asked, [(call("similar_issues", key=a["key"]), result)], [call("link_issues", key=a["key"], link="duplicates", other=b["key"])], "")
+
+
 GENERATORS = [
     (g_move, 12), (g_assign, 9), (g_create, 16), (g_priority, 6), (g_due, 6), (g_points, 4), (g_sprint_move, 5),
     (g_comment, 5), (g_search, 9), (g_summarize, 5), (g_sprint, 6), (g_page, 4), (g_archive, 2),
@@ -732,6 +937,7 @@ GENERATORS = [
     (g_vague, 7), (g_follow_up, 6), (g_correction, 4), (g_draft, 4), (g_catch_up, 4),
     (g_delete, 3), (g_clear, 3), (g_bulk, 6), (g_restore, 2), (g_details, 4), (g_link, 2), (g_search_pages, 3), (g_cant, 3),
     (g_remove_part, 4), (g_fields, 5), (g_issue_actions, 4), (g_sprint_edit, 4), (g_release_goal, 3), (g_pages_more, 4), (g_nav_more, 3), (g_settings_only, 3),
+    (g_issue_more, 6), (g_triage, 2), (g_sprint_release_more, 4), (g_pages_admin, 4), (g_project_admin, 5), (g_read_then, 10),
 ]
 WEB = False
 
@@ -776,7 +982,7 @@ def main():
         global SYSTEM
         SYSTEM = CATALOG["system"]["web"] + "\n" + CATALOG["system"]["rules"] + "\n\n"
         GENERATORS.append((g_web, 3))
-        GENERATORS.append((g_web_research, 9))
+        GENERATORS.append((g_web_research, 13))
     rng = random.Random(args.seed)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

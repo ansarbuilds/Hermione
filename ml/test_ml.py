@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 import eval as scorer  # noqa: E402
 
 
-def generate(out, *flags, count=2500):
+def generate(out, *flags, count=4000):
     subprocess.run([sys.executable, "-I", str(HERE / "generate_dataset.py"), "--count", str(count), "--out", str(out), *flags], check=True, capture_output=True)
     rows = []
     for name in ("train", "val", "test"):
@@ -110,6 +110,26 @@ class Dataset(unittest.TestCase):
             self.assertIn(kind, kinds)
         multi = [row for row in self.offline if sum(m["role"] == "user" for m in row["messages"]) > 1]
         self.assertGreater(len(multi), 100)
+
+    def test_every_tool_is_taught(self):
+        """A tool the data never calls is a tool the model never learns."""
+        taught = {name for row in self.offline for _, name, _ in calls_in(row)}
+        for tool in self.offline[0]["tools"]:
+            name = tool["function"]["name"] if "function" in tool else tool["name"]
+            self.assertIn(name, taught)
+
+    def test_looking_first_steps_follow_each_other(self):
+        """Read-tool rows: each result answers the call before it, and the model then answers or acts."""
+        steps = [row for row in self.offline if row["meta"]["generator"] == "g_read_then"]
+        self.assertGreater(len(steps), 60)
+        finished = 0
+        for row in steps:
+            messages = row["messages"]
+            for at, message in enumerate(messages):
+                if message["role"] == "tool":
+                    self.assertEqual(message["tool_call_id"], messages[at - 1]["tool_calls"][0]["id"])
+            finished += messages[-2]["role"] == "tool"
+        self.assertGreater(finished, 20)
 
 
 class Scorer(unittest.TestCase):
