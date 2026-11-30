@@ -59,6 +59,8 @@ if ! python3 -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else
   cuda=$(nvidia-smi | grep -oE "CUDA Version: [0-9]+\.[0-9]+" | grep -oE "[0-9]+\.[0-9]+")
   case $cuda in 13.*) wheel=cu130 ;; 12.[89]) wheel=cu128 ;; 12.[67]) wheel=cu126 ;; *) wheel=cu124 ;; esac
   say "PyTorch can't see the GPU (driver CUDA $cuda): installing the $wheel build"
+  # Uninstall first: a newer torch than the $wheel index carries counts as "already satisfied".
+  pip uninstall -y -q torch torchvision torchaudio
   pip install -q --index-url "https://download.pytorch.org/whl/$wheel" torch torchvision torchaudio
   python3 -c "import torch; assert torch.cuda.is_available(), 'still no GPU'; print('PyTorch', torch.__version__, 'sees', torch.cuda.get_device_name(0))"
 fi
