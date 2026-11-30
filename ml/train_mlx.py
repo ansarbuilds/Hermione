@@ -31,13 +31,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 # Tuned to stay inside each Mac's memory with room for the system. "layers" is
-# how many transformer blocks get LoRA adapters (fewer = less memory).
+# how many transformer blocks get LoRA adapters (fewer = less memory). Every
+# example carries the app's full tool list (~8k tokens), so max_len has to hold
+# all of it or the answer is cut off; mlx_lora_tail.py keeps that affordable.
 PRESETS = {
     # Apache-2.0 bases only, so the result can be sold. Qwen2.5-3B is research-only.
-    "air8": dict(model="mlx-community/Qwen3.5-2B-4bit", batch=2, layers=8, max_len=2048, iters=1500, rank=8),
-    "air16": dict(model="mlx-community/Qwen3-4B-Instruct-2507-4bit", batch=2, layers=16, max_len=2048, iters=2000, rank=16),
-    "pro32": dict(model="Qwen/Qwen3-4B-Instruct-2507", batch=4, layers=24, max_len=4096, iters=3000, rank=16),
-    "tiny": dict(model="mlx-community/Qwen3-1.7B-4bit", batch=4, layers=8, max_len=2048, iters=300, rank=8),
+    "air8": dict(model="mlx-community/Qwen3.5-2B-4bit", batch=1, layers=8, max_len=8704, iters=2000, rank=8),
+    "air16": dict(model="mlx-community/Qwen3-4B-Instruct-2507-4bit", batch=1, layers=16, max_len=8704, iters=2000, rank=16),
+    "pro32": dict(model="Qwen/Qwen3-4B-Instruct-2507", batch=2, layers=24, max_len=8704, iters=3000, rank=16),
+    "tiny": dict(model="mlx-community/Qwen3-1.7B-4bit", batch=1, layers=8, max_len=8704, iters=300, rank=8),
 }
 
 
@@ -126,8 +128,8 @@ def main():
         "grad_checkpoint": True,
         "adapter_path": str(adapter),
         "steps_per_report": 10,
-        "steps_per_eval": 200,
-        "val_batches": 25,
+        "steps_per_eval": 250,
+        "val_batches": 15,
         "save_every": 100,
         "seed": 7,
         "lora_parameters": {"rank": cfg["rank"], "scale": 20.0, "dropout": 0.0},
@@ -138,7 +140,10 @@ def main():
     config_path.write_text(json.dumps(config, indent=2))
     print(json.dumps(config, indent=2))
 
-    mlx("lora", ["--config", str(config_path)])
+    # mlx_lm.lora with a loss that only scores the answer (see mlx_lora_tail.py).
+    cmd = [sys.executable, str(HERE / "mlx_lora_tail.py"), "--config", str(config_path)]
+    print("\n$ " + " ".join(cmd) + "\n", flush=True)
+    subprocess.run(cmd, check=True)
 
     if not args.skip_fuse:
         merged = out / "merged"

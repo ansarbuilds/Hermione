@@ -84,8 +84,16 @@ training loss keeps falling, the model is memorising: stop and use the last
 checkpoint.
 
 - **Stopped or crashed?** Run the same command with `--resume`.
-- **"Out of memory" or the Mac freezes?** Use a smaller preset, or add
-  `--layers 4 --batch 1 --max-len 1024`.
+- **"Out of memory" or the Mac freezes?** Add `--layers 4`. Don't lower
+  `--max-len`: every example carries the app's whole tool list (about 8,000
+  tokens), and a shorter limit cuts off the answer the model is meant to learn.
+
+**Why it fits in 16 GB.** `train_mlx.py` runs training through
+`mlx_lora_tail.py`, which reads the long prompt without gradients and trains
+only on the last 256 tokens, where the answer is. Stock `mlx_lm.lora` would
+need well over 16 GB for 8,000-token examples on Qwen3.5. On an M4 with 16 GB
+the 2B model takes about 13 seconds a step and peaks around 3.5 GB, so the
+2,000-step `air8` run takes about 8 hours.
 
 ### 5. Try it before exporting
 
