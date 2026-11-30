@@ -34,7 +34,12 @@ if [ -z "$QUANTIZE" ]; then
       GPU_FLAG="-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native"
     fi
     cmake -S llama.cpp -B llama.cpp/build $GPU_FLAG >/dev/null
-    cmake --build llama.cpp/build --target llama-quantize llama-server -j >/dev/null
+    # A bare -j starts every compile at once; CUDA kernels need ~3 GB each and
+    # get killed on a pod with less memory than that. One job per 4 GB, at most one per core.
+    cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
+    gb=$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo 2>/dev/null || echo 16)
+    jobs=$(( gb / 4 < cores ? gb / 4 : cores )); [ "$jobs" -ge 1 ] || jobs=1
+    cmake --build llama.cpp/build --target llama-quantize llama-server -j "$jobs" >/dev/null
   fi
   QUANTIZE=llama.cpp/build/bin/llama-quantize
 fi
