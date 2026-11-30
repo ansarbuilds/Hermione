@@ -16,7 +16,7 @@
 use hkdf::Hkdf;
 use qrcode::render::svg;
 use qrcode::{EcLevel, QrCode};
-use rand_core::{OsRng, RngCore};
+use crate::random;
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
@@ -131,7 +131,7 @@ pub struct Welcome {
 impl Invite {
     pub fn new(relay: &str, vault: VaultId, now: u64) -> Invite {
         let mut secret = Zeroizing::new([0; 32]);
-        OsRng.fill_bytes(secret.as_mut());
+        random::fill(secret.as_mut());
         Invite {
             relay: relay.to_string(),
             vault,
@@ -227,11 +227,11 @@ impl Invite {
     fn seal(&self, kind: &[u8; 4], plaintext: &[u8]) -> Vec<u8> {
         use chacha20poly1305::aead::{Aead, KeyInit, Payload};
         let mut nonce = [0; 24];
-        OsRng.fill_bytes(&mut nonce);
+        random::fill(&mut nonce);
         let key = self.part("seal", kind);
-        let sealed = chacha20poly1305::XChaCha20Poly1305::new(key.as_ref().into())
+        let sealed = chacha20poly1305::XChaCha20Poly1305::new_from_slice(key.as_ref()).expect("keys are 32 bytes")
             .encrypt(
-                chacha20poly1305::XNonce::from_slice(&nonce),
+                &chacha20poly1305::XNonce::try_from(&(&nonce)[..]).expect("nonces are 24 bytes"),
                 Payload {
                     msg: plaintext,
                     aad: &self.aad(kind),
@@ -248,9 +248,9 @@ impl Invite {
         }
         let key = self.part("seal", kind);
         let (nonce, body) = sealed.split_at(24);
-        chacha20poly1305::XChaCha20Poly1305::new(key.as_ref().into())
+        chacha20poly1305::XChaCha20Poly1305::new_from_slice(key.as_ref()).expect("keys are 32 bytes")
             .decrypt(
-                chacha20poly1305::XNonce::from_slice(nonce),
+                &chacha20poly1305::XNonce::try_from(&(nonce)[..]).expect("nonces are 24 bytes"),
                 Payload {
                     msg: body,
                     aad: &self.aad(kind),

@@ -115,7 +115,7 @@ export function Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-label={trigger ? label : `${label}: ${selected?.label ?? "none"}`}
+        aria-label={trigger ? label : undefined}
         title={trigger ? label : undefined}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
@@ -127,7 +127,12 @@ export function Select({
       >
         {trigger ?? (
           <>
-            {selected?.icon ? <span className="select-icon">{selected.icon}</span> : null}
+            {selected?.icon ? (
+              <span className="select-icon" aria-hidden="true">
+                {selected.icon}
+              </span>
+            ) : null}
+            <span className="sr-only">{label}: </span>
             <span className="select-value">{selected?.label ?? "Choose…"}</span>
             <Icon name="chevron-down" size={14} className="select-caret" />
           </>

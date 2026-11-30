@@ -260,10 +260,13 @@ export function Assistant({ slug, firstName, role }: { slug: string; firstName: 
 
   return (
     <>
-      <button type="button" className="assistant-launch" aria-label={keyText("Ask Hermione (⌘J)", apple)} title={keyText("Ask Hermione (⌘J)", apple)} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      {/* The spoken name starts with the visible word, so "click Ask" works in Voice Control (WCAG 2.5.3). */}
+      <button type="button" className="assistant-launch" title={keyText("Ask Hermione (⌘J)", apple)} aria-keyshortcuts={apple ? "Meta+J" : "Control+J"} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Icon name="sparkles" size={14} />
-        <span>Ask</span>
-        <kbd>{keyText("⌘J", apple)}</kbd>
+        <span>
+          Ask<span className="sr-only"> Hermione</span>
+        </span>
+        <kbd aria-hidden="true">{keyText("⌘J", apple)}</kbd>
       </button>
       {open ? (
         <aside className="assistant" role="dialog" aria-label="Hermione assistant">

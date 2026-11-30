@@ -184,10 +184,12 @@ export function IssueFields({
           {watching ? "Watching" : "Watch"}
           <span className="count">{watcherCount}</span>
         </button>
-        <button type="button" className="watch-button" aria-pressed={voted} aria-label={`${voted ? "Take back your vote" : "Vote for this issue"}, ${voteCount} vote${voteCount === 1 ? "" : "s"}`} onClick={() => run(() => voteFor(slug, issue.id))}>
+        {/* Named by what it shows, so "click Vote" works in Voice Control (WCAG 2.5.3). */}
+        <button type="button" className="watch-button" aria-pressed={voted} onClick={() => run(() => voteFor(slug, issue.id))}>
           <span aria-hidden="true">👍</span>
           {voted ? "Voted" : "Vote"}
           <span className="count">{voteCount}</span>
+          <span className="sr-only"> vote{voteCount === 1 ? "" : "s"}</span>
         </button>
       </div>
       <dl>

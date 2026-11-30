@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use hkdf::Hkdf;
-use rand_core::{OsRng, RngCore};
+use crate::random;
 use sha2::Sha256;
 
 use crate::envelope::{self, DeviceId, DeviceKey, Devices, Keyring, VaultId};
@@ -424,7 +424,7 @@ fn signed_message(vault: &VaultId, nonce: &[u8; 32], signer: &DeviceId) -> Vec<u
 fn handshake(stream: &mut (impl Read + Write), local: &Local) -> Result<DeviceId> {
     let me = local.device.id();
     let mut nonce = [0u8; 32];
-    OsRng.fill_bytes(&mut nonce);
+    random::fill(&mut nonce);
     let mut hello = HELLO_MAGIC.to_vec();
     hello.push(VERSION);
     hello.extend_from_slice(local.vault);

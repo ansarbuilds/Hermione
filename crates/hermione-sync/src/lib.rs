@@ -22,6 +22,7 @@ pub mod exchange;
 pub mod keys;
 pub mod nearby;
 pub mod pairing;
+mod random;
 mod reconcile;
 mod schema;
 
