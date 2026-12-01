@@ -137,6 +137,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Looking up the pinned llama.cpp release without a token gets rate-limited on shared runners.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             pnpm --filter @hermione/desktop exec tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
