@@ -3,6 +3,20 @@ export type Release = { version: string; date: string; items: { title: string; b
 
 export const changelog: Release[] = [
   {
+    version: "0.4.0",
+    date: "2026-12",
+    items: [
+      { title: "A new look, and make it yours", body: "A calmer, Mac-like design with six themes, any accent colour, your own type and corners, or your own picture behind it all." },
+      { title: "A smarter Hermione AI", body: "Both models were retrained and know every tool. Hermione AI gets 96% of test requests exactly right, Hermione AI + Web 97%. Download the new version in Settings → Assistant." },
+      { title: "An assistant that gets what you mean", body: "Several things in one sentence, typos, \"it\" for the issue you just made, and follow-ups like \"same for HER-6\" or \"oops, I meant in progress\"." },
+      { title: "28 new things it can do", body: "Edit and summarise pages, turn a page into tasks, create releases and goals, log time, triage issues, change the sprint, and more." },
+      { title: "Safer changes", body: "Questions never change anything, removing a label never deletes the issue, and narrow deletes only touch what you named." },
+      { title: "Undo the right thing", body: "Each answer is one step in History, named after what you asked. Type \"undo\" or \"redo\" in the chat too." },
+      { title: "Use Hermione from AI apps", body: "Claude Code, Delta, Antigravity and other AI apps can work with your issues, sprints and pages. Changes show at once and Undo takes them back." },
+      { title: "Dates you can trust", body: "\"Due friday\" lands on Friday, and \"overdue\" and \"due today\" follow your own time zone." },
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-11",
     items: [

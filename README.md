@@ -40,7 +40,7 @@ trademarks; Hermione is not affiliated with Atlassian.
 
 ## Install
 
-1. Download `Hermione_0.3.0_aarch64.dmg` from
+1. Download `Hermione_0.4.0_aarch64.dmg` from
    [Releases](https://github.com/ansarbuilds/Hermione/releases/latest) (about 20 MB).
 2. Drag Hermione into Applications.
 3. The first time, right-click it → **Open** → **Open**.

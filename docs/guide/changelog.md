@@ -7,8 +7,12 @@ description: What changed in each release, newest first.
 
 The same notes appear in the app once, right after each update.
 
-## Next release
+## 0.4.0 · December 2026
 
+- **A smarter Hermione AI.** Both models were retrained on every tool the
+  assistant has. Hermione AI gets 96% of test requests exactly right (up from
+  93%), and Hermione AI + Web 97% (up from 91%). After updating, download the
+  new version in Settings → Assistant; the old file can be removed.
 - **A new look, and make it yours.** A calmer, Mac-like interface: warm stone
   and ink with one accent, no gradients or glows, and motion that feels
   physical: menus grow from the pointer, the sidebar highlight slides, the

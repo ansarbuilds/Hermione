@@ -9,7 +9,7 @@ Before tagging a release (the release itself is in [desktop-release.md](desktop-
 - [ ] `pnpm e2e` and `pnpm e2e:web`: both apps, including the axe scans of
       every screen against WCAG 2.2 A and AA (Q1), reduced motion and the
       largest text (Q7), and the open and move speed budgets (Q6).
-- [ ] `pnpm licences`: every npm package and crate can ship under Apache-2.0 (Q8).
+- [ ] `pnpm run licences`: every npm package and crate can ship under Apache-2.0 (Q8).
 - [ ] `cargo test` in `apps/desktop/src-tauri`: the CSP, navigation and
       permission guards (Q4).
 
