@@ -120,7 +120,7 @@ quantised to Q4_K_M (1.3 GB), and run by a bundled `llama-server` on
 | Exact match on held-out requests | |
 | --- | --- |
 | **Hermione AI 2B** (all 54 tools, Nov 30 2026) | **95.8%** (100% right tools; the untrained model gets 42.5%) |
-| **Hermione AI 2B + Web** (first 21 tools) | **91.2%** |
+| **Hermione AI 2B + Web** (all 54 tools plus web search, Nov 30 2026) | **96.7%** (99.2% right tools; the untrained model gets 52.1%) |
 
 Weights, model card and checksums: [Hugging Face](https://huggingface.co/ansarbuilds/hermione-models) ·
 [Models](docs/guide/models.md) · [Train your own](docs/guide/train-your-own.md)

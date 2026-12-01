@@ -23,12 +23,12 @@ Captured on `2026-11-28` across three Secure Cloud pods (`EPOCHS=1`, `COUNT=3000
 
 | Metric | Value |
 | --- | --- |
-| **Total Runpod GPU spend** | $17.35 ($2.42 credit remaining, $0/hr active) |
-| **Combined build + training cost** | **$288.66** ($271.31 Claude Code + $17.35 Runpod) |
+| **Total Runpod GPU spend** | $19.06 ($0.71 credit remaining, $0/hr active) |
+| **Combined build + training cost** | **$290.37** ($271.31 Claude Code + $19.06 Runpod) |
 | **Pods used** | NVIDIA A40 ($0.59/hr), NVIDIA L40S ($1.09/hr), NVIDIA H100 SXM ($4.39/hr) |
 | **`hermione-2b` (Recommended)** | v2 (Nov 30, all 54 tools): **95.8% exact** / **100% right tools** (+53.3 points over the base model's 42.5%), one RTX 4090 for about $0.60 — live on Hugging Face. v1: 92.6% / 97.2% on the first 19 tools |
-| **`hermione-2b-web`** | **91.2% exact** / **96.2% right tools** (+46.2 points over the base model's 45.0%) — live on Hugging Face |
-| **`hermione-4b`** | 74.8% exact / 76.8% right tools — held back (< 85% gate). Most misses are tool calls the server failed to parse from Qwen3-4B's chat template, not wrong answers; see docs/audit/2026-11-28-launch-audit.md |
+| **`hermione-2b-web`** | v2 (Nov 30, all 54 tools plus web): **96.7% exact** / **99.2% right tools** (+44.6 points over the base model's 52.1%), one RTX 3090 for about $0.55 — live on Hugging Face. v1: 91.2% / 96.2% on the first 21 tools |
+| **`hermione-4b`** | 74.8% exact / 76.8% right tools — held back (< 85% gate). Most misses are tool calls the server failed to parse from Qwen3-4B's chat template, not wrong answers; the app now reads calls written as text (PR #27). Not retrained since; see docs/audit/2026-11-28-launch-audit.md |
 
 See [How Hermione Was Built](how-it-works.md) and [Technical Deep Dive](technical-deep-dive.md) for the full breakdown.
 
