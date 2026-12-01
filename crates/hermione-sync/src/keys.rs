@@ -358,3 +358,31 @@ impl KeyBox {
         keys_from(&unseal(&key, header, &sealed[header_len..])?)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RecoveryPhrase;
+
+    /// The official BIP-39 English vectors for 16 bytes. If these ever change,
+    /// phrases people wrote down would open nothing, so a library update must
+    /// keep them.
+    const VECTORS: [([u8; 16], &str); 4] = [
+        ([0x00; 16], "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"),
+        ([0x7f; 16], "legal winner thank year wave sausage worth useful legal winner thank yellow"),
+        ([0x80; 16], "letter advice cage absurd amount doctor acoustic avoid letter advice cage above"),
+        ([0xff; 16], "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong"),
+    ];
+
+    #[test]
+    fn phrases_map_to_the_same_bytes_as_bip39() {
+        for (entropy, words) in VECTORS {
+            let parsed = RecoveryPhrase::parse(words).expect("a valid phrase");
+            assert_eq!(*parsed.entropy, entropy, "{words}");
+            assert_eq!(parsed.words().join(" "), words);
+        }
+        assert!(
+            RecoveryPhrase::parse("  Zoo zoo\nzoo zoo zoo zoo zoo zoo zoo zoo zoo WRONG ").is_ok()
+        );
+        assert!(RecoveryPhrase::parse("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo").is_err());
+    }
+}
