@@ -137,8 +137,15 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Looking up the pinned llama.cpp release without a token gets rate-limited on shared runners.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+          # A missing secret arrives as an empty string, and Tauri then tries to sign with identity "".
+          # Unset the empty ones so the build ad-hoc signs, as a local build does.
+          for name in APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID HERMIONE_UPDATER_PUBKEY TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then unset "$name"; fi
+          done
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
             pnpm --filter @hermione/desktop exec tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
           else
             pnpm desktop:build

@@ -28,7 +28,14 @@ function stageLlama() {
   const cache = path.join(desktop, ".cache/llama");
   mkdirSync(cache, { recursive: true });
   const releaseFile = path.join(cache, `release-${tag}.json`);
-  if (tag === "latest" || !existsSync(releaseFile)) run("curl", ["-fsSL", "-H", "Accept: application/vnd.github+json", "-o", releaseFile, api]);
+  if (tag === "latest" || !existsSync(releaseFile)) {
+    // Shared CI machines hit GitHub's anonymous rate limit (403), so send a token when there is one.
+    // curl reads the header from stdin, which keeps the token out of the process list.
+    const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    const args = ["-fsSL", "-H", "Accept: application/vnd.github+json", ...(token ? ["-H", "@-"] : []), "-o", releaseFile, api];
+    const result = spawnSync("curl", args, { stdio: [token ? "pipe" : "inherit", "inherit", "inherit"], input: token ? `Authorization: Bearer ${token}\n` : undefined });
+    if (result.status !== 0) process.exit(result.status ?? 1);
+  }
   const release = JSON.parse(readFileSync(releaseFile, "utf8"));
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const asset = release.assets?.find((item) => new RegExp(`bin-macos-${arch}\\.(zip|tar\\.gz)$`).test(item.name));

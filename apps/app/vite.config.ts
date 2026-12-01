@@ -12,6 +12,13 @@ import { defineConfig, type Plugin } from "vite";
 const web = path.resolve(__dirname, "../web");
 const shims = path.resolve(__dirname, "src/shims");
 
+/** Vite gives module ids with forward slashes on every system; Windows drive letters may differ in case. */
+const toPosix = (file: string) => {
+  const posix = file.split(path.sep).join("/");
+  return process.platform === "win32" ? posix.toLowerCase() : posix;
+};
+const webPosix = toPosix(web);
+
 /** Modules from apps/web that only work in Node. Their exports become "not here yet" stubs. */
 const nodeOnly: string[] = [];
 
@@ -40,8 +47,9 @@ function swapWebModules(): Plugin {
     async resolveId(id, importer, options) {
       if (id.startsWith("\0") || !importer) return null;
       const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
-      if (!resolved || !resolved.id.startsWith(`${web}/`)) return null;
-      const rel = path.relative(web, resolved.id.split("?")[0]!);
+      const file = resolved ? toPosix(resolved.id.split("?")[0]!) : "";
+      if (!file.startsWith(`${webPosix}/`)) return null;
+      const rel = file.slice(webPosix.length + 1);
       if (replaced[rel]) return replaced[rel];
       if (nodeOnly.includes(rel.replace(/\.tsx?$/, ""))) return prefix + rel;
       return null;
