@@ -12,9 +12,9 @@ Apple silicon GPU. Nothing you type goes anywhere.
 | | Hermione AI 2B | Hermione AI + Web 2B |
 | --- | --- | --- |
 | For | Everything in your workspace, offline | The same, plus looking things up online |
-| Tools it knows | All 54 (v2, 30 Nov 2026) | The first 21 |
-| Exact match on unseen requests | **95.8%** (240 requests) | **91.2%** (500 requests) |
-| Right tools, any arguments | 100% | 96.2% |
+| Tools it knows | All 54 (v2, 30 Nov 2026) | All 54, plus web search and reading pages (v2, 30 Nov 2026) |
+| Exact match on unseen requests | **95.8%** (240 requests) | **96.7%** (240 requests) |
+| Right tools, any arguments | 100% | 99.2% |
 | Base model | Qwen3.5-2B | Qwen3.5-2B |
 | Download | 1.32 GB, 4-bit | 1.32 GB, 4-bit |
 | Memory while running | about 2 GB | about 2 GB |

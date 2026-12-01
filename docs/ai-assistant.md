@@ -123,13 +123,16 @@ app sends (`toolsFor`).
   on the latest release. The first file stays on Hugging Face, so older model
   lists still work.
 
+**Hermione AI + Web** was retrained the same way the same day
+(`KINDS=ai-web`, one RTX 3090, about 2 hours of training for about $0.55): **96.7%
+exact, 99.2% right tool** on 240 held-out requests, against 52.1% for the
+untrained model. It is published as `hermione-2b-web-v2-Q4_K_M.gguf`.
+
 Still to do:
 
-1. **Hermione AI + Web** is still the first model (21 tools). Retrain it the same
-   way with `KINDS=ai-web`.
-2. **Score on the corpus.** Export the rows of `assistant-corpus.test.ts` as
+1. **Score on the corpus.** Export the rows of `assistant-corpus.test.ts` as
    eval cases, and require every safety row to pass.
-3. **4B.** Its earlier misses were mostly tool calls the server couldn't parse
+2. **4B.** Its earlier misses were mostly tool calls the server couldn't parse
    from Qwen3-4B's chat template: the calls came back as `<tool_call>` text, or
    as bare `</tool_call>` tags with no call. The app and `ml/eval.py` now read
    calls written as text (both Hermes JSON and Qwen3.5's XML) and strip stray
