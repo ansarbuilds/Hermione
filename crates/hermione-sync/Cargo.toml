@@ -13,7 +13,7 @@ bip39 = "3"
 chacha20poly1305 = "0.11"
 ed25519-dalek = "3"
 hkdf = "0.13"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 sha2 = "0.11"
 x25519-dalek = { version = "3", features = ["static_secrets", "zeroize"] }
 zeroize = "1"
