@@ -26,6 +26,7 @@ const IssuesView = lazy(() => import("@/views/issues-view").then((m) => ({ defau
 const NewIssueView = lazy(() => import("@/views/new-issue-view").then((m) => ({ default: m.NewIssueView })));
 const IssueView = lazy(() => import("@/views/issue-view").then((m) => ({ default: m.IssueView })));
 const EditIssueView = lazy(() => import("@/views/edit-issue-view").then((m) => ({ default: m.EditIssueView })));
+const EpicsView = lazy(() => import("@/views/epics-view").then((m) => ({ default: m.EpicsView })));
 const BacklogView = lazy(() => import("@/views/backlog-view").then((m) => ({ default: m.BacklogView })));
 const SprintsView = lazy(() => import("@/views/sprints-view").then((m) => ({ default: m.SprintsView })));
 const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m) => ({ default: m.SprintReportView })));
@@ -272,6 +273,7 @@ const pagesRoute = createRoute({
 const issuesRoute = simpleRoute("issues", IssuesView);
 const newIssueRoute = simpleRoute("issues/new", NewIssueView);
 const backlogRoute = simpleRoute("backlog", BacklogView);
+const epicsRoute = simpleRoute("epics", EpicsView);
 const sprintsRoute = simpleRoute("sprints", SprintsView);
 const roadmapRoute = simpleRoute("roadmap", RoadmapView);
 const calendarRoute = simpleRoute("calendar", CalendarView);
@@ -434,6 +436,7 @@ const routeTree = rootRoute.addChildren([indexRoute, appRoute, captureRoute, cap
     issueRoute,
     editIssueRoute,
     backlogRoute,
+    epicsRoute,
     sprintsRoute,
     sprintReportRoute,
     roadmapRoute,

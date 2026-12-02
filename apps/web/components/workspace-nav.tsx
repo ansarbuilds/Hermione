@@ -6,12 +6,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { useT } from "@/lib/i18n";
 
-type SectionId = "board" | "backlog" | "issues" | "sprints" | "roadmap" | "calendar" | "workload" | "goals" | "reports" | "releases" | "pages";
+type SectionId = "epics" | "board" | "backlog" | "issues" | "sprints" | "roadmap" | "calendar" | "workload" | "goals" | "reports" | "releases" | "pages";
 
 const groups: { label: string; sections: { id: SectionId; label: string }[] }[] = [
   {
     label: "Planning",
     sections: [
+      { id: "epics", label: "Epics" },
       { id: "board", label: "Board" },
       { id: "backlog", label: "Backlog" },
       { id: "issues", label: "Issues" },
@@ -31,12 +32,13 @@ const groups: { label: string; sections: { id: SectionId; label: string }[] }[] 
 ];
 
 const iconFor: Record<SectionId, IconName> = {
+  epics: "epic",
   board: "board",
   backlog: "backlog",
   issues: "issues",
   sprints: "target",
-  roadmap: "calendar",
-  calendar: "clock",
+  roadmap: "timeline",
+  calendar: "calendar",
   workload: "users",
   goals: "target",
   reports: "layers",
@@ -139,7 +141,7 @@ export function WorkspaceNav({ slug, counts, unread, triage }: { slug: string; c
         <Link href={`${home}/settings`} aria-current={pathname.startsWith(`${home}/settings`) ? "page" : undefined} title={t("Settings")}>
           <span className="nav-label">
             <span className="nav-icon" data-section="settings">
-              <Icon name="palette" size={15} />
+              <Icon name="gear" size={15} />
             </span>
             <span className="side-label">{t("Settings")}</span>
           </span>

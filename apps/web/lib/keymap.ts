@@ -10,6 +10,7 @@ export const keyActions: KeyAction[] = [
   { id: "go-home", label: "Home", group: "Go to", keys: "g h", path: "" },
   { id: "go-my-day", label: "My day", group: "Go to", keys: "g d", path: "my-day" },
   { id: "go-inbox", label: "Inbox", group: "Go to", keys: "g n", path: "inbox" },
+  { id: "go-epics", label: "Epics", group: "Go to", keys: "g k", path: "epics" },
   { id: "go-board", label: "Board", group: "Go to", keys: "g b", path: "board" },
   { id: "go-backlog", label: "Backlog", group: "Go to", keys: "g l", path: "backlog" },
   { id: "go-issues", label: "Issues", group: "Go to", keys: "g i", path: "issues" },

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useActionState, useMemo, useState } from "react";
 import { issueTemplates, similarIssues, type IssueTemplate } from "@hermione/core";
 import type { Issue, IssueType, Priority } from "@hermione/domain";
@@ -35,6 +36,9 @@ export function IssueForm({ action, issue, statuses, users, parents, sprints, ca
   const [state, formAction, pending] = useActionState(action, { error: null });
   const [template, setTemplate] = useState<IssueTemplate | null>(null);
   const [summary, setSummary] = useState(issue?.summary ?? "");
+  // A new issue can start as a given type, like "New epic" on the Epics page (?type=epic).
+  const asked = useSearchParams()?.get("type") as IssueType | null;
+  const startType = issue?.type ?? (asked && types.includes(asked) ? asked : "story");
   // After a failed save, show what was typed rather than the original values.
   const typed = state.values;
   const preset: Record<string, string> = template ? { type: template.type, priority: template.priority, labels: template.labels.join(", "), description: template.description } : {};
@@ -88,7 +92,7 @@ export function IssueForm({ action, issue, statuses, users, parents, sprints, ca
         <Select
           name="type"
           label="Type"
-          defaultValue={pick("type", issue?.type ?? "story")}
+          defaultValue={pick("type", startType)}
           options={types.map((type) => ({ value: type, label: typeLabel[type], icon: <TypeIcon type={type} /> }))}
         />
       </div>
