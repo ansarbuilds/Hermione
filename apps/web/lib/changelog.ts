@@ -6,6 +6,9 @@ export const changelog: Release[] = [
     version: "0.4.1",
     date: "2026-12",
     items: [
+      { title: "An Epics page", body: "Every epic in one place, like Hermione or Sirius, with how much is done and what's overdue or blocked. Open one for its numbers, open work and latest comments." },
+      { title: "Commits and pushes on your issues", body: "Commit or push from any editor with an issue key like AB-12 in the message, and Hermione adds a comment to that issue. \"Fixes AB-12\" moves it to Done. Set it up with one command; see the guide." },
+      { title: "AI apps work while Hermione is minimized", body: "Claude Code, Delta and other AI apps no longer wait for you to bring the window back." },
       { title: "Pro and version polish", body: "Get Pro in Settings → Plan now opens the user guide instead of internal notes, and the bundled AI-app bridge reports the current app version." },
     ],
   },
