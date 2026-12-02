@@ -71,3 +71,6 @@ If the app can't find `node`, put its full path from `which node` in
 - Only you can reach the connection (the file is readable by your user
   only), and Hermione is still the only thing that writes its data, so
   nothing can be lost to two apps saving at once.
+
+To have commits and pushes comment on their issues from any editor, see
+[Commits and pushes](git.md).

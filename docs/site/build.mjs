@@ -18,7 +18,7 @@ const DESKTOP_VERSION = JSON.parse(readFileSync(path.resolve(HERE, "../../apps/d
 export const NAV = [
   ["Get started", ["introduction", "install"]],
   ["Using Hermione", ["planning", "issues", "pages", "getting-around", "keyboard", "reports-and-goals", "settings", "your-data"]],
-  ["The assistant", ["assistant", "ai-apps", "models", "train-your-own"]],
+  ["The assistant", ["assistant", "ai-apps", "git", "models", "train-your-own"]],
   ["Under the hood", ["architecture", "privacy-and-security"]],
   ["More", ["pro", "faq", "changelog"]],
 ];
