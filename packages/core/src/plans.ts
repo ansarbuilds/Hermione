@@ -53,7 +53,7 @@ export const planFeatures: Record<PlanId, Feature[]> = {
 };
 
 /** Where "Get Pro" goes. Set HERMIONE_CHECKOUT_URL once a store is set up. */
-export const defaultCheckoutUrl = "https://github.com/ansarbuilds/Hermione/blob/main/docs/pro.md";
+export const defaultCheckoutUrl = "https://ansarbuilds.dev/p/hermione/docs/pro/";
 
 /** Days a lapsed licence keeps working while offline, so travel never locks anyone out. */
 export const graceDays = 14;

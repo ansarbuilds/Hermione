@@ -64,7 +64,7 @@ one at once. Back it up.
    HERMIONE_SKIP_LLAMA=1 pnpm --filter @hermione/desktop exec tauri build --no-bundle
    pnpm smoke
    ```
-2. Tag and push: `git tag v0.4.0 && git push origin v0.4.0`.
+2. Tag and push: `git tag v0.4.1 && git push origin v0.4.1`.
 3. CI builds the Mac and Windows apps, signs them, writes `latest.json` and
    makes a **draft** release. Check it, then press **Publish**. Apps see the
    update only once the release is published.

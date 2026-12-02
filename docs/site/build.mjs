@@ -13,6 +13,7 @@ const SHOTS = path.resolve(HERE, "../screenshots/full");
 const OUT = path.resolve(process.argv[2] ?? path.join(HERE, "out"));
 const SITE = "https://ansarbuilds.dev/p/hermione/docs/";
 const REPO = "https://github.com/ansarbuilds/Hermione";
+const DESKTOP_VERSION = JSON.parse(readFileSync(path.resolve(HERE, "../../apps/desktop/package.json"), "utf8")).version;
 
 export const NAV = [
   ["Get started", ["introduction", "install"]],
@@ -186,7 +187,7 @@ for (const [i, page] of pages.entries()) {
 </header>
 <div class="layout">
   <aside class="sidebar" id="sidebar" aria-label="Docs">${sidebar(page.slug)}
-    <a class="sidebar-cta" href="../../#download">Download for Mac <span>v0.3.0</span></a>
+    <a class="sidebar-cta" href="../../#download">Download for Mac <span>v${esc(DESKTOP_VERSION)}</span></a>
   </aside>
   <main id="content" class="content">
     <article>

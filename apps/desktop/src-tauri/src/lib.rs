@@ -21,8 +21,11 @@ mod spotlight;
 mod store_commands;
 mod sync_commands;
 
-const USER_AGENT: &str =
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/0.2.0 Tauri";
+const USER_AGENT: &str = concat!(
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/",
+    env!("CARGO_PKG_VERSION"),
+    " Tauri"
+);
 
 pub(crate) struct Notified(pub(crate) Mutex<HashSet<String>>);
 

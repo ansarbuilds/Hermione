@@ -30,8 +30,8 @@ Four models, each a single `.gguf` file:
 
 | File | What it is | Needs |
 | --- | --- | --- |
-| `hermione-2b-Q4_K_M.gguf` | Hermione AI, small (the recommended one) | 8 GB Mac |
-| `hermione-2b-web-Q4_K_M.gguf` | Hermione AI + Web, small | 8 GB Mac |
+| `hermione-2b-v2-Q4_K_M.gguf` | Hermione AI, small (the recommended one) | 8 GB Mac |
+| `hermione-2b-web-v2-Q4_K_M.gguf` | Hermione AI + Web, small | 8 GB Mac |
 | `hermione-4b-Q4_K_M.gguf` | Hermione AI, larger | 16 GB Mac |
 | `hermione-4b-web-Q4_K_M.gguf` | Hermione AI + Web, larger | 16 GB Mac |
 
@@ -45,14 +45,10 @@ the owner signs on their Mac.
   e.g. `yourname/hermione-models`. Then create a token with **Write** access
   (Settings → Access Tokens). With these, the script uploads the files for you;
   without them, you download the files from the pod by hand.
-- **The training files.** The GitHub repository is private, so pick one:
-  - **A. Upload a zip (simplest).** On the Mac, run:
-    ```bash
-    git -C ~/Projects/Hermione archive --format=zip -o ~/Desktop/hermione-ml.zip HEAD ml
-    ```
-  - **B. Clone with a token.** Create a GitHub fine-grained token with
-    **read-only Contents** access to this repository only, and delete it
-    afterwards.
+- **The training files.** Clone the public repository directly on the pod (`git clone https://github.com/ansarbuilds/Hermione.git`), or upload a zip of `ml/` if you have uncommitted local changes:
+  ```bash
+  git -C ~/Projects/Hermione archive --format=zip -o ~/Desktop/hermione-ml.zip HEAD ml
+  ```
 
 ## 2. Create the pod
 

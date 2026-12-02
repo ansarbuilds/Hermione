@@ -60,8 +60,8 @@ requests exactly right and never sends your work anywhere.
   [Pages](pages.md), [Reports and goals](reports-and-goals.md),
   [Getting around](getting-around.md), [Keyboard](keyboard.md),
   [Settings](settings.md), [Your data](your-data.md).
-- **AI:** [The assistant](assistant.md), [Hermione AI models](models.md),
-  [Train your own](train-your-own.md).
+- **AI:** [The assistant](assistant.md), [Use Hermione from AI apps](ai-apps.md),
+  [Hermione AI models](models.md), [Train your own](train-your-own.md).
 - **Under the hood:** [Architecture](architecture.md), [Privacy and
   security](privacy-and-security.md).
 - **Help:** [Hermione Pro](pro.md), [FAQ and troubleshooting](faq.md),

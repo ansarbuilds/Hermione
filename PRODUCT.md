@@ -4,29 +4,29 @@
 
 ## Platform
 
-web
+desktop (macOS Tauri 2 app) and web (Vite / IndexedDB)
 
 ## Users
 
-One person, on their own computer, tracking a project the way a small team tracks it in Jira and writes it up in Confluence. The sample workspace includes several people so the board, assignees, and comments are real to use. The desktop window and the browser are the same product.
+One person, on their own Mac, tracking a project the way a small team tracks it in Jira and writes it up in Confluence. The sample workspace includes several people so the board, assignees, sprints, and comments are real to use. The desktop window and the browser dev build run the same interface.
 
 ## Product Purpose
 
-Hermione is a personal workspace for issues, a kanban board, a backlog, sprints, and a handbook of pages. Success is being able to create and edit that work, move a card, and still find it after a reload, with the file living on the machine.
+Hermione is a local-first workspace for issues, a kanban board, a backlog, sprints, roadmaps, reports, goals, and a handbook of pages, paired with an offline assistant and local 2B tool-calling model. Everything lives in a folder you own on your Mac.
 
 ## Positioning
 
-The workflows are the familiar ones. The code is original, Apache-2.0, and not affiliated with Atlassian. Jira and Confluence name the category of behavior being rebuilt. They are not a claim of compatibility or endorsement.
+The workflows are the familiar ones. The code is original, Apache-2.0, and not affiliated with Atlassian. Jira and Confluence name the category of behavior being rebuilt; they are not a claim of compatibility or endorsement.
 
 ## Operating Context
 
-The person runs the desktop app (or `pnpm dev`, the same interface in a browser tab) and works in one local workspace. Issues, board moves, and pages save to a file in the app's data folder (the browser version keeps them in the browser). **Settings → Your data → Reset the sample** starts over. Postgres schema exists in the repo and is not what the app uses today.
+The person runs the macOS desktop app (or `pnpm dev` in a browser tab) and works in local workspaces stored in `~/Library/Application Support/com.ansarbuilds.hermione` (or IndexedDB in the browser). **Settings → Your data → Reset the sample** starts over.
 
 ## Capabilities and Constraints
 
-Working today: sample workspace at `/w/hermione` with a board, backlog, issue list, issue pages, and a page tree. Create and edit issues and pages. Move cards. Page version history. Local save only.
+Shipped today: board with workflow rules and WIP limits, ranked backlog, single-key triage, sprints with burndown and velocity, roadmap with epic dependencies, releases, quarterly goals, portfolio view, Markdown + Visual wiki editor with native SVG Mermaid diagrams and live issue lists, 56-tool offline/local-model assistant, local MCP bridge for coding agents, macOS Spotlight indexing, Jira/Linear/Trello/GitHub import, and Markdown/CSV/JSON/PDF export.
 
-Still out of scope: permission enforcement on writes (one person per workspace today), sync between devices (built in `crates/hermione-sync`, not switched on), and the unused database package.
+Not yet switched on in UI: multi-device Automerge sync (`crates/hermione-sync` and `crates/hermione-relay` are built and tested in Rust, awaiting Pro rollout).
 
 Terminology stays the product's: issue, board, backlog, sprint, page, handbook. Do not rename these to Atlassian trademarks in the interface.
 
@@ -34,15 +34,11 @@ Terminology stays the product's: issue, board, backlog, sprint, page, handbook. 
 
 Name: Hermione. Voice: plain, specific, no affiliation claim.
 
-Visual commitment, from the person building it: the layouts stay the familiar Jira and Confluence shapes (board columns, issue plus Details panel, page tree plus document), but the finish is premium and original: an ambient gradient backdrop with film grain, glass sidebar and panels, gradient brand mark, a custom icon set with colored issue-type glyphs and priority arrows, gradient avatars, and purposeful motion (staggered entrances, card lift and settle, progress fills). Light and dark themes are both first-class. The home page carries the same system.
-
-## Evidence on Hand
-
-Sample workspace content in the domain fixtures, rendered at `/w/hermione`. No testimonials, customers, or pricing. Do not invent any.
+Visual commitment (`DESIGN.md`): familiar workspace shapes (board columns, issue plus Details panel, page tree plus document) with a calm, Mac-native finish — warm stone ground, black ink, one accent colour, six dual-mode themes (Stone, Paper, Graphite, Harbour, Clay, Terminal), optional custom background picture with frosted glass surfaces, contrast-checked palettes, and physical motion. No gradients, orbs, glows, film grain, or tracked capitals.
 
 ## Product Principles
 
 - Familiar work comes first. A person who knows Jira and Confluence should find the board, the issue, and the page without learning a new shape.
 - The file on the machine is the product. Nothing in the interface should imply a cloud account or a hosted space.
 - Original software, named category. Match the craft of those tools without borrowing their marks or claiming to be them.
-- Sample data stays honest. The people, issues, and pages already in the workspace are the content.
+- Sample data stays honest. The people, issues, and pages already in the workspace are fixtures.

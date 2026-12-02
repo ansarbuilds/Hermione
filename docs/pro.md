@@ -103,14 +103,12 @@ the key automatically. The signing code is the same as `scripts/license.mjs`.
 
 ### Shipping the models
 
-1. Train (see [ai-assistant.md](ai-assistant.md) and
-   [training-on-a-mac.md](training-on-a-mac.md)) and export a `.gguf`.
-2. Attach it to a GitHub release (files up to 2 GB) or any download host.
-3. Build the app with `HERMIONE_MODEL_URL=<that URL>` and
-   `HERMIONE_MODEL_SHA256=<the hash export_gguf.sh printed>`.
-
-Until then, Pro's *Hermione AI* is a preview that runs the Apache-2.0 Qwen3.5 2B
-base model.
+1. Train and upload to Hugging Face with `ml/runpod.sh` (see [ai-assistant.md](ai-assistant.md) and [`ml/POD.md`](../ml/POD.md)), which writes `ml/out/models.src.json`.
+2. Sign the manifest offline on your Mac:
+   ```bash
+   node scripts/license.mjs sign-manifest ml/out/models.src.json ml/out/models.json
+   ```
+3. Attach `models.json` to the latest GitHub release (`gh release upload vX.Y.Z ml/out/models.json --clobber`). CI carries `models.json` forward onto new releases automatically.
 
 **Web answers** use the customer's own search: a free self-hosted
 [SearXNG](https://docs.searxng.org) or their Brave Search API key. A hosted
@@ -129,9 +127,9 @@ Apple's small-business commission is 15%. Details in the
 
 | Part | File |
 | --- | --- |
-| Plans, prices, what's included | `apps/web/lib/plans.ts` |
-| Key format and offline check | `apps/web/lib/license.ts` (tests in `tests/license.test.ts`) |
-| Activate / remove | `apps/web/app/plan-actions.ts`, Settings → Plan (`components/plan-settings.tsx`) |
-| Model download and runtime | `apps/web/lib/models.ts` |
+| Plans, prices, what's included | `packages/core/src/plans.ts` |
+| Key format and offline check | `packages/core/src/licence.ts` & `apps/desktop/src-tauri/src/models.rs` |
+| Activate / remove | `apps/app/src/shims/plan-actions.ts`, Settings → Plan (`apps/web/components/plan-settings.tsx`) |
+| Model download and runtime | `apps/desktop/src-tauri/src/models.rs` |
 | Web search and page reading | `packages/core/src/assistant/web.ts` |
-| Issuing keys | `scripts/license.mjs` |
+| Issuing keys & signing manifests | `scripts/license.mjs` |

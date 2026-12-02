@@ -3,6 +3,13 @@ export type Release = { version: string; date: string; items: { title: string; b
 
 export const changelog: Release[] = [
   {
+    version: "0.4.1",
+    date: "2026-12",
+    items: [
+      { title: "Pro and version polish", body: "Get Pro in Settings → Plan now opens the user guide instead of internal notes, and the bundled AI-app bridge reports the current app version." },
+    ],
+  },
+  {
     version: "0.4.0",
     date: "2026-12",
     items: [

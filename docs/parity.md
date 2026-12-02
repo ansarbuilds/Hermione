@@ -22,10 +22,10 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 | Attachments | Up to 15 MB each, stored beside the workspace; images preview | landed |
 | Work logs and time tracking | Log time, original estimate, remaining | landed |
 | Issue links: blocks, duplicates, relates | Kept on both issues | landed |
-| Votes | | planned |
+| Votes | Upvote issues and react to comments | landed |
 | Activity history | Every field change, comment, link, log and attachment | landed |
 | Statuses and categories | Add, rename, recategorise, reorder, remove in Settings | landed |
-| Named transitions, conditions, validators | Any status can move to any other | planned |
+| Named transitions, conditions, validators | Workflow rules restrict allowed source statuses and required fields | landed |
 | Kanban columns | One per status, collapsible | landed |
 | Move a card | Drag between and within columns, keyboard moves, status menu, undo | landed |
 | WIP limits | Set per column; the column turns red when over | landed |
@@ -42,45 +42,46 @@ Jira and Confluence name the category. The Hermione column is our behavior.
 | Components | Labels with colours cover this | partial |
 | Custom fields | Text, number, choice, date | landed |
 | Full-text search | Cmd-K over summaries, descriptions, comments and pages | landed |
-| Query language | | planned |
+| Query language | Filter query language (`assignee:me priority:high`) on lists and live page blocks | landed |
 | Dashboards | Home: your work, sprint, due soon, activity, overview by status/type/priority/assignee | landed |
-| Notifications | Inbox for mentions, comments and assignments; desktop reminders for due work | landed |
-| Bulk edit | Status, assignee, priority, sprint, archive, delete | landed |
-| Import | Issues from CSV | landed |
-| Export | Everything as JSON, issues as CSV | landed |
+| Notifications | Inbox for mentions, comments and assignments; desktop reminders and opt-in daily digest | landed |
+| Bulk edit | Status, assignee, priority, sprint, archive, delete; multi-card board select | landed |
+| Import | Jira & Linear CSV, Trello JSON, GitHub issues JSON | landed |
+| Export | Everything as JSON or Markdown zip, issues as CSV, pages as Markdown or PDF | landed |
 | Project roles | owner, admin, member, guest; project admin, contributor, viewer | landed |
-| Permission check on writes | Every server action checks `can()` for the acting person | landed |
+| Permission check on writes | Every change checks `can()` for the acting person | landed |
 | Accounts and sign-in | One person on one machine | planned |
-| Automation rules | | planned |
-| Workflow editor with transitions | Statuses only | partial |
+| Automation rules | Triggers on create/move to set priority, assign, label, move, sprint, or close children | landed |
+| Workflow editor with transitions | Statuses and transition/field rules in Settings | landed |
 
 ## Handbook
 
 | Workflow | Hermione | Status |
 | --- | --- | --- |
 | Space and page tree | Drag to reorder or nest | landed |
-| Create and edit a page | Templates; Markdown editor with toolbar, / blocks, @mentions, side-by-side preview | landed |
-| Rich text | Markdown: headings, lists, to-dos, tables, quotes, code, images, links; not WYSIWYG | partial |
+| Create and edit a page | Templates (built-in + custom); Markdown and Visual editors with toolbar, / blocks, @mentions | landed |
+| Rich text | Markdown + block-in-place Visual tab, native SVG Mermaid flowcharts and sequence diagrams | landed |
 | Version history | Every content change kept; compare any two; restore | landed |
 | Page comments | Page-level and on selected text | landed |
-| Templates | Meeting notes, decision record, retrospective, brief, how-to | landed |
+| Templates | Meeting notes, decision record, retrospective, brief, how-to, plus custom saved templates | landed |
 | Table of contents | For pages with three or more headings | landed |
 | Icons and covers | | landed |
-| Archive and delete | | landed |
-| Links between issues and pages | Issue keys in pages become live chips | landed |
-| Page restrictions | | planned |
-| Labels on pages | | planned |
+| Archive and delete | 30-day Trash with restore | landed |
+| Links between issues and pages | Issue keys in pages become live chips; backlinks and `/issues` live blocks | landed |
+| Page restrictions | Private pages visible only to their author | landed |
+| Labels on pages | Label pages and filter the handbook by label | landed |
 | Blogs | | planned |
 
 ## Assistant
 
 | Capability | Hermione | Status |
 | --- | --- | --- |
-| Plain-English commands | ⌘J: built-in engine, offline | landed |
+| Plain-English commands | ⌘J: built-in engine across 54 workspace tools, offline | landed |
+| AI app MCP bridge | Local stdio → Unix socket MCP server for Claude Code, Antigravity, Cursor, Delta | landed |
 | Your own model | Any OpenAI-compatible local server; training kit in `ml/` | landed |
-| Hermione AI (Pro) | Downloads a GGUF with progress and checksum, runs the bundled llama-server on demand (llama.cpp b12823 inside the app) | landed |
+| Hermione AI (Pro) | Downloads a v2 54-tool GGUF with progress and checksum, runs bundled llama-server (b12823) on demand | landed |
 | Web answers (Pro) | SearXNG or Brave; searches and sources shown on every answer | landed |
-| Drafting pages, multi-step plans | | planned |
+| Drafting pages, multi-step plans | Draft specs/retros/release notes, page-to-issues, preview plans before >5 writes | landed |
 
 ## Plans
 

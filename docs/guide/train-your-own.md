@@ -68,8 +68,8 @@ ml/runpod.sh                    # the real run
 
 `runpod.sh` generates the data, trains each model, exports it, scores it against
 the untrained base and the pass mark, and writes `ml/out/models.src.json`. Set
-`HF_REPO` and `HF_TOKEN` to upload what passes. Hermione's own run cost $17.35 of
-GPU time across three pods. The step-by-step guide with budget and fixes:
+`HF_REPO` and `HF_TOKEN` to upload what passes. Hermione's own runs cost $19.06 of
+GPU time across five runs. The step-by-step guide with budget and fixes:
 [`ml/POD.md`](https://github.com/ansarbuilds/Hermione/blob/main/ml/POD.md).
 
 ### The settings Hermione AI used
@@ -91,7 +91,7 @@ result. Qwen2.5-3B, for example, is research-only.
 ## 3. Evaluate it
 
 ```bash
-llama-server -m hermione-2b-Q4_K_M.gguf --jinja --port 8080 &
+llama-server -m hermione-2b-v2-Q4_K_M.gguf --jinja --port 8080 &
 python3 eval.py --base-url http://127.0.0.1:8080 --model hermione \
   --data data/test.jsonl --report runs/trained.json --min-exact 0.85 --compare runs/base.json
 ```

@@ -3,10 +3,8 @@
 What each release added, newest first. Item numbers refer to [docs/plan.md](docs/plan.md).
 This file is written by `node scripts/changelog.mjs`.
 
-## Unreleased
+## v0.3.0 (2026-11-28)
 
-- A new look and themes: six themes with light and dark sides, any accent, type and corners, your own picture behind glass, themes saved and shared as files; a calmer interface with no gradients or glows, and motion that travels and springs.
-- AI apps: an MCP server (apps/mcp) lets Claude Code, Delta, Antigravity and other MCP clients use the assistant's tools and ask Hermione, through a private socket the desktop app serves; changes go through the app, show at once and are in Undo.
 - Spotlight: issues and pages in macOS search, refreshed as the data changes, opening in Hermione when chosen; a Privacy setting turns it off. _(C15)_
 - Visual editing: every Markdown editor gets a Visual tab that shows the text formatted and edits one block's Markdown in place, with the toolbar, / menu, mentions and files. _(C18)_
 - Diagrams: ```mermaid flowcharts and sequence diagrams drawn as SVG by Hermione's own parser and layout, themed, with a spoken summary; other kinds keep their text. _(C33)_

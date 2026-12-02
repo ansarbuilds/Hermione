@@ -1,6 +1,6 @@
 # Hermione: Technical Architecture & Model Training Deep Dive
 
-This document is the engineering reference for Hermione's local-first desktop/web architecture, its 21-tool local AI assistant, the end-to-end Runpod GPU fine-tuning and quantization pipeline, exact evaluation results, production failure modes fixed during training, and self-hosting / agentic setup instructions.
+This document is the engineering reference for Hermione's local-first desktop/web architecture, its 56-tool local AI assistant and MCP bridge, the end-to-end Runpod GPU fine-tuning and quantization pipeline, exact evaluation results, production failure modes fixed during training, and self-hosting / agentic setup instructions.
 
 ---
 
@@ -12,7 +12,7 @@ Hermione is an Apache-2.0 local-first project workspace (issues, kanban board, s
 flowchart TB
     subgraph Client["Desktop (Tauri v2) & Web SPA"]
         UI["React + Vite UI (apps/app, apps/web)<br/>Board · Backlog · Sprints · Issues · Handbook · ⌘J Assistant"]
-        Core["packages/core + packages/domain<br/>Workspace reducer · 21-tool executor · Undo/Redo · Mermaid SVG parser"]
+        Core["packages/core + packages/domain<br/>Workspace reducer · 56-tool executor · Undo/Redo · Mermaid SVG parser"]
         Spot["macOS CoreSpotlight Bridge<br/>(objc2 / objc2-foundation / block2)"]
     end
 
@@ -23,7 +23,7 @@ flowchart TB
 
     subgraph LocalAI["On-Device Inference (Apple Metal / CPU)"]
         Llama["llama.cpp (llama-server --jinja)<br/>OpenAI-compatible /v1/chat/completions"]
-        GGUF["hermione-2b-Q4_K_M.gguf (1.32 GB)<br/>hermione-2b-web-Q4_K_M.gguf (1.32 GB)"]
+        GGUF["hermione-2b-v2-Q4_K_M.gguf (1.32 GB)<br/>hermione-2b-web-v2-Q4_K_M.gguf (1.32 GB)"]
     end
 
     subgraph Distribution["Signed Model Distribution"]
@@ -49,7 +49,7 @@ flowchart TB
 | `apps/web` | Next.js, React, TypeScript | Shared UI components, visual Markdown editor, custom SVG Mermaid renderer, Playwright E2E |
 | `apps/desktop/src-tauri` | Rust, Tauri v2, `objc2` | Native macOS/Windows window, global quick-capture (`⇧⌘Space`), native notifications, CoreSpotlight indexing |
 | `packages/domain` | TypeScript | Immutable workspace domain types, permissions, fixtures, custom Mermaid flowchart/sequence parser |
-| `packages/core` | TypeScript | Workspace state transitions, 21-tool assistant schema & executor, Tauri bindings, Spotlight sync |
+| `packages/core` | TypeScript | Workspace state transitions, 56-tool assistant schema & executor, Tauri bindings, Spotlight sync |
 | `crates/hermione-store` | Rust | Local atomic file persistence + daily rolling backups |
 | `crates/hermione-sync` / `hermione-relay` | Rust, Automerge | CRDT document model and self-hostable sync relay (scaffolded for next phase) |
 | `scripts/license.mjs` | Node.js `node:crypto` | Ed25519 keygen, Pro license key signing/verification, and `models.json` manifest signing |
@@ -64,9 +64,9 @@ flowchart TB
 
 ## 2. Assistant Tool Surface (`ml/tools.json`)
 
-The published models were trained on **19 workspace tools** (`hermione-2b`) plus **2 web research tools** (`hermione-2b-web`), exported directly from `packages/core/src/assistant/tools.ts` via `pnpm ai:schema`. The tables below are that trained surface.
+The initial `v1` models were trained on **19 workspace tools** (`hermione-2b`) plus **2 web research tools** (`hermione-2b-web`). On November 30, 2026, both models were retrained (`v2`) on **all 54 workspace tools** (plus the 2 web research tools), exported directly from `packages/core/src/assistant/tools.ts` via `pnpm ai:schema`.
 
-> **Since then (November 28, 2026):** the app has **54 workspace tools**. The new ones cover pages, releases, goals, labels, WIP limits, saved views, recurring tasks, log work, watch, vote, rank, clone, triage and sprint edits. The model can also call read tools and see the results before it answers. The built-in engine handles the new tools today. The model needs a retraining run to use them: see [ai-assistant.md → Next training run](ai-assistant.md#next-training-run-after-the-november-2026-overhaul), the [assistant audit](audit/2026-11-28-assistant-audit.md), and [decision 005](decisions/005-assistant.md).
+> **v2 Retraining (November 30, 2026):** `hermione-2b-v2` scores **95.8% exact / 100% right tools** across all 54 workspace tools (base: 42.5%), and `hermione-2b-web-v2` scores **96.7% exact / 99.2% right tools** across all 56 tools (base: 52.1%), with multi-step read-tool lookup before answering. See [ai-assistant.md → Retraining after the November 2026 overhaul](ai-assistant.md#retraining-after-the-november-2026-overhaul), the [assistant audit](audit/2026-11-28-assistant-audit.md), and [decision 005](decisions/005-assistant.md). The table below shows the original 19-tool foundation; the additional 35 tools cover pages, releases, goals, labels, WIP limits, saved views, recurring tasks, log work, watch, vote, rank, clone, triage, and sprint edits.
 
 ### Workspace Tools (19)
 
@@ -144,12 +144,12 @@ The published models were trained on **19 workspace tools** (`hermione-2b`) plus
 | **`hermione-2b-web`** | 45.0% / 85.4% | **91.2% / 96.2%** | **+46.2% / +10.8%** | 12 categories (`page`, `summarize`, `move`, `assign`, `correction`, `theme`, `comment`, `accent`, `catch_up`, `chat`, `archive`, `density`) | `draft` (64%), `vague` (65%), `due` (71%), `text` (73%), `create` (82%) | **Yes** |
 | **`hermione-4b`** | 46.4% / 82.4% | **74.8% / 76.8%** | +28.4% / -5.6% | 6 categories (`sprint`, `summarize`, `sprint_move`, `chat`, `catch_up`, `clarify`) | `correction` (12%), `navigate` (17%), `comment` (31%), `density` (50%), `follow_up` (57%) | **No (< 85%)** |
 
-### Published Artifacts (`v0.2.0` Signed Manifest)
+### Published Artifacts (Current Signed Manifest)
 
-| Model ID | File | Size | SHA-256 | Hugging Face URL |
-| --- | --- | --- | --- | --- |
-| `hermione-2b` | `hermione-2b-Q4_K_M.gguf` | 1,322,976,000 B | `148e81e62688945996bc974bd167b585104798b94e4e90ab88a92e13db394463` | `https://huggingface.co/ansarbuilds/hermione-models/resolve/main/hermione-2b-Q4_K_M.gguf` |
-| `hermione-2b-web` | `hermione-2b-web-Q4_K_M.gguf` | 1,322,976,000 B | `e61001664bceb1b98c5d9b03df8a6ddc51fe3a8160dd0532a50dc69c479e1cdc` | `https://huggingface.co/ansarbuilds/hermione-models/resolve/main/hermione-2b-web-Q4_K_M.gguf` |
+| Model ID | File | Size | SHA-256 | Exact / Tools (v2, 240 held-out) | Hugging Face URL |
+| --- | --- | --- | --- | --- | --- |
+| `hermione-2b` | `hermione-2b-v2-Q4_K_M.gguf` | 1,322,976,000 B | `136b7e48470cf1c17af7243e79f13471845c32ca8b7002c8d664da6ed5f6c393` | **95.8% / 100.0%** | `https://huggingface.co/ansarbuilds/hermione-models/resolve/main/hermione-2b-v2-Q4_K_M.gguf` |
+| `hermione-2b-web` | `hermione-2b-web-v2-Q4_K_M.gguf` | 1,322,976,000 B | `1bb86fea66a70c6c9a0fb4bd9b2896a128bc324c82c5a7e52929762f0185ed6d` | **96.7% / 99.2%** | `https://huggingface.co/ansarbuilds/hermione-models/resolve/main/hermione-2b-web-v2-Q4_K_M.gguf` |
 
 ### Root-Cause Analysis of `hermione-4b` (74.8%)
 Inspecting `ml/out/runs/hermione-4b/run-tail.log` and `trained.json` shows `hermione-4b` frequently emitted literal closing tags with no parsed tool calls (`got [] </tool_call>\n\n</tool_call>`). Unlike `Qwen3.5-2B` (which renders XML-style `<function=...>` tool blocks cleanly under `llama-server --jinja`), `Qwen3-4B-Instruct-2507`'s Jinja template and `train_on_responses_only` boundary interacted with `<tool_call>` formatting during GGUF inference. Because both 2B models hit 91–93% on the exact same dataset, this is isolated to the 4B chat template / EOS alignment and does not affect the shipped 2B models.
@@ -179,7 +179,7 @@ All 6 fixes are committed on `main` (`88483bd`..`ed2fb97`):
 ## 6. Usage, Self-Hosting, and Retraining
 
 ### Direct Install (End Users)
-- **macOS (Apple Silicon):** Download `Hermione_0.3.0_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases), drag to Applications, right-click → **Open**, then download `Hermione AI 2B` or `Hermione AI + Web 2B` in **Settings → Assistant**.
+- **macOS (Apple Silicon):** Download `Hermione_0.4.1_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases), drag to Applications, right-click → **Open**, then download `Hermione AI 2B` or `Hermione AI + Web 2B` in **Settings → Assistant**.
 
 ### Run from Source (Developers)
 ```bash
@@ -211,7 +211,7 @@ gh release upload "$(gh release view --json tagName -q .tagName)" ml/out/models.
 
 ## 7. Next Steps
 
-0. **Retrain on the 54-tool surface and the read-tool loop** ([plan](ai-assistant.md#next-training-run-after-the-november-2026-overhaul)), and gate it on the 236-row assistant corpus as well as the generated test set.
+0. **Corpus-level regression gate:** Score the v2 54-tool models directly against all rows in `assistant-corpus.test.ts` ([notes](ai-assistant.md#retraining-after-the-november-2026-overhaul)).
 1. **Data flywheel (30-day dogfooding):** Log real missed intents from daily usage, expand `g_due`, `g_vague`, and `g_draft` generators in `ml/generate_dataset.py`, and re-evaluate.
 2. **4B model fix:** Audit `Qwen3-4B-Instruct-2507`'s Jinja chat template vs `llama-server --jinja` stop tokens so `hermione-4b` and `hermione-4b-web` clear the 85% gate.
 3. **Optional `causal-conv1d` wheel:** Install prebuilt `causal-conv1d` on Runpod to cut `Qwen3.5-2B` training time by ~2×.

@@ -7,6 +7,12 @@ description: What changed in each release, newest first.
 
 The same notes appear in the app once, right after each update.
 
+## 0.4.1 · December 2026
+
+- **Pro and version polish.** **Get Pro** in Settings → Plan now opens the
+  public Pro guide rather than internal repository notes, and the bundled MCP
+  bridge reports the current app version.
+
 ## 0.4.0 · December 2026
 
 - **A smarter Hermione AI.** Both models were retrained on every tool the

@@ -142,7 +142,7 @@ To add your own model for everything else, run a local model server and connect 
 
 ```bash
 brew install llama.cpp
-llama-server -m hermione-2b-Q4_K_M.gguf --jinja --port 8080
+llama-server -m hermione-2b-v2-Q4_K_M.gguf --jinja --port 8080
 ```
 
 Then **Settings → Assistant → Your model**, address `http://127.0.0.1:8080`,
@@ -152,13 +152,14 @@ Training your own model: [ai-assistant.md](ai-assistant.md) (RunPod) or
 
 With **Hermione Pro**, choose **Hermione AI** instead and click
 **Download model**; Hermione runs it for you with the llama.cpp runtime built
-into the app, so there is nothing else to install. See [pro.md](pro.md).
+into the app, so there is nothing else to install. See [guide/pro.md](guide/pro.md).
 
 ## Troubleshooting
 
-**The window says "The workspace did not start."** Another program may be using
-ports 47321–47339, or the data folder isn't writable. Quit and reopen; if it
-persists, check the folder's permissions.
+**The window says the data folder could not be opened.** Check that
+`~/Library/Application Support/com.ansarbuilds.hermione` (or the custom folder
+you chose in Settings → Your data) is writable and not locked by another copy of
+Hermione. Quit and reopen.
 
 **"Hermione is damaged and can't be opened."** The download was quarantined.
 Run `xattr -dr com.apple.quarantine /Applications/Hermione.app` in Terminal,

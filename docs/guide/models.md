@@ -72,7 +72,7 @@ LM Studio) and point Hermione at it under **Settings → Assistant → Your mode
 which is free:
 
 ```bash
-llama-server -m hermione-2b-Q4_K_M.gguf --jinja -c 8192 --port 8080
+llama-server -m hermione-2b-v2-Q4_K_M.gguf --jinja -c 8192 --port 8080
 ```
 
 Then the address `http://127.0.0.1:8080`, **Test connection**, **Save**.
@@ -81,10 +81,11 @@ Then the address `http://127.0.0.1:8080`, **Test connection**, **Save**.
 
 For each request: the instructions (`packages/core/src/assistant/prompt.ts`), the
 tool list, and a plain-text description of the project built by `contextFor` in
-`packages/core/src/assistant/execute.ts`: today's date, who you are, the issue
-on screen, the statuses, people and sprints, and one line per issue (up to 150)
-with its key, summary, status, priority, assignee, points and type. Then the last
-eight turns of the conversation and your sentence. It never leaves your Mac. It answers with tool calls, which Hermione checks against the
+`packages/core/src/assistant/execute.ts`: today's date and weekday, who you are,
+the issue or page on screen, the statuses, people, sprints, labels, releases and
+goals, and one line per issue (up to 250) with its key, summary, status, priority,
+assignee, points, due date, labels, parent and type. Then the last eight turns of
+the conversation and your sentence. It never leaves your Mac. It answers with tool calls, which Hermione checks against the
 workflow's rules and the limits before anything changes.
 
 ## The 4B model that wasn't released

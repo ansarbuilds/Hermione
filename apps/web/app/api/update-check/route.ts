@@ -9,7 +9,7 @@ function newer(a: string, b: string) {
 
 /** Compare this build with the latest GitHub release. */
 export async function GET() {
-  const current = process.env.HERMIONE_VERSION ?? "0.1.0";
+  const current = process.env.HERMIONE_VERSION ?? "0.4.1";
   try {
     const response = await fetch("https://api.github.com/repos/ansarbuilds/Hermione/releases/latest", {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "Hermione-desktop" },

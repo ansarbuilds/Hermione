@@ -42,3 +42,5 @@ research_notes/
 # Research reports at the top level only; the app has a Reports page (C40).
 /reports/
 apps/app/e2e/.state.json
+.delta/
+docs/site/out/

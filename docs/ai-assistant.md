@@ -83,14 +83,13 @@ match** on the test set and the right tool on 99%.
   4B on the same test set and on speed on your Mac, then pick one.
 - **Sweep.** 5–10 runs varying learning rate, LoRA rank and epochs.
 
-### Phase 4 — Ship it inside the desktop app (started)
+### Phase 4 — Ship it inside the desktop app (done)
 
-Done: **Settings → Assistant → Hermione AI** (Pro) downloads the model into the
-data folder with a progress bar, checks its SHA-256 when one is set, starts
-`llama-server` on a free local port when needed, and stops it with the app
-(`apps/web/lib/models.ts`). Until the trained model is published it offers the
-Qwen3.5 2B base as a preview. Build the app with
-`HERMIONE_MODEL_URL=<release asset> HERMIONE_MODEL_SHA256=<hash>` to ship yours.
+Done: **Settings → Assistant → Hermione AI** (Pro) reads the Ed25519-signed
+`models.json` manifest from the latest GitHub release, downloads the chosen GGUF
+into the data folder with pause/resume and a progress bar, verifies its SHA-256
+(`apps/desktop/src-tauri/src/models.rs`), starts the bundled `llama-server` on a
+free `127.0.0.1` port when needed, and stops it with the app.
 
 Done in 0.3.0: `llama-server` ships inside the app (llama.cpp `b12823`, pinned in
 `apps/desktop/scripts/llama.json`), so nobody needs Terminal. Homebrew's
@@ -165,7 +164,6 @@ and attach `models.json` to the latest release. The steps it runs, one by one:
    pip install -r requirements.txt
    python3 generate_dataset.py --count 30000
    ```
-   (The repository is private: use a GitHub token, or `scp` the `ml/` folder.)
 3. **Train.**
    ```bash
    python3 train.py --model unsloth/Qwen3.5-2B --out runs/q35-2b --epochs 2

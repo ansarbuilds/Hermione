@@ -35,7 +35,7 @@ Then we added **⌘J — an AI assistant** that can actually *operate* your work
 
 1. **100% private & offline:** Your issues, notes, and workspace never leave your Mac.
 2. **Zero per-message API bills:** Once you download the ~1.3 GB model file once, you can ask it 10,000 questions for \$0.
-3. **Tailored for Hermione:** A small 2-billion-parameter model trained specifically on Hermione's 21 tools is faster and more accurate at Hermione's exact format than a general-purpose model 10× its size.
+3. **Tailored for Hermione:** A small 2-billion-parameter model trained specifically on Hermione's 56 tools (54 workspace + 2 web) is faster and more accurate at Hermione's exact format than a general-purpose model 10× its size.
 
 ---
 
@@ -90,13 +90,13 @@ After 1 full epoch (1,800 steps over 28,800 training examples), validation loss 
 
 ## 4. The Models We Trained
 
-We trained **three models** across two model families. Every model faced the exact same strict 500-request final exam on requests it had never seen during training, with an automatic **85% exact-match gate**:
+We trained two generations of 2B models plus an experimental 4B run. Every model faced a strict held-out exam on requests it had never seen during training, with an automatic **85% exact-match gate**. On November 30, 2026, both 2B models were retrained (`v2`) across **all 54 workspace tools** (plus 2 web tools):
 
 | Model | Base Model | Purpose | File Size | Base Score | Trained Exact | Right Tools | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **`hermione-2b`** *(Recommended)* | `unsloth/Qwen3.5-2B` | Offline workspace assistant (19 tools), runs on 8 GB+ Macs | 1.32 GB | 47.2% | **92.6%** (+45.4%) | **97.2%** | **Live on Hugging Face** |
-| **`hermione-2b-web`** | `unsloth/Qwen3.5-2B` | Workspace assistant + web search & page reading (21 tools), 8 GB+ Macs | 1.32 GB | 45.0% | **91.2%** (+46.2%) | **96.2%** | **Live on Hugging Face** |
-| **`hermione-4b`** | `Qwen/Qwen3-4B-Instruct-2507` | Larger offline assistant for 16 GB+ Macs | 2.40 GB | 46.4% | **74.8%** (+28.4%) | 76.8% | **Held back** (< 85% gate) |
+| **`hermione-2b-v2`** *(Recommended)* | `unsloth/Qwen3.5-2B` | Offline workspace assistant (all 54 tools), runs on 8 GB+ Macs | 1.32 GB | 42.5% | **95.8%** (+53.3 pts) | **100.0%** | **Live on Hugging Face** (v1: 92.6% on 19 tools) |
+| **`hermione-2b-web-v2`** | `unsloth/Qwen3.5-2B` | Workspace assistant + web search & page reading (56 tools), 8 GB+ Macs | 1.32 GB | 52.1% | **96.7%** (+44.6 pts) | **99.2%** | **Live on Hugging Face** (v1: 91.2% on 21 tools) |
+| **`hermione-4b`** | `Qwen/Qwen3-4B-Instruct-2507` | Larger offline assistant for 16 GB+ Macs | 2.40 GB | 46.4% | **74.8%** (+28.4 pts) | 76.8% | **Held back** (< 85% gate) |
 
 - **Where the live models are hosted:** [huggingface.co/ansarbuilds/hermione-models](https://huggingface.co/ansarbuilds/hermione-models)
 - **Why `hermione-4b` was held back:** On 23% of test prompts, `Qwen3-4B-Instruct-2507` emitted malformed closing tags (`</tool_call>\n\n</tool_call>`) due to a chat-template formatting mismatch — not a data problem (both 2B models scored >91% on the exact same dataset). Our pass-mark guard automatically blocked it from publishing.
@@ -132,17 +132,17 @@ Every dollar spent building both the Hermione application and its trained AI mod
 | Category | Item | Cost |
 | --- | --- | --- |
 | **App + ML engineering** | Claude Code (Opus 5.5 — 442m API time, 709m wall time) | **\$271.31** |
-| **Cloud GPU training** | Runpod (A40 + L40S + H100 SXM across smoke tests & 3 full models) | **\$17.35** |
-| **Total build cost** | **App + desktop packaging + 2 shipped AI models** | **\$288.66** |
+| **Cloud GPU training** | Runpod (A40 + L40S + H100 SXM + RTX 4090/3090 across v1 & v2 runs) | **\$19.06** |
+| **Total build cost** | **App + desktop packaging + v1 & v2 shipped AI models** | **\$290.37** |
 
-*(With \$2.42 of Runpod credit still remaining in the account, and \$0/hr currently billing.)*
+*(With \$0.71 of Runpod credit remaining in the account, and \$0/hr currently billing.)*
 
 ---
 
 ## 7. How Anyone Can Use Hermione Today
 
 ### Option A: Download the Mac app directly
-1. Download `Hermione_0.4.0_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases).
+1. Download `Hermione_0.4.1_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases).
 2. Drag **Hermione** to Applications and right-click → **Open** the first time.
 3. Open **Settings → Assistant** and click **Download** on **Hermione AI 2B** (1.32 GB) — it downloads from Hugging Face, verifies the Ed25519 signature & SHA-256 hash automatically, and runs locally on your Mac.
 

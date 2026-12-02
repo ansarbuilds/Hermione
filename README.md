@@ -40,7 +40,7 @@ trademarks; Hermione is not affiliated with Atlassian.
 
 ## Install
 
-1. Download `Hermione_0.4.0_aarch64.dmg` from
+1. Download `Hermione_0.4.1_aarch64.dmg` from
    [Releases](https://github.com/ansarbuilds/Hermione/releases/latest) (about 20 MB).
 2. Drag Hermione into Applications.
 3. The first time, right-click it → **Open** → **Open**.
@@ -96,8 +96,8 @@ tools (54 for the workspace, 2 for the web), can look things up in the project
 before it answers, takes follow-ups like "same for HER-6" or "oops, I meant in
 progress", shows a plan before more than five changes, always asks before
 deleting, archiving, clearing the project or closing a sprint, and every answer
-is one Undo. The published Hermione AI model knows the first 21 tools; the
-built-in engine covers the rest until it's retrained.
+is one Undo. Both published Hermione AI models are trained on all 54 workspace
+tools (plus web search and page reading on the + Web model).
 [How it works](docs/guide/assistant.md)
 
 **Use it from your AI apps too.** Claude Code, Delta, Antigravity, Cursor and other
@@ -149,6 +149,7 @@ and in this repository under [`docs/guide`](docs/guide):
 [Settings](docs/guide/settings.md) ·
 [Your data](docs/guide/your-data.md) ·
 [The assistant](docs/guide/assistant.md) ·
+[AI apps](docs/guide/ai-apps.md) ·
 [Models](docs/guide/models.md) ·
 [Train your own](docs/guide/train-your-own.md) ·
 [Architecture](docs/guide/architecture.md) ·
