@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "bin": { "hermione-mcp": "./hermione-mcp.mjs" },
+  "bin": { "hermione-mcp": "./hermione-mcp.mjs", "hermione-git": "./hermione-git.mjs" },
   "scripts": {
-    "test": "node --test hermione-mcp.test.mjs"
+    "test": "node --test hermione-mcp.test.mjs hermione-git.test.mjs"
   }
 }
