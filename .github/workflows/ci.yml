@@ -174,7 +174,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: hermione-macOS
+          # The desktop job names its upload after the runner (hermione-macos-latest).
+          name: hermione-macos-latest
           path: dist
       - name: Updater manifest
         run: node scripts/updater-manifest.mjs dist "${GITHUB_REF_NAME}" > dist/latest.json || rm -f dist/latest.json
