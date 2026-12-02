@@ -35,6 +35,7 @@ const HOME = os.homedir();
 const CONFIG = process.env.HERMIONE_GIT_HOME || path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "hermione");
 const STATE = path.join(CONFIG, "git-state.json");
 const LOG = path.join(CONFIG, "git.log");
+const OUTBOX = path.join(CONFIG, "git-outbox.json");
 const MARK_START = "# >>> hermione: comments on Hermione issues (`git hermione uninstall` removes this)";
 const MARK_END = "# <<< hermione";
 const CREATED = "# Created by Hermione (`git hermione uninstall` removes it).";
@@ -314,15 +315,19 @@ function tellAboutRepo(repo, commits, state) {
   notify(`${repo.name} isn't linked to Hermione`, `Run "git hermione link" in it to get reminders when a commit names no issue, or "git hermione ignore" to stop this.`);
 }
 
-async function afterCommit(cwd) {
+/** Whether a commit that just happened is one to note: not an amend, rebase or cherry-pick. */
+function worthNoting(cwd) {
+  const action = gitOr(["reflog", "-1", "--format=%gs"], "", cwd);
+  if (/^commit \(amend\)|^rebase|^cherry-pick/.test(action)) return false;
+  const gitDir = gitOr(["rev-parse", "--git-dir"], ".git", cwd);
+  return !existsSync(path.resolve(cwd, gitDir, "rebase-merge")) && !existsSync(path.resolve(cwd, gitDir, "rebase-apply"));
+}
+
+async function afterCommit(cwd, sha, branch) {
   const repo = repoInfo(cwd);
   if (repo.ignored) return;
-  const action = gitOr(["reflog", "-1", "--format=%gs"], "", cwd);
-  if (/^commit \(amend\)|^rebase|^cherry-pick/.test(action) || existsSync(path.join(gitOr(["rev-parse", "--git-dir"], ".git", cwd), "rebase-merge"))) return;
-  const sha = git(["rev-parse", "HEAD"], cwd);
   const [commit] = commitsBetween(["-1", sha], cwd);
   if (!commit) return;
-  const branch = gitOr(["symbolic-ref", "--short", "-q", "HEAD"], "", cwd);
   const remote = gitOr(["config", "--get", `branch.${branch}.remote`], "origin", cwd);
   const remoteUrl = gitOr(["remote", "get-url", remote], "", cwd);
   const list = await projects();
@@ -421,11 +426,14 @@ export function pushedUpdates(input, remote, cwd) {
     });
 }
 
-async function afterPush(cwd, remote, remoteUrl, updates) {
+async function afterPush(job) {
+  const { cwd, remote, remoteUrl, updates } = job;
   const repo = repoInfo(cwd);
   if (repo.ignored || !updates.length) return;
-  const landed = await arrived(updates, remote, cwd);
+  // A job retried from the outbox already knows what landed.
+  const landed = job.landed ?? (await arrived(updates, remote, cwd));
   if (!landed.length) return log(`push from ${repo.top} didn't land; nothing to say`);
+  job.landed = landed;
   const list = await projects();
   const byPrefix = new Map(list.map((project) => [project.key.toUpperCase(), project]));
   const state = readState();
@@ -495,6 +503,51 @@ function gitPid() {
   return 0;
 }
 
+/** Do one job. When Hermione can't be reached, keep it in the outbox for next time. */
+async function runJob(job) {
+  try {
+    if (job.kind === "commit") await afterCommit(job.cwd, job.sha, job.branch);
+    if (job.kind === "push") await afterPush(job);
+    return true;
+  } catch (error) {
+    log(`${job.kind} in ${job.cwd}: ${error.message}`);
+    if (/ENOENT|ECONNREFUSED|EPIPE|in time|didn't open|isn't running/.test(`${error.message} ${error.code ?? ""}`)) {
+      const waiting = readOutbox();
+      if (waiting.length < 500) writeOutbox([...waiting, { ...job, at: Date.now() }]);
+      if (waiting.length === 0) notify("Hermione isn't answering", "Your commits are saved and will be noted on their issues the next time you commit or push. Is Hermione open?");
+    }
+    return false;
+  }
+}
+
+function readOutbox() {
+  try {
+    return JSON.parse(readFileSync(OUTBOX, "utf8"));
+  } catch {
+    return [];
+  }
+}
+
+function writeOutbox(jobs) {
+  try {
+    mkdirSync(CONFIG, { recursive: true });
+    if (!jobs.length) return existsSync(OUTBOX) && unlinkSync(OUTBOX);
+    writeFileSync(`${OUTBOX}.tmp`, JSON.stringify(jobs));
+    renameSync(`${OUTBOX}.tmp`, OUTBOX);
+  } catch {
+    // Nothing more to do.
+  }
+}
+
+/** Retry what waited, oldest first; anything still unreachable stays, and a week-old job is dropped. */
+async function flushOutbox() {
+  const waiting = readOutbox();
+  if (!waiting.length) return;
+  writeOutbox([]);
+  const week = Date.now() - 7 * 24 * 3600_000;
+  for (const job of waiting.filter((item) => item.at > week)) await runJob(job);
+}
+
 // ---------------------------------------------------------------- setup
 
 function hooksFolder() {
@@ -509,9 +562,21 @@ function installedScript() {
   return process.env.HERMIONE_GIT_SCRIPT || (existsSync(inApp) ? inApp : SCRIPT);
 }
 
+/**
+ * The node on PATH (e.g. /opt/homebrew/bin/node) rather than the versioned
+ * file it points to, so the hooks keep working after Node is updated.
+ */
+export function stableNode(pathEnv = process.env.PATH ?? "", fallback = process.execPath) {
+  for (const folder of pathEnv.split(path.delimiter).filter(Boolean)) {
+    const candidate = path.join(folder, process.platform === "win32" ? "node.exe" : "node");
+    if (existsSync(candidate)) return candidate;
+  }
+  return fallback;
+}
+
 function install() {
   const folder = hooksFolder();
-  const node = process.execPath;
+  const node = process.env.HERMIONE_NODE || stableNode();
   const script = installedScript();
   mkdirSync(folder, { recursive: true });
   if (!gitOr(["config", "--global", "--get", "core.hooksPath"], "", HOME)) git(["config", "--global", "core.hooksPath", folder], HOME);
@@ -574,6 +639,8 @@ async function status() {
   if (local) console.log(`This repository uses its own hooks folder (${local}), so Hermione's don't run here.`);
   const repo = repoInfo(process.cwd());
   console.log(repo.ignored ? `${repo.name}: ignored` : repo.linked ? `${repo.name}: linked to ${repo.linked}` : `${repo.name}: not linked (issue keys in messages still get comments)`);
+  const waiting = readOutbox().length;
+  if (waiting) console.log(`${waiting} commit${waiting === 1 ? "" : "s"} or push${waiting === 1 ? "" : "es"} waiting for Hermione ("git hermione retry").`);
   try {
     const list = await projects();
     console.log(`Hermione: running, projects ${list.map((project) => project.key).join(", ")}`);
@@ -589,6 +656,7 @@ const HELP = `git hermione: comments on Hermione issues when you commit and push
   git hermione ignore      no comments or reminders for this repository
   git hermione unlink      undo link or ignore
   git hermione status      what's on, here and in Hermione
+  git hermione retry       note commits that waited because Hermione was closed
   git hermione uninstall   turn it off
 
 Put an issue key in a commit message ("AB-12: add login") and AB-12 gets a
@@ -600,9 +668,12 @@ once pushed.`;
 async function main(argv) {
   const [command, ...rest] = argv;
   switch (command) {
-    case "post-commit":
-      inBackground({ kind: "commit", cwd: process.cwd() });
+    case "post-commit": {
+      if (!worthNoting(process.cwd())) return;
+      const sha = gitOr(["rev-parse", "HEAD"], "", process.cwd());
+      if (sha) inBackground({ kind: "commit", cwd: process.cwd(), sha, branch: gitOr(["symbolic-ref", "--short", "-q", "HEAD"], "", process.cwd()) });
       return;
+    }
     case "pre-push": {
       const input = await new Promise((resolve) => {
         let text = "";
@@ -618,16 +689,13 @@ async function main(argv) {
     }
     case "work": {
       const job = JSON.parse(process.env.HERMIONE_GIT_JOB ?? "{}");
-      try {
-        if (job.kind === "commit") await afterCommit(job.cwd);
-        if (job.kind === "push") await afterPush(job.cwd, job.remote, job.remoteUrl, job.updates);
-      } catch (error) {
-        log(`${job.kind} in ${job.cwd}: ${error.message}`);
-        if (!/ENOENT|ECONNREFUSED|didn't open|isn't running/.test(String(error.message) + error.code)) return;
-        notify("Couldn't reach Hermione", "A commit or push wasn't noted on its issue. Is Hermione installed?");
-      }
+      if (await runJob(job)) await flushOutbox();
       return;
     }
+    case "retry":
+      await flushOutbox();
+      console.log(readOutbox().length ? `${readOutbox().length} still waiting for Hermione.` : "Nothing waiting.");
+      return;
     case "install":
       return install();
     case "uninstall":

@@ -39,6 +39,9 @@ leaves the rest alone. `git hermione uninstall` takes those lines out again.
   background, and if anything goes wrong your commit or push still goes
   through.
 - **Only pushes that arrive:** a push the remote refuses adds no comment.
+- **Nothing lost:** if Hermione can't be reached, the commit or push waits in
+  an outbox and is noted the next time you commit or push, or when you run
+  `git hermione retry`. You get one notification when that starts.
 - **Once each:** amending, rebasing or pushing the same commit again doesn't
   repeat a comment.
 - **Undo works:** every comment and status change is an ordinary change in
@@ -52,7 +55,8 @@ leaves the rest alone. `git hermione uninstall` takes those lines out again.
 | `git hermione link AB` | Link this repository to a project. A commit that names no AB issue then gets a reminder |
 | `git hermione ignore` | No comments or reminders for this repository |
 | `git hermione unlink` | Undo `link` or `ignore` |
-| `git hermione status` | Whether the hooks are on, this repository's link, and whether Hermione is reachable |
+| `git hermione status` | Whether the hooks are on, this repository's link, whether Hermione is reachable, and anything waiting |
+| `git hermione retry` | Note commits and pushes that waited while Hermione was closed |
 | `git hermione uninstall` | Turn it all off |
 
 A repository that's neither linked nor ignored still comments on any key it

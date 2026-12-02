@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -94,7 +95,7 @@ before(async () => {
 });
 
 after(() => {
-  app.close();
+  if (app.listening) app.close();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -161,6 +162,21 @@ test("amending doesn't comment twice", async () => {
   git("commit", "-q", "--amend", "-m", "AB-1: add e, amended");
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(calls("comment").length, count);
+});
+
+test("while Hermione is closed, commits wait and are noted later", async () => {
+  await new Promise((resolve) => app.close(resolve));
+  writeFileSync(path.join(work, "f.txt"), "f");
+  git("add", ".");
+  git("commit", "-q", "-m", "AB-2: add f while Hermione is closed");
+  const outbox = path.join(env.HERMIONE_GIT_HOME, "git-outbox.json");
+  await settle(() => existsSync(outbox));
+  assert.equal(JSON.parse(readFileSync(outbox, "utf8")).length, 1);
+  await new Promise((resolve) => app.listen(env.HERMIONE_BRIDGE_SOCKET, resolve));
+  // Asynchronously, so the stand-in app in this process can answer.
+  await promisify(execFile)(process.execPath, [SCRIPT, "retry"], { cwd: work, env });
+  assert.ok(calls("comment").some((body) => body.args.key === "AB-2" && /while Hermione is closed/.test(body.args.text)));
+  assert.ok(!existsSync(outbox));
 });
 
 test("uninstall leaves nothing of ours behind", () => {

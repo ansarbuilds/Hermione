@@ -185,7 +185,10 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
         builder = builder
             .title_bar_style(tauri::TitleBarStyle::Overlay)
             .hidden_title(true)
-            .traffic_light_position(LogicalPosition::new(16.0, 22.0));
+            .traffic_light_position(LogicalPosition::new(16.0, 22.0))
+            // The bridge (MCP apps, git hooks) is answered by this page. WebKit suspends a
+            // minimized or hidden page, which left those requests waiting until it was shown.
+            .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
     }
     let state = saved_state(app);
     if state.is_some() {
