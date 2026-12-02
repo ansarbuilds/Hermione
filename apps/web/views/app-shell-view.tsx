@@ -48,11 +48,12 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-home", label: "Home", href: base, icon: "sparkles" },
     { kind: "nav", id: "nav-inbox", label: "Inbox", href: `${base}/inbox`, icon: "message" },
     { kind: "nav", id: "nav-triage", label: "Triage", href: `${base}/triage`, icon: "layers" },
+    { kind: "nav", id: "nav-epics", label: "Epics", href: `${base}/epics`, icon: "epic" },
     { kind: "nav", id: "nav-board", label: "Board", href: `${base}/board`, icon: "board" },
     { kind: "nav", id: "nav-backlog", label: "Backlog", href: `${base}/backlog`, icon: "backlog" },
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
-    { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "calendar" },
+    { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "timeline" },
     { kind: "nav", id: "nav-goals", label: "Goals", href: `${base}/goals`, icon: "target" },
     { kind: "nav", id: "nav-portfolio", label: "All projects", href: `${base}/portfolio`, icon: "layers" },
     { kind: "nav", id: "nav-my-day", label: "My day", href: `${base}/my-day`, icon: "sun" },
@@ -61,7 +62,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-reports", label: "Reports", href: `${base}/reports`, icon: "layers" },
     { kind: "nav", id: "nav-releases", label: "Releases", href: `${base}/releases`, icon: "flag" },
     { kind: "nav", id: "nav-pages", label: "Pages", href: `${base}/pages`, icon: "pages" },
-    { kind: "nav", id: "nav-settings", label: "Settings", href: `${base}/settings`, icon: "palette" },
+    { kind: "nav", id: "nav-settings", label: "Settings", href: `${base}/settings`, icon: "gear" },
     { kind: "nav", id: "nav-new", label: "New project", href: "/new", icon: "plus" },
   ];
 
@@ -97,6 +98,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
           unread={actor ? unreadCount(workspace, actor.user.id) : 0}
           triage={workspace.project.triage || workspace.issues.some((issue) => issue.triage && !issue.archived) ? triageQueue(workspace).length : null}
           counts={{
+            epics: workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived && workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category !== "done").length,
             board: boardCount,
             backlog: backlogIssues(workspace).length,
             issues: workspace.issues.filter((issue) => !issue.archived).length,

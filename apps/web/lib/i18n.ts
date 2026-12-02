@@ -27,6 +27,7 @@ const frCA: Record<string, string> = {
   Inbox: "Boîte de réception",
   Triage: "Tri",
   Planning: "Planification",
+  Epics: "Épopées",
   Board: "Tableau",
   Backlog: "Carnet",
   Issues: "Tickets",

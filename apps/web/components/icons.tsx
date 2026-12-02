@@ -43,9 +43,27 @@ export type IconName =
   | "more"
   | "copy"
   | "trash"
-  | "chevron-left";
+  | "chevron-left"
+  | "epic"
+  | "gear"
+  | "timeline"
+  | "alert";
 
 const paths: Record<IconName, React.ReactNode> = {
+  epic: <path d="M13.5 3.5 6 13.5h5.5L10.5 20.5 18 10.5h-5.5l1-7Z" />,
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6" />
+    </>
+  ),
+  timeline: <path d="M4 6.5h9M7 12h11M4 17.5h7" />,
+  alert: (
+    <>
+      <path d="M12 4 3.5 19h17L12 4Z" />
+      <path d="M12 10v4M12 16.6v.1" />
+    </>
+  ),
   cloud: <path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.56A6 6 0 0 0 6.3 9.2 4.7 4.7 0 0 0 7 18.5Z" />,
   globe: (
     <>
