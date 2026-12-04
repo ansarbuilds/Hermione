@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { useT } from "@/lib/i18n";
 
-type SectionId = "epics" | "board" | "backlog" | "issues" | "sprints" | "roadmap" | "calendar" | "workload" | "goals" | "reports" | "releases" | "pages";
+type SectionId = "epics" | "board" | "issues" | "sprints" | "roadmap" | "calendar" | "workload" | "goals" | "reports" | "releases" | "pages";
 
 const groups: { label: string; sections: { id: SectionId; label: string }[] }[] = [
   {
@@ -14,10 +14,14 @@ const groups: { label: string; sections: { id: SectionId; label: string }[] }[] 
     sections: [
       { id: "epics", label: "Epics" },
       { id: "board", label: "Board" },
-      { id: "backlog", label: "Backlog" },
       { id: "issues", label: "Issues" },
       { id: "sprints", label: "Sprints" },
       { id: "roadmap", label: "Roadmap" },
+    ],
+  },
+  {
+    label: "More",
+    sections: [
       { id: "calendar", label: "Calendar" },
       { id: "workload", label: "Workload" },
       { id: "goals", label: "Goals" },
@@ -34,13 +38,12 @@ const groups: { label: string; sections: { id: SectionId; label: string }[] }[] 
 const iconFor: Record<SectionId, IconName> = {
   epics: "epic",
   board: "board",
-  backlog: "backlog",
   issues: "issues",
   sprints: "target",
   roadmap: "timeline",
   calendar: "calendar",
   workload: "users",
-  goals: "target",
+  goals: "goal",
   reports: "layers",
   releases: "flag",
   pages: "pages",

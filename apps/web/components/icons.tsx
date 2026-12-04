@@ -14,6 +14,7 @@ export type IconName =
   | "calendar"
   | "clock"
   | "target"
+  | "goal"
   | "sparkles"
   | "hard-drive"
   | "palette"
@@ -142,6 +143,7 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="12" cy="12" r="0.9" fill="currentColor" />
     </>
   ),
+  goal: <path d="M12 3.4 14.1 9l5.9.3-4.6 3.8 1.6 5.6L12 15.6 6.9 18.7 8.5 13 3.9 9.3 9.9 9 12 3.4Z" />,
   sparkles: (
     <>
       <path d="M12 3.5 13.6 9a2 2 0 0 0 1.4 1.4l5.5 1.6-5.5 1.6a2 2 0 0 0-1.4 1.4L12 20.5l-1.6-5.5A2 2 0 0 0 9 13.6L3.5 12 9 10.4A2 2 0 0 0 10.4 9Z" />

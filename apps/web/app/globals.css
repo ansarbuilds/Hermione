@@ -1370,6 +1370,10 @@ button.count:disabled { cursor: default; }
 .backlog-summary:hover { text-decoration: underline; }
 .backlog-row .status { font-size: 12px; }
 .backlog-empty { margin: 0; padding: 2px 14px 14px; font-size: 13px; }
+.backlog-row[data-archived] { opacity: 0.6; }
+.backlog-views { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }
+.backlog-views .chip { border: 0; cursor: pointer; font: inherit; }
+.backlog-views .chip[aria-pressed=true] { color: var(--accent); }
 
 .toaster { position: fixed; z-index: 95; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(20px, env(safe-area-inset-bottom, 0px)); pointer-events: none; }
 .toaster-stack { display: grid; gap: 8px; justify-items: end; }

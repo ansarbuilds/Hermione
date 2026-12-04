@@ -1,6 +1,6 @@
 import { EmptyArt } from "@/components/illustrations";
 import Link from "next/link";
-import { backlogIssues, boardColumns, can, labelColor } from "@hermione/domain";
+import { backlogIssues, boardColumns, can, compareRank, labelColor } from "@hermione/domain";
 import { IssuePeek } from "@/components/issue-peek";
 import { epicOf } from "@/lib/epics";
 import { BacklogPanel } from "@/components/backlog-panel";
@@ -38,12 +38,34 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
       return { epicId: epic?.id ?? null, epicLabel: epic ? epic.summary : null };
     })(),
   });
-  const columns = boardColumns(workspace).map((column) => ({
+  // No running sprint means a plain kanban of everything, not a wall that says
+  // to go and plan one. A sprint, once started, is what the columns show.
+  const loose = workspace.issues
+    .filter((issue) => !issue.archived && !issue.triage)
+    .sort((a, b) => compareRank(a.rank, b.rank));
+  const source = workspace.sprint
+    ? boardColumns(workspace)
+    : [...workspace.workflow.statuses]
+        .sort((a, b) => a.position - b.position)
+        .map((status) => ({ status, issues: loose.filter((issue) => issue.statusId === status.id) }));
+  const columns = source.map((column) => ({
     status: column.status,
     issues: column.issues.map(toCard),
   }));
-  // Everything no sprint has claimed, ranked, so the board can offer it up.
-  const backlog = backlogIssues(workspace).map(toCard);
+  // Everything no sprint has claimed. With no sprint running, those issues are
+  // the board itself, so the panel keeps only the archived ones.
+  const openSprints = new Set(
+    [...(workspace.sprints ?? []), ...(workspace.sprint ? [workspace.sprint] : [])]
+      .filter((sprint) => sprint.state !== "closed")
+      .map((sprint) => sprint.id),
+  );
+  const backlog = [
+    ...(workspace.sprint ? backlogIssues(workspace).map(toCard) : []),
+    ...workspace.issues
+      .filter((issue) => issue.archived && (!issue.sprintId || !openSprints.has(issue.sprintId)))
+      .sort((a, b) => compareRank(a.rank, b.rank))
+      .map((issue) => ({ ...toCard(issue), archived: true as const })),
+  ];
 
   const stats = sprintStats(workspace);
   const percent = Math.round(stats.progress * 100);
@@ -59,8 +81,12 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
             <Icon name="target" size={13} />
             {workspace.sprint ? "Active sprint" : "Board"}
           </p>
-          <h1>{workspace.sprint?.name ?? "No active sprint"}</h1>
-          {workspace.sprint ? <p className="lede">{workspace.sprint.goal}</p> : null}
+          <h1>{workspace.sprint?.name ?? "Board"}</h1>
+          {workspace.sprint ? (
+            <p className="lede">{workspace.sprint.goal}</p>
+          ) : (
+            <p className="lede">No sprint is running, so this is everything. Start one when you want a cutoff.</p>
+          )}
         </div>
         {workspace.sprint ? (
           <div className="sprint-stats">
@@ -114,13 +140,13 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
           </div>
         ) : null}
       </header>
-      {!workspace.sprint ? (
+      {!workspace.sprint && loose.length === 0 ? (
         <div className="empty-state board-empty">
           <EmptyArt kind="board" />
-          <strong>No sprint is running.</strong>
-          <p>The board shows the active sprint. Plan one from the backlog and start it.</p>
-          <Link href={`${base}/sprints`} className="button">
-            Go to Sprints
+          <strong>Nothing on the board yet.</strong>
+          <p>Add an issue and it lands here. Start a sprint when you want a cutoff.</p>
+          <Link href={`${base}/issues/new`} className="button">
+            New issue
             <Icon name="arrow-right" size={14} />
           </Link>
         </div>
@@ -144,6 +170,7 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
         issues={backlog}
         statuses={workspace.workflow.statuses}
         canSave={canSave}
+        views={(workspace.savedViews ?? []).filter((view) => view.page === "backlog")}
       />
       {peeked ? <IssuePeek issue={peeked} workspace={workspace} closeHref={`${base}/board`} /> : null}
     </section>

@@ -12,7 +12,8 @@ reports.
 ## Board
 
 **G** then **B**. The active sprint, one column per status in your
-[workflow](settings.md#workflow).
+[workflow](settings.md#workflow). If no sprint is running, the same columns
+show every open issue, so the board still works without the ceremony.
 
 ![The board](../screenshots/full/board-light.webp)
 
@@ -45,9 +46,13 @@ assign to me, copy key, copy link, archive and Trash.
 
 Under the board is the backlog: everything no sprint has claimed, ranked, with
 what you would do next first. Tick the issues you want and **Move to** puts
-them in the running sprint. Collapse the panel with the arrow beside its name;
-Hermione remembers. Planning a sprint from scratch still happens on
-[Sprints](#sprints), where you can drag issues in and see the points add up.
+them in the running sprint. Archived issues sit at the bottom, dimmed, and are
+not part of that move. Saved views you made on the old Backlog page are the
+chips above the list. Collapse the panel with the arrow beside its name;
+Hermione remembers. With no sprint running, those issues are the board itself
+and the panel keeps only the archived ones. Planning a sprint from scratch
+still happens on [Sprints](#sprints), where you can drag issues in and see the
+points add up.
 
 ## Sprints
 
