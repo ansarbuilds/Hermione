@@ -7,6 +7,19 @@ description: What changed in each release, newest first.
 
 The same notes appear in the app once, right after each update.
 
+## 0.4.3 · December 2026
+
+- **The backlog is on the board.** Everything no sprint has claimed sits under
+  the board, ranked. Tick the issues you want and **Move to** your sprint. The
+  Backlog tab is gone; old links land on the board.
+- **Cards open to their details.** Click anywhere on a card for its side panel:
+  status, people, the description and the latest comments.
+- **A board with no sprint.** If no sprint is running, the board is a kanban of
+  every open issue instead of an empty page. Archived issues stay in the panel,
+  dimmed, and saved backlog views are still there.
+- **A quieter sidebar.** Goals has its own icon. Calendar, Workload, Goals,
+  Reports and Releases sit under More.
+
 ## 0.4.2 · December 2026
 
 - **The backlog is on the board.** Everything no sprint has claimed sits under

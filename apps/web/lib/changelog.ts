@@ -3,6 +3,16 @@ export type Release = { version: string; date: string; items: { title: string; b
 
 export const changelog: Release[] = [
   {
+    version: "0.4.3",
+    date: "2026-12",
+    items: [
+      { title: "The backlog is on the board", body: "Everything no sprint has claimed sits under the board, ranked. Tick the issues you want and Move to your sprint. The Backlog tab is gone; old links land on the board." },
+      { title: "Cards open to their details", body: "Click anywhere on a card for its side panel: status, people, the description and the latest comments. ⌘-click still opens the whole issue." },
+      { title: "A board with no sprint", body: "If no sprint is running, the board is a kanban of every open issue instead of an empty page. Archived issues stay in the backlog panel, dimmed, and saved backlog views are still there." },
+      { title: "A quieter sidebar", body: "Goals has its own icon. Calendar, Workload, Goals, Reports and Releases sit under More." },
+    ],
+  },
+  {
     version: "0.4.2",
     date: "2026-12",
     items: [

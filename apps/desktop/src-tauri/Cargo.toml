@@ -1,6 +1,6 @@
 [package]
 name = "hermione-desktop"
-version = "0.4.2"
+version = "0.4.3"
 description = "Hermione desktop app"
 authors = ["Mohamed Ansar"]
 license = "Apache-2.0"
