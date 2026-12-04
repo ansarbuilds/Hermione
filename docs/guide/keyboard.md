@@ -34,10 +34,9 @@ Press **G**, then the letter.
 | **G D** | My day | **G W** | Workload |
 | **G N** | Inbox | **G O** | Goals |
 | **G B** | Board | **G T** | Reports |
-| **G L** | Backlog | **G E** | Releases |
-| **G I** | Issues | **G P** | Pages |
-| **G S** | Sprints | **G ,** | Settings |
-| **G R** | Roadmap | | |
+| **G I** | Issues | **G E** | Releases |
+| **G S** | Sprints | **G P** | Pages |
+| **G R** | Roadmap | **G ,** | Settings |
 
 ## On the board
 

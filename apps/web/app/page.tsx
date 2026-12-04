@@ -65,7 +65,6 @@ export default function HomePage() {
         </Link>
         <nav className="topnav" aria-label="Sample workspace">
           <Link href="/w/hermione/board">Board</Link>
-          <Link href="/w/hermione/backlog">Backlog</Link>
           <Link href="/w/hermione/issues">Issues</Link>
           <Link href="/w/hermione/pages">Pages</Link>
         </nav>

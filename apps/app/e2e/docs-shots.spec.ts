@@ -23,7 +23,6 @@ const views: [string, string][] = [
   ["welcome", "/welcome"],
   ["home", W],
   ["board", `${W}/board`],
-  ["backlog", `${W}/backlog`],
   ["issues", `${W}/issues`],
   ["issues-grouped", `${W}/issues?group=assignee`],
   ["issue", `${W}/issues/HER-1`],

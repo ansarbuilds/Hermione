@@ -82,3 +82,6 @@ fall back to comparing versions with the latest GitHub release and linking to it
 Build on Windows (or in CI on `windows-latest`): `pnpm install` then
 `pnpm desktop:build` makes an `.msi` and an `.exe` installer. Hermione AI's
 bundled runtime is Mac-only for now; on Windows it uses a model server you run.
+CI already builds these and uploads them as `hermione-windows-latest`; the
+release job does not attach them yet. What it takes to sign and publish
+Windows, and to ship Android, is [the plan](windows-android.md).

@@ -323,6 +323,30 @@ test("quick add puts a new issue on the board", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Written by the end-to-end test" })).toBeVisible();
 });
 
+test("a whole card opens its peek, with the latest comments", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  // Anywhere but a link: the card itself opens the peek.
+  await page.locator("[data-card-id]").filter({ hasText: "HER-2" }).locator(".card-top").click();
+  const peek = page.locator(".peek-panel");
+  await expect(peek).toContainText("Model an issue from key to labels");
+  await expect(peek.locator(".peek-comments")).toContainText("Recent comments");
+  await expect(peek.locator(".peek-comments")).toContainText("Issue keys are");
+  await peek.locator(".peek-head .icon-button").click();
+  await expect(page.locator(".peek-panel")).toHaveCount(0);
+});
+
+test("the board's backlog moves a picked issue into the sprint", async ({ page }) => {
+  await page.goto(`${W}/board`);
+  await settle(page);
+  const row = page.locator(".backlog-row").filter({ hasText: "HER-6" });
+  await expect(row).toBeVisible();
+  await row.locator(".backlog-pick").check();
+  await page.locator(".backlog-actions").getByRole("button", { name: /^Move to / }).click();
+  await expect(page.locator(".backlog-row").filter({ hasText: "HER-6" })).toHaveCount(0);
+  await expect(page.locator("[data-card-id]").filter({ hasText: "HER-6" })).toBeVisible();
+});
+
 test("a card moves with the keyboard and can be undone", async ({ page }) => {
   await page.goto(`${W}/board`);
   await settle(page);
@@ -902,8 +926,8 @@ test("quick capture from ⌘K lands in Triage with its shorthand, and A accepts 
   await row.hover();
   await page.keyboard.press("a");
   await expect(page.locator(".triage-list li", { hasText: "Fix the flaky login test" })).toHaveCount(0);
-  // Search, since earlier tests add enough issues to page the backlog.
-  await page.goto(`${W}/backlog?q=${encodeURIComponent('"flaky login"')}`);
+  // On the board: a backlog row while a sprint is running, a card when one isn't.
+  await page.goto(`${W}/board`);
   await expect(page.getByText("Fix the flaky login test").first()).toBeVisible();
 });
 

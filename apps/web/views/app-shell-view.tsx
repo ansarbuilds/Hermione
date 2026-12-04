@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SyncStatusLine } from "@/components/sync";
 import { ViewTransition } from "react";
-import { backlogIssues, boardColumns, type Workspace } from "@hermione/domain";
+import { boardColumns, type Workspace } from "@hermione/domain";
 import { currentMember, daysLeft, localDay, overloaded, quarterOf, triageQueue, workload } from "@hermione/core";
 import { RecurringRunner } from "@/components/recurring-runner";
 import { sprintStats } from "@/lib/sprint";
@@ -50,11 +50,10 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-triage", label: "Triage", href: `${base}/triage`, icon: "layers" },
     { kind: "nav", id: "nav-epics", label: "Epics", href: `${base}/epics`, icon: "epic" },
     { kind: "nav", id: "nav-board", label: "Board", href: `${base}/board`, icon: "board" },
-    { kind: "nav", id: "nav-backlog", label: "Backlog", href: `${base}/backlog`, icon: "backlog" },
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "timeline" },
-    { kind: "nav", id: "nav-goals", label: "Goals", href: `${base}/goals`, icon: "target" },
+    { kind: "nav", id: "nav-goals", label: "Goals", href: `${base}/goals`, icon: "goal" },
     { kind: "nav", id: "nav-portfolio", label: "All projects", href: `${base}/portfolio`, icon: "layers" },
     { kind: "nav", id: "nav-my-day", label: "My day", href: `${base}/my-day`, icon: "sun" },
     { kind: "nav", id: "nav-workload", label: "Workload", href: `${base}/workload`, icon: "users" },
@@ -100,7 +99,6 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
           counts={{
             epics: workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived && workspace.workflow.statuses.find((status) => status.id === issue.statusId)?.category !== "done").length,
             board: boardCount,
-            backlog: backlogIssues(workspace).length,
             issues: workspace.issues.filter((issue) => !issue.archived).length,
             sprints: (workspace.sprints ?? []).filter((sprint) => sprint.state !== "closed").length,
             roadmap: workspace.issues.filter((issue) => issue.type === "epic" && !issue.archived).length,

@@ -451,6 +451,14 @@ export function Board({
           setDraggingId(null);
           setDrop(null);
         }}
+        onClick={(event) => {
+          // The whole card opens the peek; the title link and the move menu
+          // keep their own behaviour, and picking cards still needs a key.
+          if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+          const target = event.target as HTMLElement;
+          if (target.closest("a, button, input, textarea, select, .select")) return;
+          router.push(`${basePath}/board?peek=${card.key}`, { scroll: false });
+        }}
       >
         {burstId === card.id ? (
           <span className="burst" aria-hidden="true">
