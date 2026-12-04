@@ -41,13 +41,13 @@ assign to me, copy key, copy link, archive and Trash.
 
 ![The right-click menu on a card](../screenshots/full/context-menu-light.webp)
 
-## Backlog
+### Backlog
 
-**G** then **L**. Everything not in a running sprint, ranked. Drag rows to
-change the order; the top is what you'd do next. Drag issues into a planned
-sprint at the top of the page, or select several and pick a sprint.
-
-![The backlog](../screenshots/full/backlog-light.webp)
+Under the board is the backlog: everything no sprint has claimed, ranked, with
+what you would do next first. Tick the issues you want and **Move to** puts
+them in the running sprint. Collapse the panel with the arrow beside its name;
+Hermione remembers. Planning a sprint from scratch still happens on
+[Sprints](#sprints), where you can drag issues in and see the points add up.
 
 ## Sprints
 

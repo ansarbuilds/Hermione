@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Issue, Workspace } from "@hermione/domain";
-import { formatDay, priorityLabel, typeLabel } from "@/lib/format";
+import { formatDay, formatTimestamp, priorityLabel, typeLabel } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
 import { Markdown } from "./markdown";
@@ -12,6 +12,9 @@ export function IssuePeek({ issue, workspace, closeHref }: { issue: Issue; works
   const person = (id: string | null) => (id ? workspace.users.find((user) => user.id === id)?.name ?? "Unknown" : null);
   const parent = issue.parentId ? workspace.issues.find((item) => item.id === issue.parentId) : undefined;
   const children = workspace.issues.filter((item) => item.parentId === issue.id && !item.archived);
+  // The three latest comments, oldest first, so the panel answers "where did
+  // this get to" without opening the issue.
+  const recent = issue.comments.slice(-3);
 
   return (
     <aside className="peek" aria-label={`${issue.key} details`}>
@@ -113,9 +116,34 @@ export function IssuePeek({ issue, workspace, closeHref }: { issue: Issue; works
             </ul>
           </div>
         ) : null}
-        <p className="peek-foot muted">
-          <Icon name="message" size={13} /> {issue.comments.length} {issue.comments.length === 1 ? "comment" : "comments"}
-        </p>
+        {recent.length ? (
+          <div className="peek-comments">
+            <h2>
+              <Icon name="message" size={13} /> Recent comments
+            </h2>
+            <ul>
+              {recent.map((comment) => (
+                <li key={comment.id}>
+                  <div className="peek-comment-head">
+                    <Avatar name={person(comment.authorId)} size={20} label="" />
+                    <strong>{person(comment.authorId) ?? "Unknown"}</strong>
+                    <time dateTime={comment.createdAt}>{formatTimestamp(comment.createdAt)}</time>
+                  </div>
+                  <p>{comment.body.length > 240 ? `${comment.body.slice(0, 240).trimEnd()}…` : comment.body}</p>
+                </li>
+              ))}
+            </ul>
+            <Link href={`${base}/issues/${issue.key}`} className="peek-comments-all">
+              {issue.comments.length > recent.length
+                ? `All ${issue.comments.length} comments on the issue`
+                : "Open the issue"}
+            </Link>
+          </div>
+        ) : (
+          <p className="peek-foot muted">
+            <Icon name="message" size={13} /> No comments yet
+          </p>
+        )}
       </div>
     </aside>
   );

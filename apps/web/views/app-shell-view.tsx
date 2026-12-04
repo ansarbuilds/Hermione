@@ -50,7 +50,6 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
     { kind: "nav", id: "nav-triage", label: "Triage", href: `${base}/triage`, icon: "layers" },
     { kind: "nav", id: "nav-epics", label: "Epics", href: `${base}/epics`, icon: "epic" },
     { kind: "nav", id: "nav-board", label: "Board", href: `${base}/board`, icon: "board" },
-    { kind: "nav", id: "nav-backlog", label: "Backlog", href: `${base}/backlog`, icon: "backlog" },
     { kind: "nav", id: "nav-issues", label: "Issues", href: `${base}/issues`, icon: "issues" },
     { kind: "nav", id: "nav-sprints", label: "Sprints", href: `${base}/sprints`, icon: "target" },
     { kind: "nav", id: "nav-roadmap", label: "Roadmap", href: `${base}/roadmap`, icon: "timeline" },

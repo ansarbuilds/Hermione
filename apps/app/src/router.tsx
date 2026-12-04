@@ -27,7 +27,6 @@ const NewIssueView = lazy(() => import("@/views/new-issue-view").then((m) => ({ 
 const IssueView = lazy(() => import("@/views/issue-view").then((m) => ({ default: m.IssueView })));
 const EditIssueView = lazy(() => import("@/views/edit-issue-view").then((m) => ({ default: m.EditIssueView })));
 const EpicsView = lazy(() => import("@/views/epics-view").then((m) => ({ default: m.EpicsView })));
-const BacklogView = lazy(() => import("@/views/backlog-view").then((m) => ({ default: m.BacklogView })));
 const SprintsView = lazy(() => import("@/views/sprints-view").then((m) => ({ default: m.SprintsView })));
 const SprintReportView = lazy(() => import("@/views/sprint-report-view").then((m) => ({ default: m.SprintReportView })));
 const RoadmapView = lazy(() => import("@/views/roadmap-view").then((m) => ({ default: m.RoadmapView })));
@@ -272,7 +271,14 @@ const pagesRoute = createRoute({
 });
 const issuesRoute = simpleRoute("issues", IssuesView);
 const newIssueRoute = simpleRoute("issues/new", NewIssueView);
-const backlogRoute = simpleRoute("backlog", BacklogView);
+/** The backlog lives on the board now; old links land there. */
+const backlogRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: "backlog",
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/w/$workspace/board", params: { workspace: params.workspace }, search: { peek: undefined }, replace: true });
+  },
+});
 const epicsRoute = simpleRoute("epics", EpicsView);
 const sprintsRoute = simpleRoute("sprints", SprintsView);
 const roadmapRoute = simpleRoute("roadmap", RoadmapView);

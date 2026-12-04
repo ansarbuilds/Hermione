@@ -1,12 +1,13 @@
 import { EmptyArt } from "@/components/illustrations";
 import Link from "next/link";
-import { boardColumns, can, labelColor } from "@hermione/domain";
+import { backlogIssues, boardColumns, can, labelColor } from "@hermione/domain";
 import { IssuePeek } from "@/components/issue-peek";
 import { epicOf } from "@/lib/epics";
+import { BacklogPanel } from "@/components/backlog-panel";
 import { Board, type BoardCard } from "@/components/board";
 import { formatDay } from "@/lib/format";
 import { currentMember } from "@hermione/core";
-import type { Workspace } from "@hermione/domain";
+import type { Issue, Workspace } from "@hermione/domain";
 import { sprintStats } from "@/lib/sprint";
 import { Icon } from "@/components/icons";
 import { Avatar } from "@/components/avatar";
@@ -19,29 +20,30 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
   const byId = new Map(workspace.issues.map((issue) => [issue.id, issue]));
   const me = currentMember(workspace);
   const peeked = peek ? workspace.issues.find((issue) => issue.key === peek) : undefined;
+  const toCard = (issue: Issue): BoardCard => ({
+    id: issue.id,
+    key: issue.key,
+    summary: issue.summary,
+    type: issue.type,
+    priority: issue.priority,
+    storyPoints: issue.storyPoints,
+    statusId: issue.statusId,
+    rank: issue.rank,
+    assigneeId: issue.assigneeId,
+    assigneeName: issue.assigneeId ? users.get(issue.assigneeId) ?? null : null,
+    labels: issue.labels,
+    dueOn: issue.dueOn,
+    ...(() => {
+      const epic = epicOf(issue, byId);
+      return { epicId: epic?.id ?? null, epicLabel: epic ? epic.summary : null };
+    })(),
+  });
   const columns = boardColumns(workspace).map((column) => ({
     status: column.status,
-    issues: column.issues.map(
-      (issue): BoardCard => ({
-        id: issue.id,
-        key: issue.key,
-        summary: issue.summary,
-        type: issue.type,
-        priority: issue.priority,
-        storyPoints: issue.storyPoints,
-        statusId: issue.statusId,
-        rank: issue.rank,
-        assigneeId: issue.assigneeId,
-        assigneeName: issue.assigneeId ? users.get(issue.assigneeId) ?? null : null,
-        labels: issue.labels,
-        dueOn: issue.dueOn,
-        ...(() => {
-          const epic = epicOf(issue, byId);
-          return { epicId: epic?.id ?? null, epicLabel: epic ? epic.summary : null };
-        })(),
-      }),
-    ),
+    issues: column.issues.map(toCard),
   }));
+  // Everything no sprint has claimed, ranked, so the board can offer it up.
+  const backlog = backlogIssues(workspace).map(toCard);
 
   const stats = sprintStats(workspace);
   const percent = Math.round(stats.progress * 100);
@@ -50,7 +52,7 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
   ) as string[];
 
   return (
-    <section className="page page-fill">
+    <section className="page page-fill page-board">
       <header className="page-header board-header">
         <div>
           <p className="eyebrow">
@@ -135,6 +137,14 @@ export function BoardView({ workspace, canSave, peek }: { workspace: Workspace; 
         labelColors={Object.fromEntries([...new Set(workspace.issues.flatMap((issue) => issue.labels))].map((name) => [name.toLowerCase(), labelColor(name, workspace)]))}
       />
       )}
+      <BacklogPanel
+        slug={workspace.slug}
+        basePath={base}
+        sprint={workspace.sprint ? { id: workspace.sprint.id, name: workspace.sprint.name } : null}
+        issues={backlog}
+        statuses={workspace.workflow.statuses}
+        canSave={canSave}
+      />
       {peeked ? <IssuePeek issue={peeked} workspace={workspace} closeHref={`${base}/board`} /> : null}
     </section>
   );

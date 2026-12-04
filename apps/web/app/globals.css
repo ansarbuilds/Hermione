@@ -1342,6 +1342,34 @@ button.count:disabled { cursor: default; }
 .peek-fields dd { margin: 0; font-size: 13.5px; font-weight: 550; }
 .peek-body { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .peek-foot { display: flex; align-items: center; gap: 6px; margin-top: 16px; font-size: 13px; }
+.peek-comments { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.peek-comments h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+.peek-comments ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.peek-comments li { display: grid; gap: 4px; }
+.peek-comment-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.peek-comment-head time { margin-left: auto; color: var(--ink-faint); }
+.peek-comments li p { margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+.peek-comments-all { display: inline-block; margin-top: 10px; font-size: 12.5px; }
+
+/* The backlog sits under the board: same screen, quieter than the sprint. */
+/* The board page stacks the sprint, then the backlog under it. */
+.page-fill.page-board { grid-template-rows: auto minmax(0, 1fr) auto; }
+.backlog-panel { margin-top: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.backlog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.backlog-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 2px; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; border-radius: 8px; }
+.backlog-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.backlog-count { padding: 1px 7px; border-radius: 999px; background: color-mix(in oklab, var(--line) 70%, transparent); color: var(--ink-faint); font-size: 12px; font-weight: 650; }
+.backlog-actions { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.backlog-list { max-height: min(320px, 34vh); margin: 0; padding: 0 8px 10px; overflow: auto; list-style: none; }
+.backlog-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+.backlog-row + .backlog-row { box-shadow: 0 -1px 0 var(--line); }
+.backlog-row:hover { background: color-mix(in oklab, var(--line) 40%, transparent); }
+.backlog-pick { margin: 0; accent-color: var(--accent); }
+.backlog-key { color: var(--ink-faint); font-size: 12px; text-decoration: none; }
+.backlog-summary { overflow: hidden; color: inherit; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.backlog-summary:hover { text-decoration: underline; }
+.backlog-row .status { font-size: 12px; }
+.backlog-empty { margin: 0; padding: 2px 14px 14px; font-size: 13px; }
 
 .toaster { position: fixed; z-index: 95; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(20px, env(safe-area-inset-bottom, 0px)); pointer-events: none; }
 .toaster-stack { display: grid; gap: 8px; justify-items: end; }
