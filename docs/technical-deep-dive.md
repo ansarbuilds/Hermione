@@ -179,7 +179,7 @@ All 6 fixes are committed on `main` (`88483bd`..`ed2fb97`):
 ## 6. Usage, Self-Hosting, and Retraining
 
 ### Direct Install (End Users)
-- **macOS (Apple Silicon):** Download `Hermione_0.4.1_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases), drag to Applications, right-click → **Open**, then download `Hermione AI 2B` or `Hermione AI + Web 2B` in **Settings → Assistant**.
+- **macOS (Apple Silicon):** Download `Hermione_0.4.2_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases), drag to Applications, right-click → **Open**, then download `Hermione AI 2B` or `Hermione AI + Web 2B` in **Settings → Assistant**.
 
 ### Run from Source (Developers)
 ```bash

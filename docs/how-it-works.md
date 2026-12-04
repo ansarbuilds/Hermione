@@ -142,7 +142,7 @@ Every dollar spent building both the Hermione application and its trained AI mod
 ## 7. How Anyone Can Use Hermione Today
 
 ### Option A: Download the Mac app directly
-1. Download `Hermione_0.4.1_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases).
+1. Download `Hermione_0.4.2_aarch64.dmg` from [GitHub Releases](https://github.com/ansarbuilds/Hermione/releases).
 2. Drag **Hermione** to Applications and right-click → **Open** the first time.
 3. Open **Settings → Assistant** and click **Download** on **Hermione AI 2B** (1.32 GB) — it downloads from Hugging Face, verifies the Ed25519 signature & SHA-256 hash automatically, and runs locally on your Mac.
 
