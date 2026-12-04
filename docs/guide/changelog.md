@@ -7,6 +7,15 @@ description: What changed in each release, newest first.
 
 The same notes appear in the app once, right after each update.
 
+## 0.4.2 · December 2026
+
+- **The backlog is on the board.** Everything no sprint has claimed sits under
+  the board, ranked, with what you'd do next first. Tick the issues you want and
+  **Move to** your sprint. The Backlog tab is gone; old links land on the board.
+- **Cards open to their details.** Click anywhere on a card for its side panel:
+  status, people, the description and the latest comments, with a link to the
+  full issue.
+
 ## 0.4.1 · December 2026
 
 - **Pro and version polish.** **Get Pro** in Settings → Plan now opens the

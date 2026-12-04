@@ -11,7 +11,7 @@ but not yet published.
 
 ## On a Mac
 
-1. Download **`Hermione_0.4.1_aarch64.dmg`** (about 20 MB) from the
+1. Download **`Hermione_0.4.2_aarch64.dmg`** (about 20 MB) from the
    [latest release](https://github.com/ansarbuilds/Hermione/releases/latest).
 2. Open the DMG and drag **Hermione** into **Applications**.
 3. The first time, **right-click Hermione → Open**, then **Open** again.
