@@ -926,11 +926,9 @@ test("quick capture from ⌘K lands in Triage with its shorthand, and A accepts 
   await row.hover();
   await page.keyboard.press("a");
   await expect(page.locator(".triage-list li", { hasText: "Fix the flaky login test" })).toHaveCount(0);
-  // The backlog is the panel under the board now.
+  // On the board: a backlog row while a sprint is running, a card when one isn't.
   await page.goto(`${W}/board`);
-  await expect(
-    page.locator(".backlog-row").filter({ hasText: "Fix the flaky login test" }),
-  ).toBeVisible();
+  await expect(page.getByText("Fix the flaky login test").first()).toBeVisible();
 });
 
 test("a new issue can start from a template and warns about similar issues", async ({ page }) => {

@@ -41,6 +41,9 @@ function targetOf(element: Element | null): Target | null {
 export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: string | null; statuses: { id: string; name: string }[] }) {
   const [open, setOpen] = useState<{ target: Target; x: number; y: number; panel: "main" | "status" | "priority"; returnTo: HTMLElement | null } | null>(null);
   const menu = useRef<HTMLDivElement>(null);
+  // A right-click scrolls the card into view, and that scroll used to close the
+  // menu in the same moment it opened. Ignore scroll for a beat after opening.
+  const openedAt = useRef(0);
   const router = useRouter();
   const t = useT();
   const { run } = useAction();
@@ -53,6 +56,7 @@ export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: stri
       // Leave text fields alone so copy and paste still work there.
       if ((event.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
       event.preventDefault();
+      openedAt.current = Date.now();
       const host = (event.target as Element).closest<HTMLElement>("[data-menu]")!;
       let { clientX: x, clientY: y } = event;
       // From the keyboard the pointer is nowhere useful, so open beside the element.
@@ -70,6 +74,7 @@ export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: stri
       const target = targetOf(focused);
       if (!focused || !target) return;
       event.preventDefault();
+      openedAt.current = Date.now();
       const host = focused.closest<HTMLElement>("[data-menu]")!;
       const box = host.getBoundingClientRect();
       setOpen({ target, x: box.left + 12, y: box.top + Math.min(box.height, 28), panel: "main", returnTo: host });
@@ -97,6 +102,7 @@ export function ContextMenu({ slug, meId, statuses }: { slug: string; meId: stri
       if (!menu.current?.contains(event.target as Node)) setOpen(null);
     }
     function onScroll() {
+      if (Date.now() - openedAt.current < 500) return;
       setOpen(null);
     }
     document.addEventListener("pointerdown", onDown);
