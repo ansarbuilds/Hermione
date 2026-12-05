@@ -1,6 +1,6 @@
 import { attempt } from "@/lib/attempt";
 import { checkLicenseWith, licensePublicKeys, webVerify } from "@hermione/core";
-import { inTauri, tauriVerify } from "@hermione/core/tauri";
+import { inTauri, isIosTauri, tauriVerify } from "@hermione/core/tauri";
 import { readLicense, saveLicense } from "../data";
 import { defaultCheckoutUrl, planFeatures, type Feature, type PlanStatus } from "@/lib/plans";
 
@@ -15,6 +15,17 @@ const verify = (body: string, signature: string, keys: string[]) => (inTauri() ?
 const check = (key: string) => checkLicenseWith(key, verify, new Date(), licensePublicKeys);
 
 export async function planStatus(): Promise<PlanStatus> {
+  // Everything in the iPad and iPhone app is included free, with no subscriptions or in-app purchases.
+  if (isIosTauri()) {
+    return {
+      plan: "pro",
+      state: "active",
+      features: planFeatures.pro,
+      kind: "owner",
+      name: "iPad & iPhone (Free)",
+      checkoutUrl: "",
+    };
+  }
   const key = await readLicense();
   const free: PlanStatus = { plan: "free", state: "free", features: [], checkoutUrl: checkoutUrl() };
   // `pnpm dev` unlocks everything, as running apps/web from source does.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isIosTauri, tauriCommands, type IapStatus } from "@hermione/core/tauri";
+import { isIosTauri } from "@hermione/core/tauri";
 import { activateLicense, removeLicense } from "@/app/plan-actions";
 import { plans, type PlanStatus } from "@/lib/plans";
 import { Icon } from "./icons";
@@ -16,17 +16,50 @@ export function ProBadge({ small }: { small?: boolean }) {
 export function PlanSettings({ status }: { status: PlanStatus }) {
   const { run, pending } = useAction();
   const [key, setKey] = useState("");
-  const [iap, setIap] = useState<IapStatus | null>(null);
-  const [iapBusy, setIapBusy] = useState(false);
+  const [onIos, setOnIos] = useState(false);
 
   useEffect(() => {
-    if (!isIosTauri()) return;
-    void tauriCommands.iosIapStatus().then(setIap).catch(() => null);
+    setOnIos(isIosTauri());
   }, []);
 
-  const pro = status.state === "active" || status.state === "grace" || Boolean(iap?.active);
-  const onIos = Boolean(iap?.supported);
-  const allowExternal = !onIos || Boolean(iap?.allowExternalLink);
+  if (onIos) {
+    return (
+      <section className="settings-section" id="plan" aria-labelledby="plan-title">
+        <div className="settings-intro">
+          <h2 id="plan-title">Plan</h2>
+          <p className="muted">
+            Hermione for iPad and iPhone is completely free and open source — no subscriptions, no accounts, and no in-app purchases.
+          </p>
+        </div>
+        <div className="settings-body">
+          <article className="tier-card is-current" aria-label="Included free on iPad and iPhone">
+            <header>
+              <h3>Everything included</h3>
+              <p className="tier-price">$0</p>
+            </header>
+            <p className="muted">Every feature is unlocked out of the box on your iPad and iPhone.</p>
+            <ul className="tier-features">
+              {plans.pro.features.map((feature) => (
+                <li key={feature.label}>
+                  <Icon name="check" size={14} />
+                  <span>
+                    <strong>{feature.label}</strong>
+                    <span className="muted"> {feature.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="tier-current">
+              <Icon name="check" size={13} /> Free forever on iPad &amp; iPhone
+            </p>
+          </article>
+        </div>
+      </section>
+    );
+  }
+
+  const pro = status.state === "active" || status.state === "grace";
+  const allowExternal = true;
   return (
     <section className="settings-section" id="plan" aria-labelledby="plan-title">
       <div className="settings-intro">
@@ -67,55 +100,9 @@ export function PlanSettings({ status }: { status: PlanStatus }) {
                     <Icon name="check" size={13} /> Your plan
                   </p>
                 ) : id === "pro" ? (
-                  <div className="form-actions" style={{ flexWrap: "wrap", gap: 8 }}>
-                    {onIos ? (
-                      <>
-                        {(iap?.products.length ? iap.products : [
-                          { id: "com.ansarbuilds.hermione.pro.monthly", displayName: "Monthly", displayPrice: "$9.99/mo", period: "monthly" },
-                          { id: "com.ansarbuilds.hermione.pro.yearly", displayName: "Yearly", displayPrice: "$99/yr", period: "yearly" },
-                        ]).map((product) => (
-                          <button
-                            key={product.id}
-                            type="button"
-                            className="button button-sm"
-                            disabled={iapBusy}
-                            onClick={async () => {
-                              setIapBusy(true);
-                              try {
-                                const next = await tauriCommands.iosIapPurchase(product.id);
-                                setIap(next);
-                              } finally {
-                                setIapBusy(false);
-                              }
-                            }}
-                          >
-                            <Icon name="sparkles" size={14} /> Subscribe ({product.displayPrice})
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          className="button button-sm button-ghost"
-                          disabled={iapBusy}
-                          onClick={async () => {
-                            setIapBusy(true);
-                            try {
-                              const next = await tauriCommands.iosIapRestore();
-                              setIap(next);
-                            } finally {
-                              setIapBusy(false);
-                            }
-                          }}
-                        >
-                          Restore Purchases
-                        </button>
-                      </>
-                    ) : null}
-                    {allowExternal ? (
-                      <a className="button button-sm" href={status.checkoutUrl} target="_blank" rel="noreferrer">
-                        <Icon name="sparkles" size={14} /> Get Pro
-                      </a>
-                    ) : null}
-                  </div>
+                  <a className="button button-sm" href={status.checkoutUrl} target="_blank" rel="noreferrer">
+                    <Icon name="sparkles" size={14} /> Get Pro
+                  </a>
                 ) : null}
               </article>
             );
@@ -157,8 +144,6 @@ export function PlanSettings({ status }: { status: PlanStatus }) {
         ) : status.state === "expired" ? (
           <p className="tier-warn">Your Pro licence has ended. Everything you made is still here.</p>
         ) : null}
-
-        {iap?.error ? <p className="tier-warn">{iap.error}</p> : null}
 
         {allowExternal ? (
           <form
