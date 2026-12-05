@@ -8,6 +8,9 @@
     "dev": "tauri dev",
     "prebuild": "node scripts/ensure-resources.mjs",
     "build": "tauri build",
+    "ios:init": "tauri ios init --ci --skip-targets-install",
+    "ios:dev": "tauri ios dev",
+    "ios:build": "tauri ios build",
     "icon": "tauri icon icon-source.png",
     "smoke": "node scripts/smoke.mjs"
   },

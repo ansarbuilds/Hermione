@@ -26,6 +26,7 @@ mod spotlight;
 mod store_commands;
 mod sync_commands;
 
+#[cfg(desktop)]
 const USER_AGENT: &str = concat!(
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Hermione/",
     env!("CARGO_PKG_VERSION"),
@@ -246,7 +247,6 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
 #[cfg(mobile)]
 fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", page("app"))
-        .user_agent(USER_AGENT)
         .on_navigation(|url| allow_navigation(url))
         .build()?;
     Ok(())

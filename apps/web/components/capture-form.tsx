@@ -9,7 +9,11 @@ import { Select } from "./select";
 
 export function CaptureForm({ workspaces, initial }: { workspaces: { slug: string; name: string; key: string }[]; initial: string }) {
   const [slug, setSlug] = useState(initial);
-  const [summary, setSummary] = useState("");
+  const [summary, setSummary] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const params = new URLSearchParams(window.location.search);
+    return (params.get("text") ?? params.get("summary") ?? "").slice(0, 255);
+  });
   const [type, setType] = useState<IssueType>("task");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

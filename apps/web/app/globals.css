@@ -1890,6 +1890,7 @@ html[data-sidebar="collapsed"] .you { padding: 0; justify-content: center; }
 .home-section-title { margin: 32px 0 0; font-size: 18px; }
 .overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .work-list, .mini-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.work-list > li, .mini-list > li { min-width: 0; }
 .work-list a, .mini-list a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; margin: 0 -10px; border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 13.5px; }
 .mini-list a { min-height: 36px; font-size: 13px; flex-wrap: wrap; column-gap: 10px; row-gap: 0; }
 /* In a narrow card (large text, small window) the time drops under the title instead of pushing the page sideways. */
@@ -3168,29 +3169,21 @@ html[data-text="larger"] body { zoom: 1.22; }
 }
 
 @media (max-width: 900px) {
-  .split, .page-layout, .shell { display: block; height: auto; overflow: visible; }
-  .workspace-main { height: auto; overflow: visible; padding: 20px 16px 32px; }
-  .page-fill { min-height: auto; height: auto; }
-  .sidebar {
-    height: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .side-nav { display: flex; flex-wrap: wrap; gap: 4px; }
-  .side-group { display: flex; flex-wrap: wrap; gap: 4px; }
-  .side-group-label, .sprint-widget { display: none; }
-  .side-presence { grid-template-columns: 1fr auto; align-items: center; }
-  .side-meta { display: none; }
-  .side-nav a[aria-current="page"]::before { display: none; }
+  .split, .page-layout { display: block; height: auto; overflow: visible; }
   .page-header { flex-direction: column; align-items: flex-start; }
-  .board-scroll { scroll-snap-type: x mandatory; scroll-padding-inline: 8px; overscroll-behavior-x: contain; }
-  .board { height: auto; grid-template-columns: repeat(var(--columns, 4), 84vw) !important; }
-  .column { scroll-snap-align: start; }
-  .column { min-height: 16rem; height: auto; }
   .meta, .tree-nav { position: static; }
   .meta { margin-top: 16px; }
   .tree-nav { margin-bottom: 16px; }
   .form-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .shell { display: block; height: auto; min-height: 100dvh; overflow: visible; }
+  .workspace-main { height: auto; overflow: visible; }
+  .page-fill { min-height: auto; height: auto; }
+  .board-scroll { scroll-snap-type: x mandatory; scroll-padding-inline: 8px; overscroll-behavior-x: contain; }
+  .board { height: auto; grid-template-columns: repeat(var(--columns, 4), 84vw) !important; }
+  .column { scroll-snap-align: start; min-height: 16rem; height: auto; }
   .topnav { display: none; }
   html.desktop .desktop-drag { left: 0; }
 }
@@ -3893,6 +3886,8 @@ html[data-contrast="high"] .card { box-shadow: 0 0 0 1px var(--line-strong); }
 }
 
 @media (hover: none), (max-width: 760px) {
+  .assistant-launch kbd { display: none; }
+  .assistant-launch { padding: 0 14px; height: 38px; }
   .card .select.move { display: none; }
   .card-move-touch {
     display: inline-flex;
@@ -3915,6 +3910,8 @@ html[data-contrast="high"] .card { box-shadow: 0 0 0 1px var(--line-strong); }
 /* iPad portrait & compact split-view */
 @media (min-width: 761px) and (max-width: 1024px) {
   .shell { grid-template-columns: 224px minmax(0, 1fr); }
+  .shell > .sidebar { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .shell > .workspace-main { padding-top: calc(20px + env(safe-area-inset-top, 0px)); }
   .side-nav a { min-height: 40px; }
 }
 
@@ -3959,7 +3956,7 @@ html[data-contrast="high"] .card { box-shadow: 0 0 0 1px var(--line-strong); }
     white-space: nowrap;
   }
 
-  .sidebar {
+  .shell > .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 60;
@@ -3975,7 +3972,7 @@ html[data-contrast="high"] .card { box-shadow: 0 0 0 1px var(--line-strong); }
     transition: transform 0.24s var(--ease-out);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
   }
-  html.mobile-nav-open .sidebar {
+  html.mobile-nav-open .shell > .sidebar {
     transform: translateX(0);
   }
   .sidebar .side-nav { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; }
@@ -3993,7 +3990,21 @@ html[data-contrast="high"] .card { box-shadow: 0 0 0 1px var(--line-strong); }
   }
 
   .workspace-main {
-    padding: 16px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 14px calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .assistant-launch {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    right: max(14px, env(safe-area-inset-right, 0px));
+  }
+  .assistant {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    right: 12px;
+    width: calc(100vw - 24px);
+    height: min(560px, calc(100dvh - 150px));
+  }
+  .toaster {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-tabbar {

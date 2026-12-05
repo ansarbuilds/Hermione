@@ -76,17 +76,20 @@ jobs:
       - run: cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
       - run: node scripts/licences.mjs
 
-  # Only the desktop crate needs a Mac (Tauri and the Keychain).
+  # Only the desktop crate needs a Mac (Tauri, Keychain, and iOS target check).
   rust:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - name: TypeScript bindings match the Rust commands
+        with:
+          targets: aarch64-apple-ios
+      - name: TypeScript bindings match the Rust commands, and iOS core compiles
         run: |
           # The llama.cpp runtime and the built app are added only for releases; stand-ins let the crate build.
           node apps/desktop/scripts/ensure-resources.mjs
           cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+          cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --target aarch64-apple-ios
           git diff --exit-code packages/core/src/stores/tauri-bindings.ts
 
   desktop:

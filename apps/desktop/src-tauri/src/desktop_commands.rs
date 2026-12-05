@@ -81,8 +81,22 @@ pub struct DueItem {
     pub overdue: bool,
 }
 
+fn ensure_notification_permission(app: &AppHandle) {
+    use tauri::plugin::PermissionState;
+    use tauri_plugin_notification::NotificationExt;
+    if let Ok(state) = app.notification().permission_state() {
+        if matches!(state, PermissionState::Prompt | PermissionState::PromptWithRationale) {
+            let _ = app.notification().request_permission();
+        }
+    }
+}
+
 /// Show a notification for each item, once per issue per day.
 pub fn show_due(app: &AppHandle, items: Vec<DueItem>) {
+    if items.is_empty() {
+        return;
+    }
+    ensure_notification_permission(app);
     let today = crate::chrono_day();
     let notified = app.state::<crate::Notified>();
     let Ok(mut seen) = notified.0.lock() else { return };
@@ -107,6 +121,7 @@ pub fn remind_due(app: AppHandle, items: Vec<DueItem>) {
 #[tauri::command]
 #[specta::specta]
 pub fn notify_digest(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    ensure_notification_permission(&app);
     let title: String = title.chars().take(120).collect();
     let body: String = body.chars().take(400).collect();
     app.notification().builder().title(title).body(body).show().map_err(|error| error.to_string())
