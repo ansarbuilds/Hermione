@@ -1,0 +1,11 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm --filter @hermione/app build"
+  },
+  "bundle": {
+    "resources": {},
+    "iOS": {
+      "minimumSystemVersion": "16.0"
+    }
+  }
+}

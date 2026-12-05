@@ -59,7 +59,15 @@ pub fn save_download(app: AppHandle, name: String, data: Vec<u8>, open: bool) ->
 #[tauri::command]
 #[specta::specta]
 pub fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.print().map_err(|error| format!("Couldn't open the print dialog: {error}"))
+    #[cfg(desktop)]
+    {
+        window.print().map_err(|error| format!("Couldn't open the print dialog: {error}"))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Err("Printing isn't available on mobile yet.".into())
+    }
 }
 
 // ---------------------------------------------------------------- reminders
