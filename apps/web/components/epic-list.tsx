@@ -13,7 +13,7 @@ const tone: Record<string, string> = { todo: "var(--todo)", in_progress: "var(--
 const toneOf = (key: string) => tone[key] ?? "var(--todo)";
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-/** The epics as rows that open into a small table of stats, open work and recent comments. */
+/** Epics as a card grid. Opening one stretches that card across the row so its issues fit. */
 export function EpicList({ base, rows, people }: { base: string; rows: EpicSummary[]; people: Record<string, string> }) {
   const [filter, setFilter] = useState<Filter>("active");
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -48,21 +48,9 @@ export function EpicList({ base, rows, people }: { base: string; rows: EpicSumma
               <li key={id} className="epic-row" data-open={expanded || undefined} data-done={row.done || undefined} style={{ "--i": index } as React.CSSProperties}>
                 <button type="button" className="epic-head" aria-expanded={expanded} aria-controls={`epic-${id}`} onClick={() => toggle(id)}>
                   <Icon name="chevron-right" size={14} className="epic-chevron" />
-                  {row.id ? <TypeIcon type="epic" size={18} /> : <span className="epic-loose" aria-hidden="true" />}
-                  <span className="epic-name">
-                    <strong>{row.summary}</strong>
+                  <span className="epic-id">
+                    {row.id ? <TypeIcon type="epic" size={18} /> : <span className="epic-loose" aria-hidden="true" />}
                     {row.key ? <span className="mono muted">{row.key}</span> : null}
-                  </span>
-                  <span className="epic-meter" aria-hidden="true">
-                    {row.byStatus
-                      .filter((part) => part.count)
-                      .map((part) => (
-                        <span key={part.id} style={{ flexGrow: part.count, background: toneOf(part.key) }} />
-                      ))}
-                  </span>
-                  <span className="epic-count">
-                    <strong>{row.total ? `${row.percent}%` : "Empty"}</strong>
-                    <span className="muted">{row.total ? `${row.doneCount} of ${plural(row.total, "issue")}` : "no issues yet"}</span>
                   </span>
                   <span className="epic-flags">
                     {row.overdue ? (
@@ -78,6 +66,20 @@ export function EpicList({ base, rows, people }: { base: string; rows: EpicSumma
                       </span>
                     ) : null}
                     {row.assigneeId ? <Avatar name={people[row.assigneeId] ?? null} size={20} /> : null}
+                  </span>
+                  <span className="epic-name">
+                    <strong>{row.summary}</strong>
+                  </span>
+                  <span className="epic-meter" aria-hidden="true">
+                    {row.byStatus
+                      .filter((part) => part.count)
+                      .map((part) => (
+                        <span key={part.id} style={{ flexGrow: part.count, background: toneOf(part.key) }} />
+                      ))}
+                  </span>
+                  <span className="epic-count">
+                    <strong>{row.total ? `${row.percent}%` : "Empty"}</strong>
+                    <span className="muted">{row.total ? `${row.doneCount} of ${plural(row.total, "issue")}` : "no issues yet"}</span>
                   </span>
                   <span className="sr-only">{`${row.percent}% done, ${row.overdue} overdue, ${row.blocked} blocked`}</span>
                 </button>
