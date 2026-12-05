@@ -17,7 +17,7 @@ pub fn vault_keys(vault_hex: &str) -> String {
     format!("vault-keys/{vault_hex}")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod imp {
     use security_framework::passwords::{delete_generic_password, get_generic_password, set_generic_password};
 
@@ -44,7 +44,7 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 mod imp {
     const UNSUPPORTED: &str = "Keeping sync keys isn't supported on this system yet.";
 

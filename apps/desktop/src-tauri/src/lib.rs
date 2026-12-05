@@ -1,15 +1,20 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
+#[cfg(desktop)]
 use std::process::Command;
 use std::sync::Mutex;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(desktop)]
+use serde::Serialize;
+#[cfg(desktop)]
 use tauri::menu::{AboutMetadata, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+#[cfg(desktop)]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{
-    AppHandle, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, RunEvent, Url, WebviewUrl,
-    WebviewWindowBuilder, WindowEvent,
-};
+#[cfg(desktop)]
+use tauri::{LogicalPosition, PhysicalPosition, PhysicalSize, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+#[cfg(desktop)]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 mod bridge;
@@ -29,6 +34,7 @@ const USER_AGENT: &str = concat!(
 
 pub(crate) struct Notified(pub(crate) Mutex<HashSet<String>>);
 
+#[cfg(desktop)]
 #[derive(Serialize, Deserialize, Default, Clone, Copy)]
 struct WindowState {
     x: i32,
@@ -45,49 +51,62 @@ struct Location {
 
 /// The updater's public key, set when the release build is made (see docs/desktop-release.md).
 /// Without it, "Check for Updates…" compares versions with GitHub and links to the download.
+#[cfg(desktop)]
 const UPDATER_PUBKEY: Option<&str> = option_env!("HERMIONE_UPDATER_PUBKEY");
+#[cfg(desktop)]
 const UPDATER_ENDPOINT: &str = "https://github.com/ansarbuilds/Hermione/releases/latest/download/latest.json";
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let commands = store_commands::builder();
     let mut builder = tauri::Builder::default().invoke_handler(commands.invoke_handler());
+    #[cfg(desktop)]
     if let Some(key) = UPDATER_PUBKEY.filter(|key| !key.trim().is_empty()) {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key.trim()).build());
     }
-    builder
+    builder = builder
         .manage(Notified(Mutex::new(HashSet::new())))
         .manage(store_commands::DataStore::default())
         .manage(models::Models::default())
         .manage(sync_commands::Sync::default())
         .manage(bridge::Bridge::default())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, shortcut, event| {
-                    if event.state() == ShortcutState::Pressed
-                        && shortcut.matches(Modifiers::SUPER | Modifiers::SHIFT, Code::Space)
-                    {
-                        open_capture(app);
-                    }
-                })
-                .build(),
-        )
+        .plugin(tauri_plugin_notification::init());
+    #[cfg(desktop)]
+    {
+        builder = builder
+            .plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(|app, shortcut, event| {
+                        if event.state() == ShortcutState::Pressed
+                            && shortcut.matches(Modifiers::SUPER | Modifiers::SHIFT, Code::Space)
+                        {
+                            open_capture(app);
+                        }
+                    })
+                    .build(),
+            )
+            .on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
+    }
+    builder
         .setup(|app| {
             let handle = app.handle().clone();
             build_main_window(&handle)?;
             sync_commands::start(&handle);
-            bridge::start(&handle);
-            spotlight::install(&handle);
-            build_menu(&handle)?;
-            build_tray(&handle)?;
-            let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
-            let _ = app.global_shortcut().register(quick);
+            #[cfg(desktop)]
+            {
+                bridge::start(&handle);
+                spotlight::install(&handle);
+                build_menu(&handle)?;
+                build_tray(&handle)?;
+                let quick = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
+                let _ = app.global_shortcut().register(quick);
+            }
             Ok(())
         })
-        .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .build(tauri::generate_context!())
         .expect("Hermione failed to start")
         .run(|app, event| {
+            #[cfg(desktop)]
             if matches!(event, RunEvent::ExitRequested { .. }) {
                 save_state(app);
             }
@@ -101,16 +120,19 @@ pub fn run() {
 
 // ------------------------------------------------------------------ windows
 
+#[cfg(desktop)]
 fn state_file(app: &AppHandle) -> Option<PathBuf> {
     let dir = std::env::var_os("HERMIONE_DATA_DIR").filter(|dir| !dir.is_empty()).map(PathBuf::from);
     dir.or_else(|| app.path().app_data_dir().ok()).map(|dir| dir.join("window.json"))
 }
 
+#[cfg(desktop)]
 fn saved_state(app: &AppHandle) -> Option<WindowState> {
     let text = std::fs::read_to_string(state_file(app)?).ok()?;
     serde_json::from_str(&text).ok()
 }
 
+#[cfg(desktop)]
 fn save_state(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
     let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) else { return };
@@ -162,6 +184,7 @@ fn page(path: &str) -> WebviewUrl {
     }
 }
 
+#[cfg(desktop)]
 fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
     let mut builder = WebviewWindowBuilder::new(app, "main", page("app"))
         .title("Hermione")
@@ -220,7 +243,17 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(mobile)]
+fn build_main_window(app: &AppHandle) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, "main", page("app"))
+        .user_agent(USER_AGENT)
+        .on_navigation(|url| allow_navigation(url))
+        .build()?;
+    Ok(())
+}
+
 /// A small window for jotting down an issue from anywhere (Shift-Cmd-Space).
+#[cfg(desktop)]
 fn open_capture(app: &AppHandle) {
     if let Some(existing) = app.get_webview_window("capture") {
         let _ = existing.show();
@@ -256,6 +289,7 @@ fn open_capture(app: &AppHandle) {
 
 // ------------------------------------------------------------------ menu
 
+#[cfg(desktop)]
 fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     let item = |id: &str, text: &str, accelerator: Option<&str>| {
         let mut builder = MenuItemBuilder::with_id(id, text);
@@ -337,11 +371,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Show a short message in the page (a toast).
+#[cfg(desktop)]
 fn tell(app: &AppHandle, message: &str) {
     run_in_page(app, &format!("toast:{message}"));
 }
 
 /// Check GitHub for a signed update, download and install it, then offer a restart.
+#[cfg(desktop)]
 fn check_for_updates(app: AppHandle) {
     if UPDATER_PUBKEY.map_or(true, |key| key.trim().is_empty()) {
         run_in_page(&app, "updates");
@@ -374,6 +410,7 @@ fn check_for_updates(app: AppHandle) {
 }
 
 /// Stop the model server, then start the new version.
+#[cfg(desktop)]
 fn restart(app: &AppHandle) {
     save_state(app);
     if let Some(models) = app.try_state::<models::Models>() {
@@ -386,6 +423,7 @@ fn restart(app: &AppHandle) {
 
 /// The menu bar item (C3): a click opens "Today", a small window with your
 /// work and a quick-add box; right-click has the usual few commands.
+#[cfg(desktop)]
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
         .item(&MenuItemBuilder::with_id("tray-open", "Open Hermione").build(app)?)
@@ -419,6 +457,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(desktop)]
 fn show_main(app: &AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.unminimize();
@@ -429,9 +468,11 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+#[cfg(desktop)]
 const TODAY_WIDTH: f64 = 380.0;
 
 /// Show or hide the Today window under the menu bar icon (`x`, `y` in physical pixels).
+#[cfg(desktop)]
 fn toggle_today(app: &AppHandle, x: f64, y: f64) {
     if let Some(window) = app.get_webview_window("today") {
         if window.is_visible().unwrap_or(false) {
@@ -480,12 +521,14 @@ fn toggle_today(app: &AppHandle, x: f64, y: f64) {
     }
 }
 
+#[cfg(desktop)]
 fn place_today(window: &tauri::WebviewWindow, x: f64, y: f64) {
     let scale = window.scale_factor().unwrap_or(1.0);
     let left = x - TODAY_WIDTH * scale / 2.0;
     let _ = window.set_position(PhysicalPosition::new(left.max(0.0) as i32, (y + 6.0 * scale) as i32));
 }
 
+#[cfg(desktop)]
 fn run_in_page(app: &AppHandle, command: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let script = format!(
@@ -497,6 +540,7 @@ fn run_in_page(app: &AppHandle, command: &str) {
     }
 }
 
+#[cfg(desktop)]
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "capture" => open_capture(app),
@@ -551,8 +595,10 @@ fn open_external(target: &str) {
     let _ = Command::new("open").arg(target).status();
     #[cfg(target_os = "windows")]
     let _ = Command::new("cmd").args(["/C", "start", "", target]).status();
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
     let _ = Command::new("xdg-open").arg(target).status();
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    let _ = target;
 }
 
 #[cfg(test)]

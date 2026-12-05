@@ -115,6 +115,9 @@ export function Board({
   const [editingWip, setEditingWip] = useState<string | null>(null);
   // Cards picked with Shift-click, ⌘-click or X, for moving and editing together (C20).
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Touch "Move to…" bottom sheet (F4) and swipe tracking.
+  const [moveSheetCard, setMoveSheetCard] = useState<BoardCard | null>(null);
+  const touchStart = useRef<{ id: string; x: number; y: number } | null>(null);
   const timers = useRef<number[]>([]);
   const [, startTransition] = useTransition();
 
@@ -126,6 +129,15 @@ export function Board({
     } catch {}
     return () => timers.current.forEach((id) => window.clearTimeout(id));
   }, []);
+
+  useEffect(() => {
+    if (!moveSheetCard) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoveSheetCard(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moveSheetCard]);
 
   // The server sends fresh columns after each saved change; re-sync without remounting.
   const remoteSignature = columns
@@ -451,6 +463,25 @@ export function Board({
           setDraggingId(null);
           setDrop(null);
         }}
+        onTouchStart={(event) => {
+          if (!canSave || event.touches.length !== 1) return;
+          const touch = event.touches[0];
+          touchStart.current = { id: card.id, x: touch.clientX, y: touch.clientY };
+        }}
+        onTouchEnd={(event) => {
+          if (!canSave || !touchStart.current || touchStart.current.id !== card.id) return;
+          const start = touchStart.current;
+          touchStart.current = null;
+          const touch = event.changedTouches[0];
+          if (!touch) return;
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) < 76 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+          const index = statuses.findIndex((status) => status.id === card.statusId);
+          const next = statuses[index + (dx > 0 ? 1 : -1)];
+          if (!next) return;
+          commit(card.id, next.id, null, originOf(card.id));
+        }}
         onClick={(event) => {
           // The whole card opens the peek; the title link and the move menu
           // keep their own behaviour, and picking cards still needs a key.
@@ -516,19 +547,32 @@ export function Board({
           ) : null}
           <Avatar name={card.assigneeName} size={24} label={card.assigneeName ? `Assigned to ${card.assigneeName}` : undefined} />
           {canSave ? (
-            <Select
-              className="move"
-              label={`Move ${card.key} to another status`}
-              value={card.statusId}
-              align="end"
-              onChange={(statusId) => commit(card.id, statusId, null, originOf(card.id))}
-              trigger={<Icon name="more" size={16} />}
-              options={statuses.map((status) => ({
-                value: status.id,
-                label: status.name,
-                icon: <span className="dot" data-status={status.key} />,
-              }))}
-            />
+            <>
+              <Select
+                className="move"
+                label={`Move ${card.key} to another status`}
+                value={card.statusId}
+                align="end"
+                onChange={(statusId) => commit(card.id, statusId, null, originOf(card.id))}
+                trigger={<Icon name="more" size={16} />}
+                options={statuses.map((status) => ({
+                  value: status.id,
+                  label: status.name,
+                  icon: <span className="dot" data-status={status.key} />,
+                }))}
+              />
+              <button
+                type="button"
+                className="card-move-touch"
+                aria-label={`Move ${card.key} to another status`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMoveSheetCard(card);
+                }}
+              >
+                Move to…
+              </button>
+            </>
           ) : null}
         </footer>
       </article>
@@ -882,6 +926,55 @@ export function Board({
           </div>
         )}
       </div>
+      {moveSheetCard ? (
+        <div
+          className="move-sheet-backdrop"
+          role="presentation"
+          onClick={() => setMoveSheetCard(null)}
+        >
+          <div
+            className="move-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Move ${moveSheetCard.key}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="move-sheet-handle" aria-hidden="true" />
+            <header className="move-sheet-head">
+              <div>
+                <span className="mono">{moveSheetCard.key}</span>
+                <h3>{moveSheetCard.summary}</h3>
+              </div>
+              <button type="button" className="text-button" onClick={() => setMoveSheetCard(null)}>
+                Cancel
+              </button>
+            </header>
+            <ul className="move-sheet-list">
+              {statuses.map((status) => {
+                const current = status.id === moveSheetCard.statusId;
+                return (
+                  <li key={status.id}>
+                    <button
+                      type="button"
+                      className="move-sheet-option"
+                      data-current={current ? "true" : undefined}
+                      onClick={() => {
+                        const target = moveSheetCard;
+                        setMoveSheetCard(null);
+                        if (!current) commit(target.id, status.id, null, originOf(target.id));
+                      }}
+                    >
+                      <span className="dot" data-status={status.key} aria-hidden="true" />
+                      <span>{status.name}</span>
+                      {current ? <Icon name="check" size={16} /> : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

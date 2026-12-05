@@ -16,10 +16,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
-tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-global-shortcut = "2"
+tauri = { version = "2", features = [] }
 tauri-plugin-notification = "2"
-tauri-plugin-updater = "2"
 hermione-store = { path = "../../../crates/hermione-store" }
 # Sync (src/sync_commands.rs): the documents, the envelopes, the engine.
 hermione-sync = { path = "../../../crates/hermione-sync" }
@@ -36,11 +34,18 @@ specta = "=2.0.0-rc.28"
 specta-typescript = "0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["typescript"] }
 
-# Sync keys in the login keychain (src/keychain.rs). Already in the tree
-# through rustls's platform verifier, so nothing new is built.
-[target.'cfg(target_os = "macos")'.dependencies]
+# Desktop-only Tauri features and plugins (excluded on iOS/iPadOS and Android).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = "2"
+
+# Sync keys in the Apple Keychain (src/keychain.rs) on macOS, iPadOS, and iOS.
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 security-framework = { version = "3", default-features = false }
+
 # Spotlight (src/spotlight.rs). Already built for Tauri's window code (tao), so nothing new is downloaded.
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSArray", "NSDictionary", "NSDate"] }
 block2 = "0.6"

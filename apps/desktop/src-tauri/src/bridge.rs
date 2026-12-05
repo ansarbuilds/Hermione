@@ -96,7 +96,7 @@ pub fn bridge_reply(state: State<Bridge>, id: u32, body: String) {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]
 pub fn start(app: &AppHandle) {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::os::unix::fs::PermissionsExt;
@@ -172,7 +172,7 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(any(target_os = "android", target_os = "ios")))))]
 pub fn start(_app: &AppHandle) {}
 
 #[cfg(test)]

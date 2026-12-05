@@ -26,6 +26,7 @@ import { Tour } from "@/components/tour";
 import { WhatsNew } from "@/components/whats-new";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import { MobileNav } from "@/components/mobile-nav";
 
 export type ShellData = {
   workspace: Workspace;
@@ -74,6 +75,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
       </a>
       <div className="app-backdrop" aria-hidden="true">
       </div>
+      <MobileNav slug={workspace.slug} projectName={workspace.project.name} unread={actor ? unreadCount(workspace, actor.user.id) : 0} />
       <aside className="sidebar">
         <div className="side-top">
           <Link className="side-brand" href="/">
