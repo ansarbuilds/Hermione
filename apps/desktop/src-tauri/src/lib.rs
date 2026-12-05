@@ -177,7 +177,7 @@ fn allow_navigation(url: &Url) -> bool {
 /// away; any path without a file falls back to its index.html, and its router
 /// takes over. In development the Vite dev server serves it.
 fn page(path: &str) -> WebviewUrl {
-    if cfg!(debug_assertions) {
+    if cfg!(dev) {
         WebviewUrl::External(format!("http://localhost:5173/{path}").parse().expect("valid dev URL"))
     } else {
         WebviewUrl::App(path.into())
