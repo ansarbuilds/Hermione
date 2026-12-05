@@ -200,6 +200,8 @@ targets:
       base:
         ENABLE_BITCODE: false
         SWIFT_VERSION: "5.10"
+        DEVELOPMENT_TEAM: 472MDQQZJS
+        CODE_SIGN_STYLE: Automatic
         ARCHS: [arm64]
         VALID_ARCHS: arm64
         LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
@@ -262,6 +264,8 @@ targets:
         PRODUCT_NAME: HermioneShareExtension
         PRODUCT_BUNDLE_IDENTIFIER: com.ansarbuilds.hermione.ShareExtension
         SWIFT_VERSION: "5.10"
+        DEVELOPMENT_TEAM: 472MDQQZJS
+        CODE_SIGN_STYLE: Automatic
         ARCHS: [arm64]
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
         SKIP_INSTALL: true
@@ -295,6 +299,8 @@ targets:
         PRODUCT_NAME: HermioneWidgets
         PRODUCT_BUNDLE_IDENTIFIER: com.ansarbuilds.hermione.Widgets
         SWIFT_VERSION: "5.10"
+        DEVELOPMENT_TEAM: 472MDQQZJS
+        CODE_SIGN_STYLE: Automatic
         ARCHS: [arm64]
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
         SKIP_INSTALL: true
