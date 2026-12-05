@@ -2,7 +2,7 @@
 
 import type { EpicSummary } from "@hermione/core";
 import Link from "next/link";
-import { useState } from "react";
+import { startTransition, useState, ViewTransition } from "react";
 import { formatDay, formatTimestamp } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { Icon, PriorityIcon, TypeIcon } from "./icons";
@@ -21,19 +21,23 @@ export function EpicList({ base, rows, people }: { base: string; rows: EpicSumma
   const loose = rows.find((row) => !row.id);
   const counts: Record<Filter, number> = { active: epics.filter((row) => !row.done).length, done: epics.filter((row) => row.done).length, all: epics.length };
   const shown = [...epics.filter((row) => (filter === "all" ? true : filter === "done" ? row.done : !row.done)), ...(loose && filter !== "done" ? [loose] : [])];
+  // Both run as transitions, so the grid morphs: cards glide to their new places instead of jumping.
   const toggle = (id: string) =>
-    setOpen((last) => {
-      const next = new Set(last);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    startTransition(() =>
+      setOpen((last) => {
+        const next = new Set(last);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    );
+  const pick = (next: Filter) => startTransition(() => setFilter(next));
 
   return (
     <>
       <div className="tabs" role="tablist" aria-label="Which epics">
         {(["active", "done", "all"] as const).map((item) => (
-          <button key={item} type="button" role="tab" aria-selected={filter === item} onClick={() => setFilter(item)}>
+          <button key={item} type="button" role="tab" aria-selected={filter === item} onClick={() => pick(item)}>
             {item === "active" ? "Active" : item === "done" ? "Done" : "All"}
             <span className="count">{counts[item]}</span>
           </button>
@@ -45,7 +49,8 @@ export function EpicList({ base, rows, people }: { base: string; rows: EpicSumma
             const id = row.id ?? "none";
             const expanded = open.has(id);
             return (
-              <li key={id} className="epic-row" data-open={expanded || undefined} data-done={row.done || undefined} style={{ "--i": index } as React.CSSProperties}>
+              <ViewTransition key={id} name={`epic-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`} update="epic-morph" enter="epic-enter" exit="epic-exit">
+              <li className="epic-row" data-open={expanded || undefined} data-done={row.done || undefined} style={{ "--i": index } as React.CSSProperties}>
                 <button type="button" className="epic-head" aria-expanded={expanded} aria-controls={`epic-${id}`} onClick={() => toggle(id)}>
                   <Icon name="chevron-right" size={14} className="epic-chevron" />
                   <span className="epic-id">
@@ -87,6 +92,7 @@ export function EpicList({ base, rows, people }: { base: string; rows: EpicSumma
                   {expanded ? <EpicDetails row={row} base={base} people={people} /> : null}
                 </div>
               </li>
+              </ViewTransition>
             );
           })}
         </ul>

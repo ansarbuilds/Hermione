@@ -14,7 +14,7 @@ Components use the tokens, never raw colours. The exceptions are issue-type, sta
 
 The shapes are familiar and the finish is careful. Someone who knows Jira and Confluence will find their way: the board, an issue with a Details panel, and the page tree beside a document. The finish follows a Mac app: a warm stone ground, black ink, one cobalt accent, and glass only where something really floats.
 
-The look is calm on purpose. There are no gradients, orbs, glows, film grain or tracked capitals.
+The look is calm, with depth. Surfaces have thickness and answer the pointer (see Depth below). There are still no decorative gradients, orbs, film grain or tracked capitals.
 
 ## Themes
 
@@ -102,6 +102,20 @@ Rules:
 - **Animate transform and opacity only.** Never animate `transition: all`, width or height.
 - **The whole app changes at once.** `data-switching` turns transitions off for two frames during a theme switch.
 - **Motion can be turned off.** The Motion setting has Auto, Full and Reduced. Auto follows macOS's Reduce motion. Reduced stops all movement, and an e2e test checks that.
+
+## Depth
+
+Cards, epic cards, the backlog and the issue table form a depth layer (`components/depth.tsx` and the "depth layer" section at the end of `globals.css`).
+
+- **Lean.** Board cards and closed epic cards tilt up to 5° toward the pointer, in perspective. Under the hand the lean follows quickly; on release it springs back.
+- **Parallax.** While a card leans, its text sits 10–26px above the card plane, so it reads as a raised object.
+- **Light.** A soft light in the accent colour (7% in light, 12% in dark) follows the pointer across a surface, and the surface's edge catches it.
+- **Material.** Surfaces have a 1px top highlight (`--hi`) and layered shadows (`--shadow-depth` at rest, `--shadow-float` when lifted). The primary button has a slight top-lit fill and a gleam that crosses it on hover.
+- **Ambient light.** A faint accent light from above drifts slowly behind the page, over a masked dot grid. It is turned off for a picture and for high contrast.
+- **Morph.** Opening, closing or filtering epics runs as a React view transition, so cards glide to their new places.
+- **Alive, not busy.** Only in-progress dots pulse. The epic meter gleams once on arrival and while hovered.
+
+The depth layer is off for touch, while dragging, and when motion is reduced. High contrast keeps solid surfaces without light.
 
 ## Checking for slop
 

@@ -166,10 +166,10 @@ export function BacklogPanel({
       {open ? (
         shown.length ? (
           <ul className="backlog-list" id="backlog-list">
-            {shown.map((issue) => {
+            {shown.map((issue, index) => {
               const column = status(issue.statusId);
               return (
-                <li key={issue.id} className="backlog-row" data-archived={issue.archived || undefined}>
+                <li key={issue.id} className="backlog-row" data-archived={issue.archived || undefined} style={{ "--i": Math.min(index, 12) } as React.CSSProperties}>
                   {canSave && sprint && !issue.archived ? (
                     <input
                       type="checkbox"

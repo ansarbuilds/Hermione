@@ -9,6 +9,7 @@ import { AppearanceControl } from "@/components/appearance";
 import { Avatar } from "@/components/avatar";
 import { CommandPalette, PaletteTrigger, type PaletteItem } from "@/components/command-palette";
 import { ContextMenu } from "@/components/context-menu";
+import { DepthField } from "@/components/depth";
 import { DigestRunner } from "@/components/digest";
 import { digestText } from "@/lib/digest";
 import { TimerChip } from "@/components/timer";
@@ -186,6 +187,7 @@ export function AppShellView({ workspace, workspaces, revision, role, version, c
       <DigestRunner title={digestText(workspace)?.title ?? null} body={digestText(workspace)?.body ?? null} />
       <Shortcuts slug={workspace.slug} />
       <Toaster />
+      <DepthField />
       <Tour />
       <WhatsNew version={version} />
       <Assistant slug={workspace.slug} firstName={actor?.user.name.split(" ")[0] ?? "there"} role={role} />

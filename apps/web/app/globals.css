@@ -1134,15 +1134,15 @@ html[data-wallpaper="on"] .workspace-main :is(.button-ghost, button.chip, .chip,
     transform var(--dur-base) var(--spring),
     box-shadow var(--dur-fast) var(--ease-standard),
     opacity var(--dur-fast) var(--ease-standard);
-  animation: card-in var(--dur-slow) var(--ease-out) both;
-  animation-delay: calc(var(--dur-fast) + var(--col, 0) * var(--stagger-base) + var(--i, 0) * var(--stagger-tight));
+  animation: card-in var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-fast) + var(--col, 0) * var(--stagger-base) + min(var(--i, 0), 12) * var(--stagger-tight));
 }
 @keyframes card-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .card:hover {
-  transform: translateY(-2px);
+  translate: 0 -3px;
   box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lift);
 }
-.card:active { transform: scale(0.985); transition-duration: var(--dur-instant); }
+.card:active { scale: 0.985; transition-duration: var(--dur-instant); }
 .card.is-dragging {
   opacity: 0.6;
   transform: rotate(1.5deg) scale(1.02);
@@ -2592,12 +2592,15 @@ html[data-text="larger"] body { zoom: 1.22; }
   font-weight: 650;
   letter-spacing: 0;
 }
+/* Rows fade in; only what is inside a cell moves, so the hairlines never shift or double up. */
 .grid-table tbody tr {
-  transition: background var(--dur) var(--ease);
-  animation: rise 0.45s var(--ease) both;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+  animation: fade var(--dur-base) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 28ms);
 }
-.grid-table tbody tr:hover { background: var(--accent-soft); }
+.grid-table tbody td > * { animation: row-rise var(--dur-slow) var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes row-rise { from { opacity: 0; transform: translateY(8px); } }
+.grid-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .grid-table a { text-decoration: none; font-weight: 550; color: var(--accent-text); }
 .grid-table a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .summary-link { color: var(--ink) !important; font-weight: 550; }
@@ -3549,3 +3552,333 @@ html[data-contrast="high"] .card, html[data-contrast="high"] .button-ghost, html
 .digest-preview { grid-column: 1 / -1; margin: 0; font-size: 13px; }
 /* Avatar tones are under 7:1 with white initials; high contrast uses ink instead. */
 html[data-contrast="high"] .avatar:not(.avatar-empty) { background-color: var(--ink) !important; color: var(--bg) !important; }
+
+/* ============================================================ depth layer */
+/* AB-30. Surfaces have thickness and answer the pointer: cards lean toward
+   it, a soft light follows it, and their edge catches that light. The page
+   has a faint light from above that drifts slowly. components/depth.tsx
+   writes --mx/--my/--rx/--ry; everything else is here.
+   avoid-ai-design-ignore: K1 (the radial light under the pointer and the
+   ambient light are the depth brief; both stay at single-digit opacity, use
+   the theme's one accent, and switch off for high contrast and a picture) */
+
+@property --lit { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --rx { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --ry { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+:root {
+  --hi: rgba(255, 255, 255, 0.75);
+  --sheen: rgba(255, 255, 255, 0.6);
+  --spot-strength: 7%;
+  --edge-light: color-mix(in srgb, var(--accent) 55%, transparent);
+  --shadow-depth: 0 1px 1px rgba(17, 19, 24, 0.035), 0 2px 4px -1px rgba(17, 19, 24, 0.05), 0 10px 20px -10px rgba(17, 19, 24, 0.14);
+  --shadow-float: 0 2px 3px rgba(17, 19, 24, 0.04), 0 12px 24px -10px rgba(17, 19, 24, 0.18), 0 32px 56px -24px rgba(17, 19, 24, 0.26);
+}
+html[data-theme="dark"] {
+  --hi: rgba(255, 255, 255, 0.07);
+  --sheen: rgba(255, 255, 255, 0.16);
+  --spot-strength: 12%;
+  --edge-light: color-mix(in srgb, var(--accent) 70%, white 10%);
+  --shadow-depth: 0 1px 1px rgba(0, 0, 0, 0.3), 0 10px 22px -10px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 32px -12px rgba(0, 0, 0, 0.6), 0 36px 64px -24px rgba(0, 0, 0, 0.6);
+}
+
+/* ---- the light from above: a slow drift behind the page, gone over a picture */
+html:not([data-wallpaper="on"]):not([data-contrast="high"]) .app-backdrop::before {
+  content: "";
+  position: absolute;
+  top: -30vh;
+  left: calc(var(--sidebar-w) - 10vw);
+  right: -10vw;
+  height: 90vh;
+  background:
+    radial-gradient(ellipse 55% 50% at 45% 30%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    radial-gradient(ellipse 35% 40% at 85% 25%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%);
+  animation: ambient-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+html:not([data-wallpaper="on"]):not([data-contrast="high"]) .app-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto var(--sidebar-w);
+  height: 60vh;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 65% 75% at 50% 0%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse 65% 75% at 50% 0%, #000 0%, transparent 72%);
+  opacity: 0.55;
+}
+@keyframes ambient-drift {
+  from { transform: translate3d(-4%, -2%, 0) scale(1); }
+  to { transform: translate3d(5%, 3%, 0) scale(1.12); }
+}
+
+/* ---- surfaces that answer the pointer */
+.card, .epic-row, .backlog-panel, .table-scroll { --mx: 50%; --my: 0%; }
+[data-lit] { --lit: 1; }
+
+.card, .epic-row {
+  position: relative;
+  transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  background:
+    radial-gradient(340px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) calc(var(--lit) * var(--spot-strength)), transparent), transparent 70%),
+    var(--card);
+  transition:
+    --rx 750ms var(--spring-soft), --ry 750ms var(--spring-soft), --lit 500ms var(--ease-out),
+    translate var(--dur-base) var(--spring), scale var(--dur-base) var(--spring),
+    box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-standard);
+}
+/* Under the hand the lean follows quickly; letting go springs back slowly. */
+.card[data-lit], .epic-row[data-lit] {
+  transition:
+    --rx 140ms var(--ease-out), --ry 140ms var(--ease-out), --lit 300ms var(--ease-out),
+    translate var(--dur-base) var(--spring), scale var(--dur-base) var(--spring),
+    box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-standard);
+}
+/* The edge catches the light. */
+.card::after, .epic-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(220px circle at var(--mx) var(--my), var(--edge-light), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--lit);
+}
+.epic-row::after { inset: -1px; }
+
+/* A menu open inside a card sits over its neighbours, and the card stops leaning. */
+.card:has(.select[data-open="true"]), .card:focus-within:has(.select-list) { z-index: 10; --rx: 0deg !important; --ry: 0deg !important; }
+
+/* ---- board cards */
+.card {
+  box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 var(--hi), var(--shadow-depth);
+  transform-origin: 50% 0;
+  animation-name: depth-in;
+}
+.card:hover { translate: 0 -4px; box-shadow: 0 0 0 1px var(--line-strong), inset 0 1px 0 var(--hi), var(--shadow-float); }
+.card[data-selected] { box-shadow: 0 0 0 2px var(--accent), inset 0 1px 0 var(--hi), var(--shadow-depth); }
+.card:focus-visible { box-shadow: 0 0 0 2px var(--accent), var(--shadow-float); }
+.card-top, .card-title, .card .labels { transition: transform var(--dur-slow) var(--spring); }
+/* Parallax: the text floats a little above the card while it leans. */
+.card[data-lit] .card-top { transform: translateZ(14px); }
+.card[data-lit] .card-title { transform: translateZ(22px); }
+.card[data-lit] .labels { transform: translateZ(10px); }
+.card .type-icon { transition: transform var(--dur-base) var(--spring); }
+.card:hover .type-icon { transform: rotate(-8deg) scale(1.12); }
+.card .avatar { transition: transform var(--dur-base) var(--spring), box-shadow var(--dur-fast) var(--ease-out); }
+.card:hover .card-foot .avatar { transform: translateY(-1px) scale(1.06); box-shadow: 0 0 0 2px var(--card), 0 4px 10px -4px rgba(17, 19, 24, 0.35); }
+
+@keyframes depth-in {
+  from { opacity: 0; transform: perspective(1000px) translateY(22px) rotateX(16deg) scale(0.96); }
+}
+
+/* Lanes: each column gets its colour as a line under the heading, drawn in. */
+.column-head { position: relative; padding-bottom: 10px; }
+.column-head::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 0%, transparent));
+  opacity: 0.55;
+  transform-origin: left;
+  animation: grow-x var(--dur-scene) var(--ease-out) backwards;
+  animation-delay: calc(200ms + var(--col, 0) * var(--stagger-base));
+}
+.column[data-collapsed="true"] .column-head::after { display: none; }
+.column { transition: background-color var(--dur-base) var(--ease-out); }
+html:not([data-wallpaper="on"]) .column:hover { background: color-mix(in srgb, var(--tone) 3.5%, transparent); }
+.column .empty { transition: border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out); }
+.column:hover .empty { border-color: color-mix(in srgb, var(--tone) 45%, var(--line-strong)); color: var(--ink-soft); background: color-mix(in srgb, var(--tone) 4%, transparent); }
+.column .empty svg { transition: transform var(--dur-slow) var(--spring); }
+.column:hover .empty svg { transform: translateY(-3px) rotate(-6deg) scale(1.1); }
+
+/* Work in motion breathes: the in-progress dot sends out a slow ring. */
+.column[data-status="in_progress"] .column-head .dot,
+.status[data-status="in_progress"] .dot,
+.backlog-row .status[data-status="in_progress"] .dot {
+  animation: ping 2.6s var(--ease-out) infinite;
+}
+@keyframes ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--progress) 50%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--progress) 0%, transparent); }
+}
+
+/* ---- epics */
+.epic-row {
+  box-shadow: inset 0 1px 0 var(--hi), var(--shadow-depth);
+  transform-origin: 50% 0;
+  animation: depth-in var(--dur-scene) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 55ms + 60ms);
+}
+.epic-row:not([data-open]):hover { translate: 0 -4px; border-color: var(--line-strong); box-shadow: inset 0 1px 0 var(--hi), var(--shadow-float); }
+.epic-row[data-open] { box-shadow: inset 0 1px 0 var(--hi), var(--shadow-float); border-color: color-mix(in srgb, var(--accent) 28%, var(--line-strong)); }
+.epic-row:not([data-open]):active { scale: 0.99; }
+.epic-head { transform-style: preserve-3d; }
+.epic-id, .epic-name, .epic-meter, .epic-count, .epic-flags { transition: transform var(--dur-slow) var(--spring); }
+.epic-row[data-lit]:not([data-open]) .epic-id { transform: translateZ(16px); }
+.epic-row[data-lit]:not([data-open]) .epic-name { transform: translateZ(26px); }
+.epic-row[data-lit]:not([data-open]) .epic-meter { transform: translateZ(12px); }
+.epic-row[data-lit]:not([data-open]) .epic-count { transform: translateZ(18px); }
+.epic-row[data-lit]:not([data-open]) .epic-flags { transform: translateZ(20px); }
+.epic-id .type-icon { transition: transform var(--dur-base) var(--spring); }
+.epic-row:hover .epic-id .type-icon { transform: rotate(-10deg) scale(1.15); }
+.epic-row .epic-flags .avatar { transition: transform var(--dur-base) var(--spring); }
+.epic-row:hover .epic-flags .avatar { transform: scale(1.1); }
+.epic-chevron { transition: transform var(--dur-base) var(--spring), color var(--dur-fast) var(--ease-out); }
+.epic-row:not([data-open]):hover .epic-chevron { transform: translateX(2px); color: var(--ink-soft); }
+
+/* The meter is a little rod: a highlight on top, and a gleam that runs along it. */
+.epic-meter { position: relative; height: 7px; box-shadow: inset 0 1px 2px rgba(17, 19, 24, 0.08); }
+.epic-meter span { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.epic-meter::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, var(--sheen), transparent);
+  transform: translateX(-120%);
+  animation: gleam 1.4s var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 55ms + 650ms);
+  pointer-events: none;
+}
+.epic-row:hover .epic-meter::after { animation: gleam 1.3s var(--ease-out) 0.1s infinite; }
+@keyframes gleam { from { transform: translateX(-120%); } to { transform: translateX(300%); } }
+.epic-count strong { font-family: var(--font-display); font-size: 17px; letter-spacing: -0.02em; }
+
+/* Opening a card: its details arrive in reading order. */
+.epic-details > * { animation: rise var(--dur-slow) var(--ease-out) backwards; }
+.epic-details > :nth-child(2) { animation-delay: 80ms; }
+.epic-issues li, .epic-comments li { animation: row-rise var(--dur-slow) var(--ease-out) backwards; }
+.epic-issues li:nth-child(2), .epic-comments li:nth-child(2) { animation-delay: 40ms; }
+.epic-issues li:nth-child(3), .epic-comments li:nth-child(3) { animation-delay: 80ms; }
+.epic-issues li:nth-child(4), .epic-comments li:nth-child(4) { animation-delay: 120ms; }
+.epic-issues li:nth-child(5), .epic-comments li:nth-child(5) { animation-delay: 160ms; }
+.epic-issues li:nth-child(n + 6), .epic-comments li:nth-child(n + 6) { animation-delay: 200ms; }
+.epic-share { animation: grow-x var(--dur-scene) var(--ease-out) 0.15s backwards; }
+.epic-facts div { animation: pop-in var(--dur-slow) var(--spring) backwards; }
+.epic-facts div:nth-child(2) { animation-delay: 50ms; }
+.epic-facts div:nth-child(3) { animation-delay: 100ms; }
+.epic-facts div:nth-child(4) { animation-delay: 150ms; }
+.epic-issues a { transition: background-color var(--dur-fast) var(--ease-out), translate var(--dur-base) var(--spring); }
+.epic-issues a:hover { translate: 3px 0; }
+
+/* Opening, closing and filtering morph the grid: each card glides to its new place. */
+::view-transition-group(.epic-morph) { animation-duration: 560ms; animation-timing-function: var(--spring-soft); overflow: clip; border-radius: 16px; }
+::view-transition-old(.epic-morph), ::view-transition-new(.epic-morph) {
+  width: auto;
+  height: auto;
+  object-fit: none;
+  object-position: left top;
+  animation-duration: 280ms;
+}
+::view-transition-new(.epic-enter):only-child { animation: depth-in 480ms var(--ease-out) both; }
+::view-transition-old(.epic-exit):only-child { animation: sink-out 220ms var(--ease-exit) both; }
+@keyframes sink-out { to { opacity: 0; transform: perspective(1000px) translateY(8px) rotateX(-8deg) scale(0.95); } }
+
+/* Tabs: the underline springs open under the chosen tab. */
+.tabs button { transition: color var(--dur-fast) var(--ease-standard); }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"]::after { animation: tab-in var(--dur-slow) var(--spring) both; }
+.tabs button .count { transition: color var(--dur-fast) var(--ease-standard); }
+.tabs button[aria-selected="true"] .count { color: var(--accent-text); }
+@keyframes tab-in { from { transform: scaleX(0.15); opacity: 0; } }
+
+/* ---- backlog and the issue table: big panels with a top edge and a soft light */
+.backlog-panel, .table-scroll {
+  position: relative;
+  box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 var(--hi), var(--shadow-depth);
+  transition: --lit 500ms var(--ease-out);
+}
+.backlog-panel {
+  border-color: transparent;
+  background: radial-gradient(520px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) calc(var(--lit) * var(--spot-strength) * 0.7), transparent), transparent 70%), var(--card);
+}
+.table-scroll {
+  background: radial-gradient(640px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) calc(var(--lit) * var(--spot-strength) * 0.6), transparent), transparent 70%), var(--surface-strong);
+}
+.backlog-row {
+  position: relative;
+  transition: background-color var(--dur-fast) var(--ease-out);
+  animation: row-rise var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms + 150ms);
+}
+/* A bar slides in at the row's edge to mark where the pointer is. */
+.backlog-row::before, .grid-table tbody tr > :first-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transition: transform var(--dur-base) var(--spring);
+  pointer-events: none;
+}
+.grid-table tbody tr > :first-child { position: relative; }
+.backlog-row:hover::before, .grid-table tbody tr:hover > :first-child::before, .grid-table tbody tr[data-selected="true"] > :first-child::before { transform: scaleY(1); }
+.grid-table tbody tr.group-row > :first-child::before { display: none; }
+.backlog-row .avatar, .grid-table .avatar { transition: transform var(--dur-base) var(--spring); }
+.backlog-row:hover .avatar, .grid-table tbody tr:hover .avatar { transform: scale(1.1); }
+.backlog-row .type-icon, .grid-table .type-icon { transition: transform var(--dur-base) var(--spring); }
+.backlog-row:hover .type-icon, .grid-table tbody tr:hover .type-icon { transform: rotate(-8deg) scale(1.12); }
+.grid-table .status, .backlog-row .status { transition: transform var(--dur-base) var(--spring); }
+.grid-table tbody tr:hover .status { transform: translateY(-1px); }
+.grid-table th { box-shadow: inset 0 -1px 0 var(--line); }
+
+/* Rows further down the backlog rise as they scroll into view. */
+@supports (animation-timeline: view()) {
+  .backlog-row:nth-child(n + 10) {
+    animation: row-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 90%;
+  }
+}
+
+/* ---- controls with a bit of material */
+.button:not(.button-ghost):not([class*="danger"]) {
+  overflow: hidden;
+  isolation: isolate;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+    0 1px 2px rgba(17, 19, 24, 0.14), 0 6px 14px -6px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.button:not(.button-ghost):not([class*="danger"]):hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+    0 2px 4px rgba(17, 19, 24, 0.14), 0 12px 24px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.button:not(.button-ghost):not([class*="danger"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.3) 50%, transparent 70%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+.button:not(.button-ghost):not([class*="danger"]):hover::after { transform: translateX(110%); transition: transform 0.75s var(--ease-out); }
+.button-ghost { box-shadow: inset 0 1px 0 var(--hi), 0 1px 2px rgba(17, 19, 24, 0.05); }
+.select-trigger, button.chip { transition: transform var(--dur-base) var(--spring), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }
+.select-trigger:active, button.chip:active { transform: scale(0.97); transition-duration: var(--dur-instant); }
+.side-pill { box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 var(--hi), var(--shadow-depth); }
+.board-search, .search-trigger { box-shadow: inset 0 0 0 1px var(--line-strong), inset 0 1px 2px rgba(17, 19, 24, 0.04); }
+
+/* ---- high contrast and a picture: solid surfaces, no light */
+html[data-contrast="high"] :is(.card, .epic-row, .backlog-panel) { background: var(--card); }
+html[data-contrast="high"] .table-scroll { background: var(--surface-strong); }
+html[data-contrast="high"] :is(.card, .epic-row)::after, html[data-contrast="high"] .epic-meter::after { display: none; }
+html[data-contrast="high"] .card { box-shadow: 0 0 0 1px var(--line-strong); }
