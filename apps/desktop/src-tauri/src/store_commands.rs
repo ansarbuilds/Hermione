@@ -153,6 +153,13 @@ pub fn commands() -> Commands<tauri::Wry> {
         crate::sync_commands::sync_fetch_attachment,
         crate::bridge::bridge_next,
         crate::bridge::bridge_reply,
+        crate::ios_commands::ios_drain_shared_inbox,
+        crate::ios_commands::ios_update_widgets,
+        crate::ios_commands::ios_foundation_status,
+        crate::ios_commands::ios_foundation_complete,
+        crate::ios_commands::ios_iap_status,
+        crate::ios_commands::ios_iap_purchase,
+        crate::ios_commands::ios_iap_restore,
     ]
 }
 

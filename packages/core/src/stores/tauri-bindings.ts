@@ -119,6 +119,13 @@ export const commands = {
 	bridgeNext: (options?: InvokeOptions) => __TAURI_INVOKE<BridgeRequest | null>("bridge_next", undefined, options),
 	/**  The page's answer to a request, JSON. */
 	bridgeReply: (id: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("bridge_reply", { id, body }, options),
+	iosDrainSharedInbox: (options?: InvokeOptions) => __TAURI_INVOKE<SharedCaptureItem_Serialize[]>("ios_drain_shared_inbox", undefined, options),
+	iosUpdateWidgets: (snapshot: WidgetSnapshotInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ios_update_widgets", { snapshot }, options),
+	iosFoundationStatus: (options?: InvokeOptions) => __TAURI_INVOKE<FoundationModelResult_Serialize>("ios_foundation_status", undefined, options),
+	iosFoundationComplete: (system: string, prompt: string, options?: InvokeOptions) => __TAURI_INVOKE<FoundationModelResult_Serialize>("ios_foundation_complete", { system, prompt }, options),
+	iosIapStatus: (options?: InvokeOptions) => __TAURI_INVOKE<IapStatus_Serialize>("ios_iap_status", undefined, options),
+	iosIapPurchase: (productId: string, options?: InvokeOptions) => __TAURI_INVOKE<IapStatus_Serialize>("ios_iap_purchase", { productId }, options),
+	iosIapRestore: (options?: InvokeOptions) => __TAURI_INVOKE<IapStatus_Serialize>("ios_iap_restore", undefined, options),
 };
 
 /* Types */
@@ -151,6 +158,55 @@ export type DueItem = {
 	key: string,
 	summary: string,
 	overdue: boolean,
+};
+
+export type FoundationModelResult = FoundationModelResult_Serialize | FoundationModelResult_Deserialize;
+
+export type FoundationModelResult_Deserialize = {
+	ok: boolean,
+	available: boolean,
+	reply?: string | null,
+	error?: string | null,
+};
+
+export type FoundationModelResult_Serialize = {
+	ok: boolean,
+	available: boolean,
+	reply: string | null,
+	error: string | null,
+};
+
+export type IapProduct = {
+	id: string,
+	displayName: string,
+	displayPrice: string,
+	period: string,
+};
+
+export type IapStatus = IapStatus_Serialize | IapStatus_Deserialize;
+
+export type IapStatus_Deserialize = {
+	supported: boolean,
+	ok: boolean,
+	active: boolean,
+	activeProductId?: string | null,
+	expiresAt?: string | null,
+	storefrontCountry?: string | null,
+	allowExternalLink: boolean,
+	products: IapProduct[],
+	error?: string | null,
+};
+
+export type IapStatus_Serialize = {
+	supported: boolean,
+	ok: boolean,
+	active: boolean,
+	activeProductId: string | null,
+	expiresAt: string | null,
+	storefrontCountry: string | null,
+	allowExternalLink: boolean,
+	products: IapProduct[],
+	error: string | null,
 };
 
 export type ListSource = "published" | "cached" | "built-in";
@@ -267,6 +323,26 @@ export type ServerView_Serialize = {
 	modelId: string | null,
 	memoryMb: number | null,
 	error?: string,
+};
+
+export type SharedCaptureItem = SharedCaptureItem_Serialize | SharedCaptureItem_Deserialize;
+
+export type SharedCaptureItem_Deserialize = {
+	id: string,
+	summary: string,
+	notes?: string | null,
+	url?: string | null,
+	kind: string,
+	createdAt: string,
+};
+
+export type SharedCaptureItem_Serialize = {
+	id: string,
+	summary: string,
+	notes: string | null,
+	url: string | null,
+	kind: string,
+	createdAt: string,
 };
 
 export type SpotItem = {
@@ -395,4 +471,38 @@ export type UpdateInfo_Serialize = {
 export type WebPage = {
 	contentType: string,
 	text: string,
+};
+
+export type WidgetDueEntry = {
+	key: string,
+	summary: string,
+	overdue: boolean,
+};
+
+export type WidgetSnapshotInput = WidgetSnapshotInput_Serialize | WidgetSnapshotInput_Deserialize;
+
+export type WidgetSnapshotInput_Deserialize = {
+	projectName: string,
+	dueTodayCount: number,
+	overdueCount: number,
+	dueItems: WidgetDueEntry[],
+	sprintName?: string | null,
+	sprintPercent: number,
+	sprintDonePoints: number,
+	sprintTotalPoints: number,
+	sprintDaysLeft?: number | null,
+	updatedAt: string,
+};
+
+export type WidgetSnapshotInput_Serialize = {
+	projectName: string,
+	dueTodayCount: number,
+	overdueCount: number,
+	dueItems: WidgetDueEntry[],
+	sprintName: string | null,
+	sprintPercent: number,
+	sprintDonePoints: number,
+	sprintTotalPoints: number,
+	sprintDaysLeft: number | null,
+	updatedAt: string,
 };

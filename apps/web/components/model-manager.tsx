@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isIosTauri, tauriCommands } from "@hermione/core/tauri";
 import { cancelHermioneModel, deleteHermioneModel, downloadHermioneModel, hermioneModels, pauseHermioneModel, startHermioneModel } from "@/app/assistant-actions";
 import type { ModelEntry, ModelsView } from "@/lib/models";
 import { Icon } from "./icons";
@@ -13,6 +14,19 @@ export function ModelManager({ initial, selected, onSelect }: { initial: ModelsV
   const { run } = useAction();
   const [view, setView] = useState(initial);
   const [status, setStatus] = useState<string | null>(null);
+  const [iosFoundation, setIosFoundation] = useState<{ checked: boolean; available: boolean; error: string | null }>({
+    checked: false,
+    available: false,
+    error: null,
+  });
+
+  useEffect(() => {
+    if (!isIosTauri()) return;
+    void tauriCommands
+      .iosFoundationStatus()
+      .then((res) => setIosFoundation({ checked: true, available: res.available, error: res.error }))
+      .catch(() => setIosFoundation({ checked: true, available: false, error: null }));
+  }, []);
   const active = selected && view.models.some((entry) => entry.model.id === selected) ? selected : (view.models.find((entry) => entry.installed)?.model.id ?? view.models.find((entry) => entry.model.recommended && entry.fits)?.model.id ?? view.models[0]?.model.id);
   const busy = view.models.some((entry) => entry.download && !entry.download.paused && !entry.download.error);
 
@@ -77,9 +91,17 @@ export function ModelManager({ initial, selected, onSelect }: { initial: ModelsV
       </div>
 
       {!view.runtime ? (
-        <p className="muted key-preview">
-          This copy of Hermione doesn&apos;t include the model runtime. Install it with <code>brew install llama.cpp</code>, or use the Mac app.
-        </p>
+        iosFoundation.checked ? (
+          <p className="muted key-preview">
+            {iosFoundation.available
+              ? "On-device Apple Foundation Model is active on this iPad/iPhone — your assistant runs locally with zero cloud calls."
+              : iosFoundation.error ?? "Turn on Apple Intelligence in Settings to run Hermione's on-device model on this iPad/iPhone."}
+          </p>
+        ) : (
+          <p className="muted key-preview">
+            This copy of Hermione doesn&apos;t include the local model server. Run <code>llama-server</code> on your Mac, or open Hermione on macOS to download models directly.
+          </p>
+        )
       ) : null}
       {view.server.error ? <p className="tier-warn">{view.server.error}</p> : null}
       {status ? (

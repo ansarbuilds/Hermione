@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isIosTauri, tauriCommands, type IapStatus } from "@hermione/core/tauri";
 import { activateLicense, removeLicense } from "@/app/plan-actions";
 import { plans, type PlanStatus } from "@/lib/plans";
 import { Icon } from "./icons";
@@ -15,7 +16,17 @@ export function ProBadge({ small }: { small?: boolean }) {
 export function PlanSettings({ status }: { status: PlanStatus }) {
   const { run, pending } = useAction();
   const [key, setKey] = useState("");
-  const pro = status.state === "active" || status.state === "grace";
+  const [iap, setIap] = useState<IapStatus | null>(null);
+  const [iapBusy, setIapBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isIosTauri()) return;
+    void tauriCommands.iosIapStatus().then(setIap).catch(() => null);
+  }, []);
+
+  const pro = status.state === "active" || status.state === "grace" || Boolean(iap?.active);
+  const onIos = Boolean(iap?.supported);
+  const allowExternal = !onIos || Boolean(iap?.allowExternalLink);
   return (
     <section className="settings-section" id="plan" aria-labelledby="plan-title">
       <div className="settings-intro">
@@ -56,9 +67,55 @@ export function PlanSettings({ status }: { status: PlanStatus }) {
                     <Icon name="check" size={13} /> Your plan
                   </p>
                 ) : id === "pro" ? (
-                  <a className="button button-sm" href={status.checkoutUrl} target="_blank" rel="noreferrer">
-                    <Icon name="sparkles" size={14} /> Get Pro
-                  </a>
+                  <div className="form-actions" style={{ flexWrap: "wrap", gap: 8 }}>
+                    {onIos ? (
+                      <>
+                        {(iap?.products.length ? iap.products : [
+                          { id: "com.ansarbuilds.hermione.pro.monthly", displayName: "Monthly", displayPrice: "$9.99/mo", period: "monthly" },
+                          { id: "com.ansarbuilds.hermione.pro.yearly", displayName: "Yearly", displayPrice: "$99/yr", period: "yearly" },
+                        ]).map((product) => (
+                          <button
+                            key={product.id}
+                            type="button"
+                            className="button button-sm"
+                            disabled={iapBusy}
+                            onClick={async () => {
+                              setIapBusy(true);
+                              try {
+                                const next = await tauriCommands.iosIapPurchase(product.id);
+                                setIap(next);
+                              } finally {
+                                setIapBusy(false);
+                              }
+                            }}
+                          >
+                            <Icon name="sparkles" size={14} /> Subscribe ({product.displayPrice})
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="button button-sm button-ghost"
+                          disabled={iapBusy}
+                          onClick={async () => {
+                            setIapBusy(true);
+                            try {
+                              const next = await tauriCommands.iosIapRestore();
+                              setIap(next);
+                            } finally {
+                              setIapBusy(false);
+                            }
+                          }}
+                        >
+                          Restore Purchases
+                        </button>
+                      </>
+                    ) : null}
+                    {allowExternal ? (
+                      <a className="button button-sm" href={status.checkoutUrl} target="_blank" rel="noreferrer">
+                        <Icon name="sparkles" size={14} /> Get Pro
+                      </a>
+                    ) : null}
+                  </div>
                 ) : null}
               </article>
             );
@@ -101,25 +158,29 @@ export function PlanSettings({ status }: { status: PlanStatus }) {
           <p className="tier-warn">Your Pro licence has ended. Everything you made is still here.</p>
         ) : null}
 
-        <form
-          className="settings-form tier-key-form"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const result = await run(() => activateLicense(key), "Hermione Pro is on. Thank you!");
-            if (result !== undefined) setKey("");
-          }}
-        >
-          <label className="field field-wide">
-            <span>{pro ? "Renewal or new key" : "Have a licence key?"}</span>
-            <textarea rows={2} value={key} spellCheck={false} placeholder="HERMIONE-…" onChange={(event) => setKey(event.target.value)} />
-          </label>
-          <div className="form-actions field-wide">
-            <button type="submit" className="button button-sm" disabled={pending || !key.trim()}>
-              Activate
-            </button>
-            <span className="muted">Checked on this Mac. Nothing is sent anywhere.</span>
-          </div>
-        </form>
+        {iap?.error ? <p className="tier-warn">{iap.error}</p> : null}
+
+        {allowExternal ? (
+          <form
+            className="settings-form tier-key-form"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const result = await run(() => activateLicense(key), "Hermione Pro is on. Thank you!");
+              if (result !== undefined) setKey("");
+            }}
+          >
+            <label className="field field-wide">
+              <span>{pro ? "Renewal or new key" : "Have a licence key?"}</span>
+              <textarea rows={2} value={key} spellCheck={false} placeholder="HERMIONE-…" onChange={(event) => setKey(event.target.value)} />
+            </label>
+            <div className="form-actions field-wide">
+              <button type="submit" className="button button-sm" disabled={pending || !key.trim()}>
+                Activate
+              </button>
+              <span className="muted">Checked on this device. Nothing is sent anywhere.</span>
+            </div>
+          </form>
+        ) : null}
       </div>
     </section>
   );

@@ -1,0 +1,68 @@
+{
+  "identifier" : "A1B2C3D4-E5F6-4789-ABCD-0123456789AB",
+  "nonRenewingSubscriptions" : [ ],
+  "products" : [ ],
+  "settings" : {
+    "_applicationInternalID" : "6700000001",
+    "_developerTeamID" : "472MDQQZJS",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_CA",
+    "_storefront" : "CAN",
+    "_storeKitErrors" : [ ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "hermione_pro_group",
+      "localizations" : [ ],
+      "name" : "Hermione Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [ ],
+          "codeOffers" : [ ],
+          "displayPrice" : "9.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "6700000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "End-to-end encrypted sync, Hermione AI models, and private web answers.",
+              "displayName" : "Hermione Pro Monthly",
+              "locale" : "en_CA"
+            }
+          ],
+          "productID" : "com.ansarbuilds.hermione.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Hermione Pro Monthly",
+          "subscriptionGroupID" : "hermione_pro_group",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [ ],
+          "codeOffers" : [ ],
+          "displayPrice" : "99.00",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "6700000003",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "End-to-end encrypted sync, Hermione AI models, and private web answers (yearly).",
+              "displayName" : "Hermione Pro Yearly",
+              "locale" : "en_CA"
+            }
+          ],
+          "productID" : "com.ansarbuilds.hermione.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Hermione Pro Yearly",
+          "subscriptionGroupID" : "hermione_pro_group",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

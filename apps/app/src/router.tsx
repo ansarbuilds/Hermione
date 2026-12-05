@@ -13,6 +13,7 @@ import { TodayPanel } from "@/components/today-panel";
 import { currentMember, localDay, todayFor } from "@hermione/core";
 import { useDueReminders } from "./reminders";
 import { useSpotlight } from "./spotlight";
+import { useIosExtensions } from "./ios-sync";
 import { inTauri, tauriCommands } from "@hermione/core/tauri";
 import { settingsSections } from "@hermione/core/assistant";
 
@@ -79,6 +80,7 @@ function PageError({ error }: { error: unknown }) {
 function Root() {
   useDueReminders();
   useSpotlight();
+  useIosExtensions();
   return (
     <>
       <DesktopFrame />

@@ -19,6 +19,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 mod bridge;
 mod desktop_commands;
+mod ios_commands;
 mod keychain;
 mod models;
 mod net_commands;

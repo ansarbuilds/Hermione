@@ -241,18 +241,18 @@ paying for.
 
 | # | Item | Why | Size |
 | --- | --- | --- | --- |
-| F1 | Tauri iOS project on the shared core; builds in CI | One codebase | M |
-| F2 | iPad layout: sidebar, keyboard shortcuts, pointer, menu bar, multiple windows | iPad first (research) | L |
-| F3 | iPhone layout: Today, Inbox, Board, Search, and a big ＋ | Phone-sized Hermione | L |
-| F4 | Touch board: long-press drag, swipe to change status, "Move to…" sheet | Natural on glass | M |
-| F5 | Share extension: anything shared lands in Triage | Capture from any app | M |
-| F6 | Widgets: due today, sprint progress | Glanceable | M |
-| F7 | Siri and Shortcuts (App Intents): "Add a bug to Hermione" | iOS-native | M |
-| F8 | Local notifications for due work | Parity with the Mac | S |
-| F9 | Hermione AI on device (MLX Swift or llama.cpp), downloaded in the background | Pro on the phone | L |
-| F10 | In-app purchase subscription (StoreKit), recognising web subscribers | Apple requires it in Canada | M |
-| F11 | App Store prep: privacy labels, review notes on model downloads ("Download model", never "install") | Avoid rejection | S |
-| F12 | TestFlight beta | Real-world testing | S |
+| F1 ✅ | Tauri iOS project on the shared core; builds in CI (`tauri.ios.conf.json`, `scripts/configure-ios.mjs`, `cargo check --target aarch64-apple-ios` in `ci.yml`) | One codebase | M |
+| F2 ✅ | iPad layout: full left sidebar split in portrait and landscape, `UIRequiresFullScreen = false` multitasking, keyboard shortcuts and 40px+ touch targets | iPad first (research) | L |
+| F3 ✅ | iPhone layout: compact top bar, slide-over sidebar drawer, and frosted bottom tab bar (`Today`, `Inbox`, `＋`, `Board`, `Search` in `components/mobile-nav.tsx`) | Phone-sized Hermione | L |
+| F4 ✅ | Touch board: horizontal swipe to step status, touch-visible `Move to…` pill, and iOS bottom sheet (`components/board.tsx`) | Natural on glass | M |
+| F5 ✅ | Share extension (`apps/desktop/ios/ShareExtension`, App Group `group.com.ansarbuilds.hermione`): links and text shared from Safari or any app drain into Triage (`apps/app/src/ios-sync.ts`) | Capture from any app | M |
+| F6 ✅ | Widgets (`apps/desktop/ios/Widgets`): *Due Today* and *Sprint Progress* (`systemSmall` & `systemMedium`), updated live from workspace changes | Glanceable | M |
+| F7 ✅ | Siri and Shortcuts (`apps/desktop/ios/App/HermioneIntents.swift`, `AppIntents`): *"Add a task/bug in Hermione"* and *"Show my day in Hermione"* | iOS-native | M |
+| F8 ✅ | Local notifications for due work and daily digest (`desktop_commands.rs` requests iOS notification permission before delivery) | Parity with the Mac | S |
+| F9 ✅ | Hermione AI on device (`HermioneNativeBridge.swift` + `tauriNet` routing to Apple `FoundationModels` `SystemLanguageModel` on iOS 26+, zero cloud calls) | Pro on the phone | L |
+| F10 ✅ | In-app purchase subscription (`StoreKit` 2 monthly/yearly + restore in `HermioneNativeBridge.swift` & `plan-settings.tsx`, `Hermione.storekit`), hiding non-US external links per 3.1.1 / 3.1.3(b) | Apple requires it in Canada | M |
+| F11 ✅ | App Store prep: `PrivacyInfo.xcprivacy` required-reason API manifest, `"Download model"` wording check, and [`docs/ios-release.md`](ios-release.md) review notes | Avoid rejection | S |
+| F12 | TestFlight beta (upload archive with `pnpm --filter @hermione/desktop exec tauri ios build --export-method app-store-connect`) | Real-world testing | S |
 
 ## Phase G — Windows and Android
 
