@@ -228,7 +228,14 @@ targets:
         embed: true
     preBuildScripts:
       - script: |
-          pnpm tauri ios xcode-script -v --platform "\${PLATFORM_DISPLAY_NAME:?}" --sdk-root "\${SDKROOT:?}" --framework-search-paths "\${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "\${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "\${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "\${CONFIGURATION:?}" \${FORCE_COLOR} \${ARCHS:?}
+          if [ -f "\${SRCROOT}/.tauri/cli-options-server.json" ]; then
+            pnpm tauri ios xcode-script -v --platform "\${PLATFORM_DISPLAY_NAME:?}" --sdk-root "\${SDKROOT:?}" --framework-search-paths "\${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "\${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "\${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "\${CONFIGURATION:?}" \${FORCE_COLOR} \${ARCHS:?}
+          elif [ -f "\${SRCROOT}/Externals/arm64/\${CONFIGURATION}/libapp.a" ]; then
+            echo "Using prebuilt Externals/arm64/\${CONFIGURATION}/libapp.a"
+          else
+            echo "error: Run pnpm --filter @hermione/desktop run ios:build once first to build libapp.a" >&2
+            exit 1
+          fi
         name: Build Rust Code
         basedOnDependencyAnalysis: false
         outputFiles:
