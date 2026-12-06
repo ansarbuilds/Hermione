@@ -1,8 +1,8 @@
-Your plans, your notes, the work you care about most. They usually live on someone else's server.<#1.2#>
-Hermione lives on your Mac.<#1.4#>
-Issues, a board, sprints and a handbook. The whole loop, in one quiet window, saved to a file you own.<#1.2#>
-And when you'd rather just say it, press Command J.<#0.8#>
-Type what you want. Hermione turns the sentence into the change, shows you the plan, and lets you take it back.<#1.2#>
-Behind it is a small model, trained for this one job. It gets ninety-three percent of requests exactly right, and it runs entirely on your Mac.<#1.0#>
-No account. No cloud. Free and open source.<#1.2#>
+Your plans, your notes, the work you care about most. They usually live on someone else's server.<#0.7#>
+Hermione keeps them on your Mac. Your iPad and iPhone stay in step, end to end encrypted.<#0.6#>
+A board, sprints, a roadmap, and a wiki. One quiet window. One file you own.<#0.65#>
+Press Command J. Say it the way you'd tell a teammate.<#0.5#>
+Hermione shows the plan, makes the change, and lets you take it back.<#0.6#>
+A small model, trained for this one job. Ninety-five point eight percent exact. It never leaves your Mac.<#0.65#>
+No account.<#0.32#> No cloud.<#0.32#> Free and open source.<#0.85#>
 Hermione. Your work, on your Mac.

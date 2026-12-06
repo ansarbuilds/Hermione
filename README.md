@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://ansarbuilds.dev/p/hermione/#film"><img src="docs/screenshots/film-poster.jpg" alt="Watch the 58-second film: Hermione's board with the assistant open" width="88%"></a><br>
-  <sub>▶ Watch the 58-second film</sub>
+  <a href="docs/film/hermione-launch.mp4"><img src="docs/screenshots/film-poster.jpg" alt="Watch the 48-second film: Hermione's board, then the assistant's plan" width="88%"></a><br>
+  <sub>▶ Watch the 48-second film</sub>
 </p>
 
 ## What it is
@@ -259,7 +259,7 @@ version (`apps/web`) still runs with `pnpm dev:web` on http://localhost:3000.
 | `crates/hermione-sync` | Live Automerge CRDT + E2EE sync engine across Mac, iPad & iPhone |
 | `crates/hermione-relay` | Zero-knowledge sync relay (`launchd` + Cloudflare Tunnel $0/mo or Docker, [docs/relay.md](docs/relay.md)) |
 | `ml/` | Dataset generator, QLoRA training, evaluation, GGUF export |
-| `film/` | The launch film, made with Remotion from real screen recordings |
+| `film/` | The launch film, made with Remotion. Rendered copy in `docs/film/` |
 | `docs/guide/` | The user guide; `docs/site/` builds it into the docs website |
 | `DESIGN.md` | The theme engine, tokens, type, motion and the anti-slop rules |
 

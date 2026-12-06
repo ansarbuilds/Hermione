@@ -1,28 +1,57 @@
 import type { CSSProperties, ReactNode } from "react";
-import { AbsoluteFill, Audio, Easing, Img, interpolate, OffthreadVideo, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
-export const FPS = 60;
-export const LAUNCH_SECONDS = 58;
-export const LOOP_SECONDS = 14;
+export const FPS = 30;
+export const LAUNCH_SECONDS = 48;
+export const LOOP_SECONDS = 12;
 
 const s = (seconds: number) => Math.round(seconds * FPS);
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
 
-const INK = "#07070c";
-const TEXT = "#f2f1f7";
-const SOFT = "rgba(242,241,247,0.56)";
-const INDIGO = "#5b6cff";
-const VIOLET = "#8b5cf6";
-const SERIF = "'Instrument Serif', Georgia, serif";
+const GROUND = "#f4f3ef";
+const INK = "#111318";
+const INK2 = "#454b59";
+const ACCENT = "#1d4ed8";
+const SURFACE = "#fbfaf7";
+const DISPLAY = "'Space Grotesk', Inter, sans-serif";
 const SANS = "Inter, -apple-system, sans-serif";
 
-/** 0→1 over [from, from+dur] seconds, eased. */
-function useIn(from: number, dur = 0.9) {
+/** Sentence timings from film/vo-subtitles.json, in seconds. The bed ducks under these. */
+const SPEECH: Array<[number, number]> = [
+  [0, 6.35],
+  [7.14, 12.88],
+  [13.57, 17.96],
+  [18.1, 20.57],
+  [21.32, 24.49],
+  [25.08, 29.6],
+  [30.29, 32.98],
+  [33.12, 36.69],
+  [37.43, 38.29],
+  [38.7, 39.61],
+  [40.02, 41.7],
+  [42.65, 45.82],
+];
+
+function bedVolume(frame: number) {
+  const t = frame / FPS;
+  const fadeIn = interpolate(t, [0, 1.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const fadeOut = interpolate(t, [LAUNCH_SECONDS - 2.6, LAUNCH_SECONDS], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  let duck = 1;
+  for (const [a, b] of SPEECH) {
+    if (t < a - 0.08 || t >= b + 0.45) continue;
+    const down = interpolate(t, [a - 0.08, a + 0.12], [1, 0.58], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    const up = interpolate(t, [b, b + 0.45], [0.58, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    duck = Math.min(duck, t < b ? down : up);
+  }
+  return fadeIn * fadeOut * duck;
+}
+
+function useIn(from: number, dur = 0.55) {
   const frame = useCurrentFrame();
   return interpolate(frame, [s(from), s(from + dur)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
 }
 
-function useOut(at: number, dur = 0.6) {
+function useOut(at: number, dur = 0.4) {
   const frame = useCurrentFrame();
   return interpolate(frame, [s(at), s(at + dur)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.quad) });
 }
@@ -32,147 +61,117 @@ function useVertical() {
   return height > width;
 }
 
-/** A line that rises out of a soft blur. */
+/** Where the Mac window sits, and where a caption above it belongs. */
+function useStage() {
+  const { width, height } = useVideoConfig();
+  const vertical = height > width;
+  const winW = vertical ? Math.min(940, width - 72) : 1320;
+  const bar = Math.round(winW * 0.028);
+  const contentH = winW * (980 / 1568);
+  const total = contentH + bar;
+  const top = (height - total) / 2 + (vertical ? 36 : 16);
+  return { vertical, winW, bar, contentH, top, captionTop: top - (vertical ? 76 : 62) };
+}
+
 function Line({ at, out, children, style }: { at: number; out?: number; children: ReactNode; style?: CSSProperties }) {
-  const v = useIn(at, 1.1);
-  const o = useOut(out ?? 9999);
+  const v = useIn(at, 0.55);
+  const o = useOut(out ?? 999);
+  return <div style={{ opacity: v * o, transform: `translateY(${(1 - v) * 12}px)`, ...style }}>{children}</div>;
+}
+
+function Statement({ children, size, color = INK }: { children: ReactNode; size: number; color?: string }) {
   return (
-    <div style={{ opacity: v * o, transform: `translateY(${(1 - v) * 18}px)`, filter: `blur(${(1 - v) * 10 + (1 - o) * 6}px)`, ...style }}>{children}</div>
+    <div style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: size, lineHeight: 1.04, letterSpacing: "-0.035em", color, textAlign: "center" }}>
+      {children}
+    </div>
   );
 }
 
-const gradientText: CSSProperties = {
-  background: `linear-gradient(100deg, #a7b0ff 0%, ${VIOLET} 55%, #c4a6ff 100%)`,
-  WebkitBackgroundClip: "text",
-  backgroundClip: "text",
-  color: "transparent",
-};
+type Shot = { src: string; at: number; dur: number; origin?: string; zoom?: number };
 
-/** Slow-moving light behind everything, and film grain on top. */
-function Atmosphere({ strength = 1 }: { strength?: number }) {
+function AppWindow({ shots }: { shots: Shot[] }) {
   const frame = useCurrentFrame();
-  const t = frame / FPS;
-  const orb = (x: number, y: number, size: number, color: string, phase: number): CSSProperties => ({
-    position: "absolute",
-    left: `${x + Math.sin(t * 0.13 + phase) * 6}%`,
-    top: `${y + Math.cos(t * 0.11 + phase) * 5}%`,
-    width: size,
-    height: size,
-    borderRadius: "50%",
-    background: color,
-    filter: "blur(140px)",
-    opacity: 0.55 * strength,
-    transform: "translate(-50%, -50%)",
-  });
+  const { winW, bar, contentH, top } = useStage();
+  const v = useIn(0.05, 0.6);
   return (
-    <AbsoluteFill style={{ background: INK, overflow: "hidden" }}>
-      <div style={orb(22, 30, 900, "#2b2f8f", 0)} />
-      <div style={orb(78, 70, 1000, "#3b1f7a", 2)} />
-      <div style={orb(55, 10, 600, "#1d3a7a", 4)} />
-    </AbsoluteFill>
-  );
-}
-
-function Grain() {
-  const frame = useCurrentFrame();
-  const seed = frame % 6;
-  return (
-    <AbsoluteFill style={{ pointerEvents: "none", mixBlendMode: "overlay", opacity: 0.16 }}>
-      <svg width="100%" height="100%">
-        <filter id={`g${seed}`}>
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={seed} stitchTiles="stitch" />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
-        <rect width="100%" height="100%" filter={`url(#g${seed})`} />
-      </svg>
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%)", mixBlendMode: "normal" }} />
-    </AbsoluteFill>
-  );
-}
-
-/** `focus` is the horizontal point (0-100%) a tall, vertical-format window keeps in view. */
-type Shot = { clip: string; from: number; at: number; dur: number; zoom?: [number, number, number]; focus?: number };
-
-/** The app in a Mac window, playing real recordings back to back, with a slow push-in. */
-function AppWindow({ shots, start, end, width, y = 0, push = 0.035, dim = 0, tall = false }: { shots: Shot[]; start: number; end: number; width: number; y?: number; push?: number; dim?: number; tall?: boolean }) {
-  const frame = useCurrentFrame();
-  const v = useIn(start, 1.2);
-  const o = useOut(end - 0.5, 0.5);
-  const progress = interpolate(frame, [s(start), s(end)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const scale = (0.94 + v * 0.06) * (1 + progress * push);
-  const height = tall ? width * 1.44 : width * (1500 / 2400);
-  const bar = width * 0.024;
-  return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+    <AbsoluteFill>
       <div
         style={{
-          width,
-          height: height + bar,
-          transform: `translateY(${y + (1 - v) * 40}px) scale(${scale})`,
-          opacity: v * o,
-          filter: `blur(${(1 - v) * 12}px)`,
-          borderRadius: width * 0.012,
+          position: "absolute",
+          top,
+          left: "50%",
+          width: winW,
+          opacity: v,
+          transform: `translateX(-50%) translateY(${(1 - v) * 16}px) scale(${0.985 + v * 0.015})`,
+          borderRadius: 14,
           overflow: "hidden",
-          background: "#0d0d14",
-          boxShadow: `0 ${width * 0.03}px ${width * 0.08}px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.09), 0 0 ${width * 0.12}px rgba(91,108,255,0.16)`,
+          background: SURFACE,
+          border: "1px solid rgba(17,19,24,0.08)",
+          boxShadow: "0 1px 0 rgba(255,255,255,0.85) inset, 0 22px 50px rgba(17,19,24,0.12), 0 2px 6px rgba(17,19,24,0.05)",
         }}
       >
-        <div style={{ height: bar, display: "flex", alignItems: "center", gap: bar * 0.32, paddingLeft: bar * 0.6, background: "#15151f", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ height: bar, display: "flex", alignItems: "center", gap: bar * 0.28, paddingLeft: bar * 0.55, background: "#f7f6f2", borderBottom: "1px solid rgba(17,19,24,0.06)" }}>
           {["#ff5f57", "#febc2e", "#28c840"].map((c) => (
-            <div key={c} style={{ width: bar * 0.38, height: bar * 0.38, borderRadius: "50%", background: c }} />
+            <div key={c} style={{ width: bar * 0.36, height: bar * 0.36, borderRadius: "50%", background: c }} />
           ))}
         </div>
-        <div style={{ position: "relative", width, height }}>
-          {shots.map((shot) => {
+        <div style={{ position: "relative", width: winW, height: contentH, overflow: "hidden", background: GROUND }}>
+          {shots.map((shot, i) => {
             const local = frame - s(shot.at);
-            const fade = interpolate(local, [0, s(0.35)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+            const fadeIn = interpolate(local, [0, s(0.32)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+            const fadeOut = i === shots.length - 1 ? 1 : interpolate(local, [s(shot.dur - 0.32), s(shot.dur)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+            const zoom = interpolate(local, [0, s(shot.dur)], [1, shot.zoom ?? 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.sin) });
             return (
-              <Sequence key={`${shot.clip}-${shot.at}`} from={s(shot.at)} durationInFrames={s(shot.dur + 0.35)} layout="none">
-                <div style={{ position: "absolute", inset: 0, opacity: fade, transformOrigin: shot.zoom ? `${shot.zoom[0]}% ${shot.zoom[1]}%` : "50% 50%", transform: shot.zoom && !tall ? `scale(${interpolate(local, [0, s(shot.dur)], [1 + (shot.zoom[2] - 1) * 0.35, shot.zoom[2]], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.sin) })})` : undefined }}>
-                  <OffthreadVideo src={staticFile(`clips/${shot.clip}.mp4`)} startFrom={s(shot.from)} muted style={{ width: "100%", height: "100%", objectFit: tall ? "cover" : undefined, objectPosition: tall ? `${shot.focus ?? 50}% 50%` : undefined }} />
-                </div>
+              <Sequence key={`${shot.src}-${shot.at}`} from={s(shot.at)} durationInFrames={Math.max(1, s(shot.dur))} layout="none">
+                <Img
+                  src={staticFile(`stills/${shot.src}`)}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: fadeIn * fadeOut, transform: `scale(${zoom})`, transformOrigin: shot.origin ?? "58% 40%" }}
+                />
               </Sequence>
             );
           })}
-          {dim > 0 && <AbsoluteFill style={{ background: `rgba(7,7,12,${dim})` }} />}
         </div>
       </div>
     </AbsoluteFill>
   );
 }
 
-function Kicker({ at, out, children, y }: { at: number; out?: number; children: ReactNode; y: number }) {
+function Caption({ at, out, children }: { at: number; out?: number; children: ReactNode }) {
+  const { captionTop, vertical } = useStage();
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start", top: y }}>
-      <Line at={at} out={out} style={{ fontFamily: SANS, fontSize: useVertical() ? 34 : 26, fontWeight: 500, letterSpacing: "0.02em", color: SOFT }}>
+    <AbsoluteFill style={{ alignItems: "center", top: captionTop, height: vertical ? 56 : 40 }}>
+      <Line at={at} out={out} style={{ fontFamily: SANS, fontWeight: 500, fontSize: vertical ? 30 : 26, color: INK2, textAlign: "center" }}>
         {children}
       </Line>
     </AbsoluteFill>
   );
 }
 
-function Keycap({ label, at, wide }: { label: string; at: number; wide?: boolean }) {
+function Keycap({ label, at }: { label: string; at: number }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const pop = spring({ frame: frame - s(at), fps, config: { damping: 14, stiffness: 160 } });
-  const press = interpolate(frame, [s(at + 1.5), s(at + 1.62), s(at + 1.8)], [0, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const vertical = useVertical();
+  const pop = spring({ frame: frame - s(at), fps, config: { damping: 16, stiffness: 140 } });
+  const press = interpolate(frame, [s(at + 0.85), s(at + 0.96), s(at + 1.12)], [0, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const size = vertical ? 148 : 136;
   return (
     <div
       style={{
-        width: wide ? 200 : 170,
-        height: 170,
-        borderRadius: 36,
+        width: size,
+        height: size,
+        borderRadius: 26,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontFamily: SANS,
-        fontSize: 84,
+        fontFamily: DISPLAY,
+        fontSize: size * 0.46,
         fontWeight: 500,
-        color: TEXT,
-        background: "linear-gradient(180deg, #23232f 0%, #15151d 100%)",
-        boxShadow: `0 ${14 - press * 10}px 0 #0b0b10, 0 ${30 - press * 18}px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.12), 0 0 ${press * 80}px rgba(139,92,246,${press * 0.6})`,
-        transform: `translateY(${press * 10}px) scale(${pop})`,
-        opacity: Math.min(1, pop * 1.4),
+        color: INK,
+        background: "#fffcf8",
+        border: "1px solid rgba(17,19,24,0.14)",
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.9), 0 ${8 - press * 5}px 0 #e4e0d8, 0 ${16 - press * 8}px 28px rgba(17,19,24,0.08)`,
+        transform: `translateY(${press * 6}px) scale(${Math.min(1, pop)})`,
+        opacity: Math.min(1, pop * 1.5),
       }}
     >
       {label}
@@ -180,242 +179,181 @@ function Keycap({ label, at, wide }: { label: string; at: number; wide?: boolean
   );
 }
 
-function Bar({ label, value, at, color, sub }: { label: string; value: number; at: number; color: string; sub: string }) {
-  const frame = useCurrentFrame();
-  const v = interpolate(frame, [s(at), s(at + 1.6)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-  const shown = Math.round(value * v);
-  const appear = useIn(at - 0.4, 0.7);
-  return (
-    <div style={{ opacity: appear, transform: `translateY(${(1 - appear) * 14}px)`, marginBottom: 46 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontFamily: SANS, marginBottom: 14 }}>
-        <div>
-          <div style={{ fontSize: 28, fontWeight: 600, color: TEXT }}>{label}</div>
-          <div style={{ fontSize: 20, color: SOFT, marginTop: 4 }}>{sub}</div>
-        </div>
-        <div style={{ fontFamily: SERIF, fontSize: 96, lineHeight: 1, color: TEXT, fontVariantNumeric: "tabular-nums" }}>{shown}%</div>
-      </div>
-      <div style={{ height: 14, borderRadius: 7, background: "rgba(255,255,255,0.07)", overflow: "hidden" }}>
-        <div style={{ width: `${value * v}%`, height: "100%", borderRadius: 7, background: color, boxShadow: `0 0 30px ${color}` }} />
-      </div>
-    </div>
-  );
-}
-
-function Chip({ at, children }: { at: number; children: ReactNode }) {
-  const v = useIn(at, 0.7);
-  return (
-    <div style={{ opacity: v, transform: `translateY(${(1 - v) * 12}px)`, padding: "14px 24px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.04)", fontFamily: SANS, fontSize: 22, color: TEXT, whiteSpace: "nowrap" }}>
-      {children}
-    </div>
-  );
-}
-
-function Statement({ children, size }: { children: ReactNode; size: number }) {
-  return <div style={{ fontFamily: SERIF, fontSize: size, lineHeight: 1.08, color: TEXT, letterSpacing: "-0.01em", textAlign: "center" }}>{children}</div>;
-}
-
 export const Launch = () => {
   const vertical = useVertical();
-  const winW = vertical ? 940 : 1440;
-  const big = vertical ? 92 : 104;
+  const big = vertical ? 60 : 80;
   return (
-    <AbsoluteFill style={{ background: INK }}>
-      <Audio src={staticFile("soundtrack.wav")} />
-      <Atmosphere />
+    <AbsoluteFill style={{ background: GROUND }}>
+      <Audio src={staticFile("vo/narration-mix.wav")} />
+      <Audio src={staticFile("bed-mix.wav")} volume={bedVolume} />
 
-      {/* 1. Cold open: where your work usually lives. */}
-      <Sequence from={0} durationInFrames={s(8.2)}>
-        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 18, padding: vertical ? 80 : 0 }}>
-          <Line at={0.9} out={7.2}>
+      <Sequence from={0} durationInFrames={s(7.1)}>
+        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 14, padding: vertical ? 72 : 160 }}>
+          <Line at={0.15} out={6.45}>
             <Statement size={big}>Your plans. Your notes.</Statement>
           </Line>
-          <Line at={2.6} out={7.2}>
-            <Statement size={big}>
-              <i style={{ color: SOFT }}>The work you care about most.</i>
-            </Statement>
+          <Line at={1.35} out={6.45}>
+            <Statement size={big}>The work you care about most.</Statement>
           </Line>
-          <Line at={4.6} out={7.2} style={{ marginTop: 34 }}>
-            <div style={{ fontFamily: SANS, fontSize: vertical ? 34 : 32, color: SOFT }}>Usually, on someone else's server.</div>
+          <Line at={3.75} out={6.5} style={{ marginTop: 18 }}>
+            <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: vertical ? 30 : 32, color: INK2 }}>Usually, on someone else's server.</div>
           </Line>
         </AbsoluteFill>
       </Sequence>
 
-      {/* 2. The turn. */}
-      <Sequence from={s(8)} durationInFrames={s(3.6)}>
-        <Reveal vertical={vertical} />
+      <Sequence from={s(6.85)} durationInFrames={s(6.5)}>
+        <Reveal />
       </Sequence>
 
-      {/* 3. The workspace, for real. */}
-      <Sequence from={s(11.2)} durationInFrames={s(9.6)}>
+      <Sequence from={s(13.2)} durationInFrames={s(8.15)}>
         <AppWindow
-          start={0}
-          end={9.6}
-          width={winW}
-          tall={vertical}
-          y={vertical ? 70 : 30}
           shots={[
-            { clip: "home-dark", from: 1.6, at: 0, dur: 2.2, focus: 22 },
-            { clip: "board-dark", from: 0.7, at: 2.2, dur: 3.4, focus: 32 },
-            { clip: "sprints-dark", from: 0.5, at: 5.6, dur: 1.9, focus: 25 },
-            { clip: "page-dark", from: 1.4, at: 7.5, dur: 2.1, focus: 50 },
+            { src: "board.webp", at: 0.1, dur: 3.15, origin: "50% 46%", zoom: 1.02 },
+            { src: "sprints.webp", at: 2.9, dur: 2.4, origin: "50% 40%", zoom: 1.02 },
+            { src: "pages.webp", at: 4.95, dur: 3.15, origin: "50% 46%", zoom: 1.02 },
           ]}
         />
-        <Kicker at={0.4} out={4.0} y={vertical ? 200 : 44}>Issues · Board · Sprints · Handbook</Kicker>
-        <Kicker at={4.4} out={9.0} y={vertical ? 200 : 44}>Saved to one file, on your Mac.</Kicker>
+        <Caption at={0.25} out={4.55}>A board, sprints, a roadmap, and a wiki.</Caption>
+        <Caption at={4.8} out={7.7}>One quiet window. One file you own.</Caption>
       </Sequence>
 
-      {/* 4. ⌘J. */}
-      <Sequence from={s(20.6)} durationInFrames={s(3.8)}>
-        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 28, flexDirection: "column" }}>
-          <div style={{ display: "flex", gap: 28 }}>
-            <Keycap label="⌘" at={0.3} />
-            <Keycap label="J" at={0.55} />
-          </div>
-          <Line at={1.2} out={3.2} style={{ marginTop: 40 }}>
-            <Statement size={vertical ? 64 : 60}>
-              <i style={gradientText}>Just say it.</i>
-            </Statement>
-          </Line>
-        </AbsoluteFill>
+      <Sequence from={s(21.15)} durationInFrames={s(3.85)}>
+        <Keys />
       </Sequence>
-      <Sequence from={s(24.3)} durationInFrames={s(8.6)}>
-        <AppWindow
-          start={0}
-          end={8.6}
-          width={winW}
-          tall={vertical}
-          y={vertical ? 70 : 30}
-          push={0.05}
-          shots={[
-            { clip: "assistant-create-dark", from: 2.7, at: 0, dur: 3.6, zoom: [99, 74, 1.45], focus: 100 },
-            { clip: "assistant-plan-dark", from: 3.4, at: 3.6, dur: 5.0, zoom: [99, 76, 1.42], focus: 100 },
-          ]}
-        />
-        <Kicker at={0.4} out={3.2} y={vertical ? 200 : 44}>Type what you want.</Kicker>
-        <Kicker at={3.7} out={6.2} y={vertical ? 200 : 44}>See the plan before anything changes.</Kicker>
-        <Kicker at={6.5} out={8.1} y={vertical ? 200 : 44}>Undo any of it.</Kicker>
+      <Sequence from={s(21.62)} durationInFrames={s(0.2)}>
+        <Audio src={staticFile("click.wav")} volume={0.35} />
       </Sequence>
 
-      {/* 5. The model. */}
-      <Sequence from={s(32.8)} durationInFrames={s(11)}>
-        <ModelScene vertical={vertical} />
+      <Sequence from={s(24.85)} durationInFrames={s(5.45)}>
+        <AppWindow shots={[{ src: "assistant.webp", at: 0, dur: 5.4, origin: "50% 48%", zoom: 1.02 }]} />
+        <Caption at={0.3} out={2.5}>A plan, before anything changes.</Caption>
+        <Caption at={2.7} out={5.05}>And one undo, after.</Caption>
       </Sequence>
 
-      {/* 6. What it isn't. */}
-      <Sequence from={s(43.8)} durationInFrames={s(5.5)}>
-        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 6 }}>
-          <Line at={0.25} out={4.9}>
-            <Statement size={big * 1.15}>No account.</Statement>
-          </Line>
-          <Line at={1.45} out={4.9}>
-            <Statement size={big * 1.15}>No cloud.</Statement>
-          </Line>
-          <Line at={2.5} out={4.9}>
-            <Statement size={big * 1.15}>
-              <i style={gradientText}>Free and open source.</i>
-            </Statement>
-          </Line>
-        </AbsoluteFill>
+      <Sequence from={s(30.15)} durationInFrames={s(7.2)}>
+        <Model />
       </Sequence>
 
-      {/* 7. End card. */}
-      <Sequence from={s(49.2)} durationInFrames={s(8.8)}>
-        <EndCard vertical={vertical} />
+      <Sequence from={s(37.15)} durationInFrames={s(5.35)}>
+        <Negatives size={vertical ? 72 : 88} />
       </Sequence>
 
-      <Grain />
+      <Sequence from={s(42.35)} durationInFrames={s(5.65)}>
+        <EndCard />
+      </Sequence>
     </AbsoluteFill>
   );
 };
 
-function Reveal({ vertical }: { vertical: boolean }) {
+function Reveal() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const pop = spring({ frame: frame - s(0.1), fps, config: { damping: 16, stiffness: 120 } });
-  const out = useOut(3.0, 0.6);
-  const glow = interpolate(frame, [0, s(1.4)], [0, 1], { extrapolateRight: "clamp" });
+  const vertical = useVertical();
+  const pop = spring({ frame: frame - s(0.08), fps, config: { damping: 18, stiffness: 120 } });
+  const out = useOut(5.85, 0.45);
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", flexDirection: "column", opacity: out }}>
-      <div style={{ position: "absolute", width: 700, height: 700, borderRadius: "50%", background: `radial-gradient(circle, rgba(91,108,255,${0.35 * glow}) 0%, transparent 65%)` }} />
-      <Img src={staticFile("icon.png")} style={{ width: 210, height: 210, transform: `scale(${pop})`, filter: `drop-shadow(0 30px 60px rgba(91,108,255,0.45))` }} />
-      <Line at={0.35} style={{ marginTop: 26 }}>
-        <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: vertical ? 84 : 92, letterSpacing: "-0.04em", color: TEXT }}>Hermione</div>
+      <Img src={staticFile("icon.png")} style={{ width: vertical ? 148 : 168, height: vertical ? 148 : 168, transform: `scale(${pop})`, filter: "drop-shadow(0 16px 28px rgba(17,19,24,0.16))" }} />
+      <Line at={0.28} style={{ marginTop: 22 }}>
+        <div style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: vertical ? 72 : 84, letterSpacing: "-0.04em", color: INK }}>Hermione</div>
       </Line>
-      <Line at={0.75}>
-        <Statement size={vertical ? 64 : 64}>
-          <i style={gradientText}>lives on your Mac.</i>
-        </Statement>
+      <Line at={1.05}>
+        <Statement size={vertical ? 36 : 40}>On your Mac, iPad, and iPhone.</Statement>
+      </Line>
+      <Line at={4.3} style={{ marginTop: 8 }}>
+        <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: vertical ? 26 : 28, color: INK2 }}>End to end encrypted.</div>
       </Line>
     </AbsoluteFill>
   );
 }
 
-function ModelScene({ vertical }: { vertical: boolean }) {
-  const out = useOut(10.4, 0.6);
+function Keys() {
+  const vertical = useVertical();
+  const out = useOut(3.25, 0.4);
   return (
-    <AbsoluteFill style={{ opacity: out }}>
-      <AppWindow start={0} end={11} width={vertical ? 1000 : 1440} y={vertical ? 0 : 30} dim={0.82} push={0.02} shots={[{ clip: "models-dark", from: 0.4, at: 0, dur: 5.6 }, { clip: "models-dark", from: 0.4, at: 5.6, dur: 5.4 }]} />
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
-        <div style={{ width: vertical ? 880 : 1180 }}>
-          <Line at={0.3}>
-            <div style={{ fontFamily: SERIF, fontSize: vertical ? 64 : 72, color: TEXT, lineHeight: 1.05, marginBottom: 56 }}>
-              A small model, <i style={gradientText}>trained for one job.</i>
-            </div>
-          </Line>
-          <Bar label="Qwen3.5 2B, as it comes" sub="Exact tool calls on 500 held-out requests" value={47} at={3.0} color="rgba(242,241,247,0.45)" />
-          <Bar label="Hermione 2B" sub="The same model, fine-tuned on Hermione's 19 tools" value={93} at={4.6} color={`linear-gradient(90deg, ${INDIGO}, ${VIOLET})`} />
-          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10 }}>
-            <Chip at={7.2}>1.3 GB, 4-bit</Chip>
-            <Chip at={7.45}>Runs on Apple silicon</Chip>
-            <Chip at={7.7}>Signed and checksum-verified</Chip>
-            <Chip at={7.95}>Works offline</Chip>
-          </div>
-        </div>
-      </AbsoluteFill>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 36, opacity: out }}>
+      <div style={{ display: "flex", gap: vertical ? 22 : 18 }}>
+        <Keycap label="⌘" at={0.12} />
+        <Keycap label="J" at={0.28} />
+      </div>
+      <Line at={1.15}>
+        <Statement size={vertical ? 36 : 40}>Say it the way you'd tell a teammate.</Statement>
+      </Line>
     </AbsoluteFill>
   );
 }
 
-function EndCard({ vertical }: { vertical: boolean }) {
+function Model() {
+  const vertical = useVertical();
+  const out = useOut(6.55, 0.45);
+  const number = useIn(2.95, 0.5);
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", opacity: out, padding: vertical ? 64 : 80 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: vertical ? 860 : 980 }}>
+        <Line at={0.2}>
+          <Statement size={vertical ? 46 : 54}>A small model, trained for one job.</Statement>
+        </Line>
+        <div style={{ marginTop: 28, opacity: number, transform: `translateY(${(1 - number) * 10}px)`, display: "flex", alignItems: "flex-end" }}>
+          <span style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: vertical ? 128 : 152, letterSpacing: "-0.05em", lineHeight: 0.85, color: INK }}>95.8</span>
+          <span style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: vertical ? 56 : 64, color: ACCENT, lineHeight: 1, marginBottom: 8 }}>%</span>
+        </div>
+        <Line at={3.15} style={{ marginTop: 18 }}>
+          <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: vertical ? 26 : 28, color: INK2 }}>exact, on 240 requests it never saw</div>
+        </Line>
+        <Line at={4.85} style={{ marginTop: 10 }}>
+          <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: vertical ? 26 : 28, color: INK }}>It never leaves your Mac.</div>
+        </Line>
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+function Negatives({ size }: { size: number }) {
+  const out = useOut(4.85, 0.4);
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 8, opacity: out }}>
+      <Line at={0.2}>
+        <Statement size={size}>No account.</Statement>
+      </Line>
+      <Line at={1.45}>
+        <Statement size={size}>No cloud.</Statement>
+      </Line>
+      <Line at={2.8}>
+        <Statement size={size} color={ACCENT}>Free and open source.</Statement>
+      </Line>
+    </AbsoluteFill>
+  );
+}
+
+function EndCard() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const vertical = useVertical();
   const pop = spring({ frame: frame - s(0.1), fps, config: { damping: 18, stiffness: 110 } });
-  const fade = interpolate(frame, [s(7.4), s(8.8)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", flexDirection: "column", opacity: fade }}>
-      <Img src={staticFile("icon.png")} style={{ width: 150, height: 150, transform: `scale(${pop})`, filter: "drop-shadow(0 24px 50px rgba(91,108,255,0.45))" }} />
-      <Line at={0.3} style={{ marginTop: 18 }}>
-        <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 80, letterSpacing: "-0.04em", color: TEXT }}>Hermione</div>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", flexDirection: "column" }}>
+      <Img src={staticFile("icon.png")} style={{ width: 120, height: 120, transform: `scale(${pop})`, filter: "drop-shadow(0 14px 24px rgba(17,19,24,0.14))" }} />
+      <Line at={0.28} style={{ marginTop: 18 }}>
+        <div style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: vertical ? 64 : 72, letterSpacing: "-0.04em", color: INK }}>Hermione</div>
       </Line>
-      <Line at={0.6}>
-        <Statement size={vertical ? 60 : 58}>
-          <i style={{ color: SOFT }}>Your work, on your Mac.</i>
-        </Statement>
+      <Line at={0.55}>
+        <Statement size={vertical ? 36 : 40} color={INK2}>Your work, on your Mac.</Statement>
       </Line>
-      <Line at={2.0} style={{ marginTop: 54 }}>
-        <div style={{ fontFamily: SANS, fontSize: 24, color: SOFT, letterSpacing: "0.04em", textAlign: "center" }}>
-          Free for macOS · Apache-2.0 · ansarbuilds.dev/hermione
-        </div>
+      <Line at={1.9} style={{ marginTop: 36 }}>
+        <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 22, color: INK2 }}>ansarbuilds.dev/p/hermione</div>
       </Line>
     </AbsoluteFill>
   );
 }
 
-/** A silent loop for the README and the portfolio hero: the board, then the assistant. */
+/** Silent loop for a hero: the board, then the plan. */
 export const Loop = () => (
-  <AbsoluteFill style={{ background: INK }}>
-    <Atmosphere strength={0.8} />
+  <AbsoluteFill style={{ background: GROUND }}>
     <AppWindow
-      start={-2}
-      end={LOOP_SECONDS + 1}
-      width={1680}
-      push={0.025}
       shots={[
-        { clip: "board-dark", from: 0.7, at: 0, dur: 4.2 },
-        { clip: "assistant-create-dark", from: 2.2, at: 4.2, dur: 4.4 },
-        { clip: "assistant-plan-dark", from: 3.4, at: 8.6, dur: 5.4 },
+        { src: "board.webp", at: 0, dur: 6.3, origin: "50% 46%", zoom: 1.02 },
+        { src: "assistant.webp", at: 6, dur: 6, origin: "50% 48%", zoom: 1.02 },
       ]}
     />
-    <Grain />
   </AbsoluteFill>
 );

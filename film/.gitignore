@@ -2,3 +2,5 @@ node_modules/
 out/
 footage/
 public/clips/
+public/vo/narration-mix.wav
+public/bed-mix.wav
