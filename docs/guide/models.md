@@ -23,6 +23,48 @@ Apple silicon GPU. Nothing you type goes anywhere.
 Both are on Hugging Face at
 [ansarbuilds/hermione-models](https://huggingface.co/ansarbuilds/hermione-models).
 
+## How a request is routed
+
+Every prompt you type in **⌘J** (or send from an external AI app via MCP) goes
+through the same safety and validation pipeline:
+
+```mermaid
+flowchart LR
+  U["You press ⌘J<br/>(or external MCP client)"] --> P{"Built-in engine<br/>(<5 ms, offline)"}
+  P -->|"Matched"| EX["Tool Executor<br/>Plan if >5 · Max 25 · 1-click Undo"]
+  P -->|"Looser / multi-step"| M{"Model backend"}
+  M -->|"Offline (54 tools)"| M1["Hermione AI 2B v2<br/>1.32 GB · 95.8% exact"]
+  M -->|"Web enabled (56 tools)"| M2["Hermione AI 2B + Web v2<br/>1.32 GB · 96.7% exact"]
+  M -->|"Free BYO"| M3["Your Ollama / LM Studio<br/>or llama-server"]
+  M1 & M2 & M3 --> EX
+  EX --> R["packages/core<br/>Workflow rules & permissions"] --> S["hermione-store + hermione-sync"]
+```
+
+## Model benchmarks (v2 vs base vs 4B)
+
+Every candidate model must clear an **85% exact-match release gate** on 240
+unseen requests before it can be signed and published.
+
+![Hermione AI v2 model benchmarks against the 85% release gate](img/model-benchmarks-v2.svg)
+
+| Model | Tools | Exact match (240 unseen) | Right tool | Size (Q4_K_M) | Status |
+| --- | --- | --- | --- | --- | --- |
+| **Hermione AI 2B + Web v2** | 56 (54 workspace + 2 web) | **96.7%** | 99.2% | 1.32 GB | **Shipped** |
+| **Hermione AI 2B v2** | 54 workspace | **95.8%** | **100%** | 1.32 GB | **Shipped** |
+| Qwen3-4B (QLoRA) | 54 workspace | 74.8% | — | ~2.5 GB | Held back (<85% gate: template mismatch) |
+| Qwen3.5-2B + Web (untrained base) | 56 | 52.1% | — | 1.32 GB | Baseline |
+| Qwen3.5-2B (untrained base) | 54 | 42.5% | — | 1.32 GB | Baseline |
+
+### Training & verification pipeline
+
+| Stage | Detail |
+| --- | --- |
+| **Dataset** | 30,000 generated conversations per variant (28,800 train / 600 val / 600 test) from `packages/core/src/assistant/tools.ts` |
+| **Fine-tuning** | Unsloth 4-bit QLoRA (`r=32`, ~0.98% trainable parameters) with response-only loss masking on Runpod A40 / L40S GPUs |
+| **Export** | Merge LoRA → FP16 → GGUF → `Q4_K_M` quantization via CUDA-built `llama.cpp` |
+| **Release gate** | Deterministic eval (`temperature=0`); must clear 85% exact match |
+| **Distribution** | Hosted on Hugging Face; `models.json` signed offline with Ed25519; every download SHA-256 verified |
+
 ## How good is it?
 
 *The breakdown below is from the first Hermione AI 2B (19 workspace tools,

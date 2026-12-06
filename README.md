@@ -5,9 +5,9 @@
 <h1 align="center">Hermione</h1>
 
 <p align="center">
-  <b>Your work, on your Mac.</b><br>
-  A project tracker and wiki in one app, kept in a single file you own,<br>
-  with an assistant and a small trained model that run offline.
+  <b>Your work, on your Mac, iPad &amp; iPhone.</b><br>
+  A local-first project tracker and wiki in one app, synced end-to-end encrypted across your Apple devices,<br>
+  with an offline assistant, custom 2B AI models, and MCP support.
 </p>
 
 <p align="center">
@@ -87,7 +87,58 @@ turn it fully on or off. [Appearance](docs/guide/settings.md#appearance)
   </tr>
 </table>
 
-## The assistant
+## What you can do across devices
+
+| Capability | Mac | iPad | iPhone | AI apps via MCP |
+| --- | --- | --- | --- | --- |
+| **Planning** (board, backlog, sprints, roadmap, releases) | Full (keyboard + drag) | Full (touch + swipe + Move sheet) | Full (compact mobile nav + swipe) | Read & update via 54 tools |
+| **Wiki & docs** (Markdown, Visual editor, Mermaid, backlinks) | Full | Full | Full | Create, read, update, search |
+| **Reports & goals** (burndown, cycle time, cumulative flow) | Full | Full | Full | Summarize & catch-up |
+| **E2EE Automerge sync** (LAN Wi-Fi + blind relay) | Live | Live | Live | Live via Mac workspace |
+| **On-device AI (`⌘J`)** | Instant parser + Hermione AI 2B + BYO | Instant offline parser | Instant offline parser | Host app's own LLM |
+| **Native OS integration** | Spotlight, Quick Capture (`⇧⌘Space`), menus | Share Sheet, Widgets, Siri/Shortcuts | Share Sheet, Widgets, Siri/Shortcuts | Local socket (no API key) |
+| **Price** | Free (Apache-2.0) | **100% Free ($0)** | **100% Free ($0)** | Free |
+
+## How sync connects Mac, iPad & iPhone
+
+Devices sync offline-first with **Automerge CRDTs** and **end-to-end encryption**
+(vault keys stay in macOS / iOS Keychain and never touch the relay). On the same
+Wi-Fi, devices sync directly; away from home, they exchange sealed envelopes
+through `hermione-relay` (Rust + SQLite), which you can self-host for **$0/month**
+on your Mac via `launchd` + a Cloudflare Named Tunnel.
+
+```mermaid
+flowchart LR
+  subgraph Devices["Your devices (Keys stay in OS Keychain)"]
+    MAC["Mac App<br/>Tauri 2 · hermione-store + hermione-sync"]
+    IPAD["iPad App<br/>Tauri 2 iOS · Widgets · Share Sheet"]
+    IPHONE["iPhone App<br/>Tauri 2 iOS · Quick Capture · Shortcuts"]
+  end
+
+  MAC <-->|"Direct Wi-Fi LAN sync"| IPAD
+  MAC <-->|"Direct Wi-Fi LAN sync"| IPHONE
+
+  subgraph Relay["Zero-Knowledge Sync Relay ($0/mo self-hosted or VPS)"]
+    CF["Cloudflare Named Tunnel<br/>HTTPS + WebSocket"]
+    HR["hermione-relay (Rust)<br/>127.0.0.1:8787"]
+    DB[("relay.sqlite3<br/>Encrypted envelopes only")]
+    CF <--> HR <--> DB
+  end
+
+  MAC <-->|"Sealed Automerge deltas"| CF
+  IPAD <-->|"Sealed Automerge deltas"| CF
+  IPHONE <-->|"Sealed Automerge deltas"| CF
+```
+
+| Hosting option | Monthly cost | Uptime | Notes |
+| --- | --- | --- | --- |
+| **Mac + `launchd` + Cloudflare Named Tunnel** | **$0 / mo** | While your Mac is awake | Permanent hostname (`sync.yourdomain.dev`), zero cloud bill |
+| **Docker + Caddy on a small VPS** | ~$4–6 / mo | 24/7 | Always-on even when Mac is asleep |
+| **Railway / Fly.io** | ~$5 / mo | 24/7 | Managed container with persistent SQLite volume |
+
+Full pairing sequence, threat model & setup guide: [Sync across Mac, iPad & iPhone](docs/guide/sync.md) · [Relay API](docs/relay.md).
+
+## The assistant & AI models
 
 Press **⌘J**. A built-in engine answers common requests offline in
 milliseconds. Anything it can't place goes to a model: **Hermione AI** on your
@@ -110,17 +161,36 @@ with their own model and no API key; changes show at once and Undo takes them ba
   <img src="docs/screenshots/full/assistant-plan-light.webp" alt="The assistant showing a plan of six changes">
 </picture>
 
-## Hermione AI
+## Hermione AI & model routing
+
+Press **⌘J** and Hermione routes your request through a fast, safe pipeline:
+
+```mermaid
+flowchart LR
+  U["⌘J prompt (or MCP client)"] --> P{"Built-in engine<br/>(<5 ms, offline)"}
+  P -->|Matched| EX["Tool Executor<br/>Plan >5 · Max 25 · 1-click Undo"]
+  P -->|Complex / multi-step| M{"Local LLM backend"}
+  M -->|54 tools| M1["Hermione AI 2B v2<br/>1.32 GB · 95.8% exact"]
+  M -->|56 tools + Web| M2["Hermione AI 2B + Web v2<br/>1.32 GB · 96.7% exact"]
+  M -->|Free BYO| M3["Ollama / LM Studio / llama.cpp"]
+  M1 & M2 & M3 --> EX --> R["packages/core (rules)"] --> S["hermione-store + sync"]
+```
 
 A 2B model trained for one job: turning what you type into Hermione's tool
-calls. Qwen3.5-2B, fine-tuned with QLoRA on 30,000 generated conversations,
-quantised to Q4_K_M (1.3 GB), and run by a bundled `llama-server` on
-`127.0.0.1`. The model list is Ed25519-signed and every file is SHA-256 checked.
+calls. Qwen3.5-2B, fine-tuned with Unsloth QLoRA (`r=32`) on 30,000 generated
+conversations, quantised to `Q4_K_M` (1.32 GB), and run by a bundled
+`llama-server` on `127.0.0.1`. The model list is Ed25519-signed and every file
+is SHA-256 checked.
 
-| Exact match on held-out requests | |
-| --- | --- |
-| **Hermione AI 2B** (all 54 tools, Nov 30 2026) | **95.8%** (100% right tools; the untrained model gets 42.5%) |
-| **Hermione AI 2B + Web** (all 54 tools plus web search, Nov 30 2026) | **96.7%** (99.2% right tools; the untrained model gets 52.1%) |
+![Hermione AI v2 model benchmarks against the 85% release gate](docs/guide/img/model-benchmarks-v2.svg)
+
+| Model | Tools | Exact match (240 unseen) | Right tool | Size | Status |
+| --- | --- | --- | --- | --- | --- |
+| **Hermione AI 2B + Web v2** | 56 (54 workspace + 2 web) | **96.7%** | 99.2% | 1.32 GB | **Shipped** |
+| **Hermione AI 2B v2** | 54 workspace | **95.8%** | **100%** | 1.32 GB | **Shipped** |
+| Qwen3-4B (QLoRA) | 54 workspace | 74.8% | — | ~2.5 GB | Held back (<85% gate) |
+| Qwen3.5-2B + Web (base) | 56 | 52.1% | — | 1.32 GB | Baseline |
+| Qwen3.5-2B (base) | 54 | 42.5% | — | 1.32 GB | Baseline |
 
 Weights, model card and checksums: [Hugging Face](https://huggingface.co/ansarbuilds/hermione-models) ·
 [Models](docs/guide/models.md) · [Train your own](docs/guide/train-your-own.md)
@@ -153,6 +223,7 @@ and in this repository under [`docs/guide`](docs/guide):
 [Models](docs/guide/models.md) ·
 [Train your own](docs/guide/train-your-own.md) ·
 [Architecture](docs/guide/architecture.md) ·
+[Sync](docs/guide/sync.md) ·
 [Privacy and security](docs/guide/privacy-and-security.md) ·
 [Pro](docs/guide/pro.md) ·
 [FAQ](docs/guide/faq.md) ·
@@ -180,12 +251,13 @@ version (`apps/web`) still runs with `pnpm dev:web` on http://localhost:3000.
 | --- | --- |
 | `apps/app` | The interface (React, Vite) the Mac app shows |
 | `apps/web` | Components and actions `apps/app` reuses; the older Next.js version |
-| `apps/desktop` | The Tauri 2 shell in Rust: menus, Spotlight, the model runtime |
+| `apps/desktop` | The Tauri 2 shell in Rust (Mac, iPad & iPhone): menus, Spotlight, model runtime, MCP, sync |
+| `apps/desktop/ios` | Native Swift extensions for iPad & iPhone: Share Sheet, Widgets, App Intents, App Group |
 | `packages/domain` | Types, permissions, the sample workspace |
 | `packages/core` | Every rule for changing a workspace, the assistant, reports, import, export |
 | `crates/hermione-store` | The data folder in Rust: atomic writes, backups, a lock |
-| `crates/hermione-sync` | The workspace as Automerge documents, for sync (not switched on yet) |
-| `crates/hermione-relay` | The sync relay and its Docker image ([docs/relay.md](docs/relay.md)) |
+| `crates/hermione-sync` | Live Automerge CRDT + E2EE sync engine across Mac, iPad & iPhone |
+| `crates/hermione-relay` | Zero-knowledge sync relay (`launchd` + Cloudflare Tunnel $0/mo or Docker, [docs/relay.md](docs/relay.md)) |
 | `ml/` | Dataset generator, QLoRA training, evaluation, GGUF export |
 | `film/` | The launch film, made with Remotion from real screen recordings |
 | `docs/guide/` | The user guide; `docs/site/` builds it into the docs website |

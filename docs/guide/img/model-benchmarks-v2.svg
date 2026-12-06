@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" font-family="Inter, -apple-system, Segoe UI, sans-serif" role="img" aria-label="Hermione AI v2 model benchmarks: exact-match accuracy across 240 unseen requests against the 85% release gate">
+<style>
+  .t{fill:#1b1b24}
+  .s{fill:#6b6b7b}
+  .g{stroke:#e6e6ee}
+  .gate{stroke:#d97706;stroke-dasharray:5 4;stroke-width:1.5}
+  .gate-t{fill:#b45309}
+  .base{fill:#c9c9d6}
+  .fail{fill:#f59e0b}
+  .pass{fill:#5b6cff}
+  .tool{fill:#10b981}
+  @media (prefers-color-scheme:dark){
+    .t{fill:#ecebf3}
+    .s{fill:#9a9aab}
+    .g{stroke:#2a2a36}
+    .gate{stroke:#fbbf24}
+    .gate-t{fill:#fbbf24}
+    .base{fill:#4a4a5a}
+    .fail{fill:#f59e0b}
+    .pass{fill:#8b8fff}
+    .tool{fill:#34d399}
+  }
+</style>
+<text x="0" y="24" class="t" font-size="18" font-weight="600">Hermione AI v2 · Exact-match accuracy on 240 unseen requests</text>
+<text x="0" y="46" class="s" font-size="13">Strict scoring: exact tool name + exact arguments, keys, statuses and dates. Release gate: 85%.</text>
+
+<!-- Grid lines: 0% at x=230, 100% at x=770 (width = 540px, 5.4px per %) -->
+<line x1="230" y1="68" x2="230" y2="310" class="g"/>
+<text x="230" y="330" class="s" font-size="12" text-anchor="middle">0%</text>
+<line x1="365" y1="68" x2="365" y2="310" class="g"/>
+<text x="365" y="330" class="s" font-size="12" text-anchor="middle">25%</text>
+<line x1="500" y1="68" x2="500" y2="310" class="g"/>
+<text x="500" y="330" class="s" font-size="12" text-anchor="middle">50%</text>
+<line x1="635" y1="68" x2="635" y2="310" class="g"/>
+<text x="635" y="330" class="s" font-size="12" text-anchor="middle">75%</text>
+<line x1="770" y1="68" x2="770" y2="310" class="g"/>
+<text x="770" y="330" class="s" font-size="12" text-anchor="middle">100%</text>
+
+<!-- 85% release gate line: 230 + 85*5.4 = 689 -->
+<line x1="689" y1="64" x2="689" y2="312" class="gate"/>
+<text x="689" y="58" class="gate-t" font-size="11" font-weight="600" text-anchor="middle">85% gate</text>
+
+<!-- Row 1: Hermione AI 2B + Web v2 (96.7%) -->
+<text x="218" y="96" class="t" font-size="13" font-weight="600" text-anchor="end">Hermione AI 2B + Web v2</text>
+<text x="218" y="112" class="s" font-size="11" text-anchor="end">56 tools · 1.32 GB · Shipped</text>
+<rect x="230" y="84" width="522.2" height="22" rx="4" class="pass"/>
+<text x="760" y="100" class="t" font-size="13" font-weight="700">96.7%</text>
+
+<!-- Row 2: Hermione AI 2B v2 (95.8%) -->
+<text x="218" y="144" class="t" font-size="13" font-weight="600" text-anchor="end">Hermione AI 2B v2</text>
+<text x="218" y="160" class="s" font-size="11" text-anchor="end">54 tools · 100% right tool · Shipped</text>
+<rect x="230" y="132" width="517.3" height="22" rx="4" class="pass"/>
+<text x="755" y="148" class="t" font-size="13" font-weight="700">95.8%</text>
+
+<!-- Row 3: Qwen3-4B QLoRA (74.8%, held back) -->
+<text x="218" y="192" class="t" font-size="13" text-anchor="end">Qwen3-4B (QLoRA)</text>
+<text x="218" y="208" class="s" font-size="11" text-anchor="end">Held back · template mismatch</text>
+<rect x="230" y="180" width="403.9" height="22" rx="4" class="fail"/>
+<text x="642" y="196" class="t" font-size="13" font-weight="600">74.8%</text>
+
+<!-- Row 4: Qwen3.5-2B + Web base (52.1%) -->
+<text x="218" y="240" class="t" font-size="13" text-anchor="end">Qwen3.5-2B + Web (base)</text>
+<text x="218" y="256" class="s" font-size="11" text-anchor="end">Untrained baseline · 56 tools</text>
+<rect x="230" y="228" width="281.3" height="22" rx="4" class="base"/>
+<text x="519" y="244" class="s" font-size="13" font-weight="600">52.1%</text>
+
+<!-- Row 5: Qwen3.5-2B base (42.5%) -->
+<text x="218" y="288" class="t" font-size="13" text-anchor="end">Qwen3.5-2B (base)</text>
+<text x="218" y="304" class="s" font-size="11" text-anchor="end">Untrained baseline · 54 tools</text>
+<rect x="230" y="276" width="229.5" height="22" rx="4" class="base"/>
+<text x="467" y="292" class="s" font-size="13" font-weight="600">42.5%</text>
+</svg>

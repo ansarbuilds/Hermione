@@ -19,7 +19,7 @@ export const NAV = [
   ["Get started", ["introduction", "install"]],
   ["Using Hermione", ["planning", "issues", "pages", "getting-around", "keyboard", "reports-and-goals", "settings", "your-data"]],
   ["The assistant", ["assistant", "ai-apps", "git", "models", "train-your-own"]],
-  ["Under the hood", ["architecture", "privacy-and-security"]],
+  ["Under the hood", ["architecture", "sync", "privacy-and-security"]],
   ["More", ["pro", "faq", "changelog"]],
 ];
 const ORDER = NAV.flatMap(([, s]) => s);

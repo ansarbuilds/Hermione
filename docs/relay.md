@@ -6,11 +6,13 @@ devices. It can't open them: the key that seals them never leaves your
 devices. The design and what the relay can and can't see are in
 [decision 004](decisions/004-sync.md) (section 5 and the threat model).
 
-Hermione Pro will include a hosted relay. You can also run your own; it's one
-small program and one SQLite file.
+Hermione syncs across Mac, iPad, and iPhone using this relay. You can run your
+own for **$0/month** on your Mac with a Cloudflare Named Tunnel, or host it in
+Docker on any small VPS — it's one small Rust binary and one SQLite file.
 
-> Sync isn't switched on in the app yet (Phase E). The relay works and is
-> tested, but no released app talks to it yet.
+For the visual sync architecture, pairing sequence diagram, and `$0/month`
+macOS `launchd` + Cloudflare Named Tunnel walkthrough, see
+[docs/guide/sync.md](guide/sync.md).
 
 ## Run it with Docker
 
