@@ -1,11 +1,17 @@
-// Levels the voiceover and the music bed before Remotion mixes them.
-// Voice lands at -16 LUFS. The bed lands at -28 LUFS, so speech stays in front
-// even before the picture ducks it. Numbers come from a measure pass, not a guess.
-import { existsSync } from "node:fs";
+// Masters ONE SINGLE UNBROKEN 60-second symphonic arc from film/public/hollywood-score-raw.mp3.
+// Zero mid-track splices, zero uneven volume jumps — preserves the real natural dynamic arc:
+//   0-16s: intimate quiet grand piano & sub-bass
+//  16-32s: driving strings & rhythmic pulse entering organically
+//  32-47s: soaring orchestral build
+//  48-58s: massive natural orchestral climax
+//  58-60s: smooth theatrical fade-out
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const film = path.resolve(import.meta.dirname, "..");
+const rawScore = path.join(film, "public/hollywood-score-raw.mp3");
+const trimmedWav = path.join(film, "public/hollywood-continuous-trim.wav");
+const masterWav = path.join(film, "public/hollywood-score.wav");
 
 function ffmpeg(args) {
   const result = spawnSync("ffmpeg", ["-hide_banner", "-y", ...args], { encoding: "utf8" });
@@ -22,24 +28,30 @@ function measured(stderr) {
   return JSON.parse(stderr.slice(start, end + 1));
 }
 
-function normalize(input, output, integrated, pre = "") {
-  const chain = [pre, `loudnorm=I=${integrated}:TP=-1.5:LRA=11:print_format=json`].filter(Boolean).join(",");
-  const stats = measured(ffmpeg(["-i", input, "-af", chain, "-f", "null", "-"]));
-  const loudnorm = [
-    `loudnorm=I=${integrated}:TP=-1.5:LRA=11`,
-    `measured_I=${stats.input_i}`,
-    `measured_TP=${stats.input_tp}`,
-    `measured_LRA=${stats.input_lra}`,
-    `measured_thresh=${stats.input_thresh}`,
-    `offset=${stats.target_offset}`,
-    "linear=true",
-  ].join(":");
-  ffmpeg(["-i", input, "-af", [pre, loudnorm].filter(Boolean).join(","), "-ar", "48000", "-ac", "2", output]);
-  console.log(path.basename(output), `${stats.input_i} LUFS -> ${integrated}`);
-}
+// Single continuous 0.00s -> 60.00s cut with gentle organic fade-in/out
+ffmpeg([
+  "-i",
+  rawScore,
+  "-af",
+  "atrim=start=0:end=60,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.35,afade=t=out:st=56.8:d=3.2",
+  "-ar",
+  "48000",
+  "-ac",
+  "2",
+  trimmedWav,
+]);
 
-normalize(path.join(film, "public/vo/narration.mp3"), path.join(film, "public/vo/narration-mix.wav"), -16);
+// Audiophile two-pass normalization preserving wide organic dynamic range (LRA=16)
+const stats = measured(ffmpeg(["-i", trimmedWav, "-af", "loudnorm=I=-15:TP=-1.0:LRA=16:print_format=json", "-f", "null", "-"]));
+const loudnorm = [
+  "loudnorm=I=-15:TP=-1.0:LRA=16",
+  `measured_I=${stats.input_i}`,
+  `measured_TP=${stats.input_tp}`,
+  `measured_LRA=${stats.input_lra}`,
+  `measured_thresh=${stats.input_thresh}`,
+  `offset=${stats.target_offset}`,
+  "linear=true",
+].join(":");
 
-const bed = existsSync(path.join(film, "public/bed.mp3")) ? path.join(film, "public/bed.mp3") : path.join(film, "public/music.mp3");
-normalize(bed, path.join(film, "public/bed-mix.wav"), -28, "highpass=f=120,lowpass=f=7000,atrim=0:48,asetpts=PTS-STARTPTS");
- 
+ffmpeg(["-i", trimmedWav, "-af", loudnorm, "-ar", "48000", "-ac", "2", masterWav]);
+console.log(`hollywood-score.wav (unbroken 60s): ${stats.input_i} LUFS -> -15.0 LUFS`);

@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/film/hermione-launch.mp4"><img src="docs/screenshots/film-poster.jpg" alt="Watch the 48-second film: Hermione's board, then the assistant's plan" width="88%"></a><br>
-  <sub>▶ Watch the 48-second film</sub>
+  <a href="docs/film/hermione-launch.mp4"><img src="docs/screenshots/film-poster.jpg" alt="Watch the 60-second launch film" width="88%"></a><br>
+  <sub>▶ Watch the 60-second film</sub>
 </p>
 
 ## What it is
