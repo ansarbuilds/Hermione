@@ -15,6 +15,6 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.1.0"
+    "@tauri-apps/cli": "^2.13.1"
   }
 }

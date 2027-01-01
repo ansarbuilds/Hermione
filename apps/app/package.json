@@ -21,18 +21,18 @@
     "@fontsource/instrument-serif": "^5.3.0",
     "@hermione/core": "workspace:*",
     "@hermione/domain": "workspace:*",
-    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-router": "^1.172.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.1",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }
